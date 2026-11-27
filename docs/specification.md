@@ -1,6 +1,6 @@
 # ContractHub — Specification
 
-> **Status:** Draft v0.5 · **Last updated:** 2026-11-26
+> **Status:** Draft v0.6 · **Last updated:** 2026-11-27
 > **Working name:** "ContractHub" (placeholder, rename freely)
 
 ContractHub is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -61,7 +61,7 @@ The Bruno collection is plain-text `.bru` files versioned with the code, with on
 
 JMeter test plans (`.jmx`) are versioned in `tests/load/`. CI runs them in non-GUI mode, publishes JMeter's HTML dashboard report, and fails the pipeline when the NFR-01 thresholds are missed.
 
-Key decisions (ADRs to be written in `docs/adr/`):
+Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 
 - **ARCH-01** Business rules live only in Domain/Application, and controllers stay thin. **Contract** use cases are shared by the MVC and API controllers, so Bruno and Playwright tests exercise identical rules. **Admin** use cases (user management, roles, global audit log) are wired only to MVC controllers (RB-08). Their rules still live in Application, so they're covered by unit, integration and Playwright tests, but not by Bruno.
 - **ARCH-02** All "current time" comes from `IClock`. Nothing calls `DateTime.UtcNow` directly.
@@ -598,3 +598,4 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | 0.3 | 2026-11-26 | Database moved to §5, directly after the Domain model; later sections renumbered (lifecycle is now §6, interfaces §9, environments §10). Load testing switched from NBomber to Apache JMeter |
 | 0.4 | 2026-11-26 | ARCH-01 corrected: only contract use cases are shared by UI and API; Admin use cases are UI only. Draft delete (LC-12) added to the lifecycle diagram |
 | 0.5 | 2026-11-27 | Synced with the Phase 1 build. The audit-table DELETE restriction applies in production only (the test-hook reset needs it elsewhere). 428 for a missing If-Match. Contract ids are Domain-assigned GUIDs. `DataProtectionKeys` table added. Test clock `PUT` body documented |
+| 0.6 | 2026-11-27 | Architecture decision records written in `docs/adr/` (0000–0014); §2 now links to them instead of saying they're still to be written. No requirement changes |

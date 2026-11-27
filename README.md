@@ -55,9 +55,11 @@ flowchart LR
 - **Infrastructure** provides the database, Identity and the clock.
 - **Web** is the composition root: MVC screens, REST API, health and version endpoints, and test hooks.
 
+The reasoning behind each major choice (hosting, promotion, test tools and more) is in the [architecture decision records](docs/adr/README.md).
+
 ## Run it locally
 
-You need Docker or Podman with Compose.
+You need Docker or Podman with Compose, and about 3 GB of free RAM: SQL Server is capped at 2 GB (its minimum) and the app at 1 GB.
 
 ```bash
 docker compose up --build
@@ -145,6 +147,7 @@ tests/
   ContractHub.UnitTests/       Domain and Application unit tests
 docs/
   specification.md             requirements with IDs
+  adr/                         architecture decision records
 scripts/
   dotnet.sh                    run the .NET SDK in a container
 ```

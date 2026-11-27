@@ -10,6 +10,14 @@ name: contracthub
 services:
   db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+    # Clean shutdown. The image's launcher (launch_sqlservr.sh) runs as PID 1 and
+    # never passes SIGTERM on, so every stop ended in a SIGKILL after the grace
+    # period. Instead: run the image's permissions check, then exec sqlservr so it
+    # receives the stop signal itself, with a tiny init process as PID 1. This skips
+    # the launcher's custom-setup steps, which only run with MSSQL_DB or setup
+    # scripts. Neither is used here: the app creates and migrates its own database.
+    init: true
+    entrypoint: ["/bin/bash", "-c", "/opt/mssql/bin/permissions_check.sh && exec /opt/mssql/bin/sqlservr"]
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
@@ -24,7 +32,16 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+    # Hard cap so SQL Server can't starve the host. 2 GB is SQL Server's minimum;
+    # SQL Server 2022 reads this limit and sizes itself to 80% of it (~1.6 GB).
+    # Don't set MSSQL_MEMORY_LIMIT_MB below 2000: SQL Server raises it to 2000,
+    # leaving no headroom under the container cap.
     mem_limit: 2g
+    # No swap, so memory pressure shows up instead of thrashing. Docker Compose
+    # applies this. podman-compose 1.6.0 (latest release) silently ignores it, so
+    # podman allows up to 2 GB of swap on top: still bounded. Support is merged
+    # upstream (containers/podman-compose#1574) and arrives in the next release.
+    memswap_limit: 2g
     stop_grace_period: 30s
 
   web:

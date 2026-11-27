@@ -1,0 +1,23 @@
+# Architecture decision records
+
+Why ContractHub is built the way it is. Each record captures one decision: its context, the options considered, and the trade-offs accepted. See [0000](0000-record-architecture-decisions.md) for how the log works, and [template.md](template.md) to add a new record.
+
+| # | Decision | Status | Date |
+|---|---|---|---|
+| [0000](0000-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-11-27 |
+| [0001](0001-host-on-azure-container-apps.md) | Host on Azure Container Apps | Accepted | 2026-11-24 |
+| [0002](0002-use-azure-sql-free-offer.md) | Use Azure SQL (free offer) in Azure and SQL Server 2022 locally | Accepted | 2026-11-24 |
+| [0003](0003-use-terraform.md) | Manage infrastructure with Terraform | Accepted | 2026-11-24 |
+| [0004](0004-promote-one-image-digest.md) | Build once and promote one image digest through dev, QA and prod | Accepted | 2026-11-24 |
+| [0005](0005-use-github-hosted-runners.md) | Use GitHub-hosted runners only | Accepted | 2026-11-24 |
+| [0006](0006-use-ghcr.md) | Use GitHub Container Registry for images | Accepted | 2026-11-24 |
+| [0007](0007-aspnet-core-mvc-layered.md) | Build a layered ASP.NET Core 10 app with an MVC UI and REST API | Accepted | 2026-11-26 |
+| [0008](0008-no-admin-api.md) | Keep admin functions out of the REST API | Accepted | 2026-11-26 |
+| [0009](0009-injectable-clock-and-test-hooks.md) | Control time and test data through an injectable clock and test hooks | Accepted | 2026-11-26 |
+| [0010](0010-configuration-from-environment.md) | Configure the app from the environment and Key Vault only | Accepted | 2026-11-26 |
+| [0011](0011-test-tooling.md) | Choose a tool for each test layer | Accepted | 2026-11-26 |
+| [0012](0012-prometheus-and-grafana-cloud.md) | Expose Prometheus metrics and use Grafana Cloud for dashboards | Accepted | 2026-11-24 |
+| [0013](0013-chiseled-runtime-image.md) | Use a chiseled, non-root runtime image pinned by digest | Accepted | 2026-11-27 |
+| [0014](0014-ai-at-development-time-only.md) | Use AI at development time only | Accepted | 2026-11-24 |
+
+**Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.
