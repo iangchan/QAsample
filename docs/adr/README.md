@@ -19,5 +19,6 @@ Why ContractHub is built the way it is. Each record captures one decision: its c
 | [0012](0012-prometheus-and-grafana-cloud.md) | Expose Prometheus metrics and use Grafana Cloud for dashboards | Accepted | 2026-11-24 |
 | [0013](0013-chiseled-runtime-image.md) | Use a chiseled, non-root runtime image pinned by digest | Accepted | 2026-11-27 |
 | [0014](0014-ai-at-development-time-only.md) | Use AI at development time only | Accepted | 2026-11-24 |
+| [0015](0015-pin-ci-dependencies.md) | Pin CI actions to commit SHAs and run Trivy from its pinned image | Proposed | 2026-11-27 |
 
 **Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.

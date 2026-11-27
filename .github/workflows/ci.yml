@@ -1,0 +1,215 @@
+# Continuous integration: build, unit test, build the container image, smoke-check it,
+# scan it, and (on main only) publish it to GHCR.
+#
+# Integration tests (spec §2, Testcontainers + SQL Server) are not part of this pipeline yet.
+#
+# Third-party actions are pinned to full commit SHAs, with the release tag in a comment.
+# Dependabot (.github/dependabot.yml) keeps them current. Trivy runs from its container
+# image pinned by digest rather than through a wrapper action (see ADR 0015).
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Superseded PR runs are cancelled. Runs on main always finish, so every commit gets an image.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  # GHCR repository names must be lowercase.
+  IMAGE_NAME: ghcr.io/iangchan/contracthub
+  VERSION_PREFIX: "0.1"
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+
+jobs:
+  build-test:
+    name: Build and unit test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Restore
+        run: |
+          dotnet restore ContractHub.slnx
+          dotnet tool restore
+
+      - name: Check formatting
+        run: dotnet format ContractHub.slnx --verify-no-changes --no-restore --verbosity minimal
+
+      # Warnings are errors (Directory.Build.props), so analyzer findings fail the build.
+      - name: Build
+        run: dotnet build ContractHub.slnx --configuration Release --no-restore
+
+      # Fails if the EF Core model changed without a matching migration. Needs no database.
+      - name: Check for missing migrations
+        run: >-
+          dotnet ef migrations has-pending-model-changes
+          --project src/ContractHub.Infrastructure
+          --startup-project src/ContractHub.Infrastructure
+          --configuration Release
+          --no-build
+
+      - name: Unit tests
+        run: >-
+          dotnet test
+          --solution ContractHub.slnx
+          --configuration Release
+          --no-build
+          --results-directory "${{ runner.temp }}/test-results"
+          --report-xunit-trx
+          --report-xunit-junit
+          --coverage
+          --coverage-output-format cobertura
+          --coverage-output coverage.cobertura.xml
+
+      - name: Upload test results and coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-results
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: error
+          retention-days: 30
+
+  image:
+    name: Image (build, smoke check, scan, publish)
+    needs: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GHCR (main only)
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    env:
+      LOCAL_TAG: contracthub:ci
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build metadata
+        id: meta
+        run: |
+          echo "version=${VERSION_PREFIX}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.LOCAL_TAG }}
+          build-args: &build-args |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+            BUILD_TIME=${{ steps.meta.outputs.build_time }}
+          labels: &labels |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.build_time }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Starts the image the way production would (no database, no test hooks) and checks
+      # what can be checked without one. Every value below is a throwaway CI placeholder.
+      - name: Smoke check the image
+        run: scripts/ci/smoke-check-image.sh "$LOCAL_TAG" "$GITHUB_SHA" "${{ steps.meta.outputs.version }}"
+
+      # NFR-03: fail on any high or critical vulnerability. The full report (all
+      # severities) is kept as an artifact.
+      - name: Scan image with Trivy
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/trivy"
+          trivy() {
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+              -v "$RUNNER_TEMP/trivy:/out" \
+              "$TRIVY_IMAGE" "$@" --no-progress
+          }
+          trivy image --format json --output /out/trivy-report.json "$LOCAL_TAG"
+          trivy image --skip-db-update --format table --severity HIGH,CRITICAL --exit-code 1 "$LOCAL_TAG"
+
+      - name: Upload Trivy report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-report
+          path: ${{ runner.temp }}/trivy/trivy-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Log in to GHCR
+        if: ${{ env.PUBLISH == 'true' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Same Dockerfile, build args and layer cache as the scanned image, so this reuses
+      # the cached layers rather than rebuilding. Tagged with the commit SHA only: later
+      # phases deploy by digest (ADR 0004), never by tag.
+      - name: Publish image
+        id: push
+        if: ${{ env.PUBLISH == 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          build-args: *build-args
+          labels: *labels
+          cache-from: type=gha
+          provenance: mode=max
+          sbom: true
+
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          {
+            echo "### Container image"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Version | \`$VERSION\` |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            if [ "$PUBLISH" = "true" ]; then
+              echo "| Image | \`$IMAGE_NAME:$GITHUB_SHA\` |"
+              echo "| Digest | \`$DIGEST\` |"
+            else
+              echo "| Published | No (pull request or manual run) |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

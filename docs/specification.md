@@ -1,6 +1,6 @@
 # ContractHub — Specification
 
-> **Status:** Draft v0.6 · **Last updated:** 2026-11-27
+> **Status:** Draft v0.7 · **Last updated:** 2026-11-27
 > **Working name:** "ContractHub" (placeholder, rename freely)
 
 ContractHub is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -555,6 +555,24 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 - **DM-02** Demo accounts cannot change their password or roles.
 - **DM-03** A nightly scheduled job restores prod demo data to its baseline, so visitors can't leave it broken. This is part of the product, not a test hook.
 
+### 10.5 Continuous integration
+
+Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` and every push to `main`, on GitHub-hosted runners.
+
+- **CI-01** **Build and unit test:**
+  - `dotnet format` must report no changes
+  - the Release build must have no warnings (warnings are errors)
+  - EF Core must report no model changes without a migration
+  - all unit tests pass
+  - TRX, JUnit and Cobertura coverage files are kept as artifacts
+- **CI-02** **Image smoke check:** the built image is started as Production with no database. `/health/live` must be 200, `/health/ready` 503, `/version` must report the commit and version being built, and every test-hook route must be 404 (TH-02).
+- **CI-03** **Image scan:** Trivy fails the build on any high or critical vulnerability (NFR-03). The full report is kept as an artifact.
+- **CI-04** **Publish:** on `main` only, the image is pushed to GHCR tagged with the full commit SHA, with an SBOM and provenance attestation. The job outputs the image digest for later deploy stages (§10.1).
+- **CI-05** **Static analysis:** CodeQL analyses the C# source on every PR and push. Code scanning is free only for public repositories, so the job is skipped while the repo is private.
+- **CI-06** **Dependencies:** actions are pinned to commit SHAs and base images by digest. Dependabot proposes weekly updates for NuGet packages, base images and actions ([ADR 0015](adr/0015-pin-ci-dependencies.md)).
+
+Integration tests (§2) are not in CI yet.
+
 ---
 
 ## 11. Non-functional requirements
@@ -599,3 +617,4 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | 0.4 | 2026-11-26 | ARCH-01 corrected: only contract use cases are shared by UI and API; Admin use cases are UI only. Draft delete (LC-12) added to the lifecycle diagram |
 | 0.5 | 2026-11-27 | Synced with the Phase 1 build. The audit-table DELETE restriction applies in production only (the test-hook reset needs it elsewhere). 428 for a missing If-Match. Contract ids are Domain-assigned GUIDs. `DataProtectionKeys` table added. Test clock `PUT` body documented |
 | 0.6 | 2026-11-27 | Architecture decision records written in `docs/adr/` (0000–0014); §2 now links to them instead of saying they're still to be written. No requirement changes |
+| 0.7 | 2026-11-27 | Phase 2: new §10.5 Continuous integration (CI-01 to CI-06). ADR 0015 (pinning CI dependencies) proposed |

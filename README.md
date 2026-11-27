@@ -1,5 +1,7 @@
 # ContractHub
 
+[![CI](https://github.com/iangchan/QAsample/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iangchan/QAsample/actions/workflows/ci.yml)
+
 A contract lifecycle management app, built as the **system under test** for a QA automation and DevOps portfolio.
 
 The business rules were chosen to be worth testing:
@@ -17,7 +19,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | App, containers, unit tests | ✅ Done |
-| 2 | CI on GitHub Actions (build, scan, test, publish image) | Planned |
+| 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | Planned |
 | 4 | QA and prod environments, promotion with manual gates | Planned |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright C#), test reporting | Planned |
@@ -135,6 +137,25 @@ scripts/dotnet.sh test --solution ContractHub.slnx
 
 Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "BR-03")]`.
 
+## Continuous integration
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main` ([spec §10.5](docs/specification.md)):
+
+1. **Build and unit test:** formatting check, Release build with warnings as errors, a check for EF Core model changes without a migration, and the unit tests. Test results (TRX, JUnit) and Cobertura coverage are uploaded as artifacts.
+2. **Image:** builds the container image, then smoke-checks it with [`scripts/ci/smoke-check-image.sh`](scripts/ci/smoke-check-image.sh). The check confirms it starts, reports the right version and commit, and has no test hooks in Production. Trivy then fails the build on any high or critical vulnerability. On `main`, the image is pushed to GHCR, tagged with the commit SHA, with an SBOM and provenance attestation.
+
+[`codeql.yml`](.github/workflows/codeql.yml) adds CodeQL analysis once the repo is public, and [Dependabot](.github/dependabot.yml) proposes weekly dependency updates. Actions are pinned to commit SHAs ([ADR 0015](docs/adr/0015-pin-ci-dependencies.md)).
+
+The smoke check also runs locally. Build an image, then pass it the commit and version you built it with:
+
+```bash
+docker build -t contracthub:local --build-arg GIT_SHA=local --build-arg APP_VERSION=0.1.0-local .
+```
+
+```bash
+scripts/ci/smoke-check-image.sh contracthub:local local 0.1.0-local
+```
+
 ## Repository layout
 
 ```text
@@ -150,6 +171,10 @@ docs/
   adr/                         architecture decision records
 scripts/
   dotnet.sh                    run the .NET SDK in a container
+  ci/smoke-check-image.sh      smoke check a built image (used by CI)
+.github/
+  workflows/                   CI and CodeQL
+  dependabot.yml               weekly dependency updates
 ```
 
 ## How this was built
