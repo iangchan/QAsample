@@ -1,0 +1,28 @@
+@model IReadOnlyList<Notification>
+@{
+    ViewData["Title"] = "Notifications";
+}
+<h1 class="h3 mb-3">Notifications</h1>
+@if (Model.Count == 0)
+{
+    <p data-testid="notifications-empty">You have no notifications.</p>
+}
+else
+{
+    <ul class="list-group" data-testid="notification-list">
+        @foreach (var n in Model)
+        {
+            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 @(n.ReadAt is null ? "fw-semibold" : "")"
+                data-testid="notification" data-type="@n.Type" data-read="@(n.ReadAt is not null ? "true" : "false")">
+                <div>
+                    <div>@n.Message</div>
+                    <div class="small text-body-secondary fw-normal">@Fmt.Time(n.CreatedAt)</div>
+                </div>
+                <form method="post" asp-action="MarkRead" asp-route-id="@n.Id">
+                    <input type="hidden" name="contractId" value="@n.ContractId" />
+                    <button type="submit" class="btn btn-sm btn-outline-primary" data-testid="notification-open">@(n.ContractId is null ? "Mark read" : "Open")</button>
+                </form>
+            </li>
+        }
+    </ul>
+}

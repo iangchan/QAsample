@@ -1,0 +1,55 @@
+@model AuditLogViewModel
+@{
+    ViewData["Title"] = "Audit log";
+    var r = Model.Result;
+}
+<h1 class="h3 mb-3">Audit log</h1>
+<form method="get" asp-action="Index" class="row g-2 mb-3" data-testid="audit-filters">
+    <div class="col-md-3">
+        <label for="entityType" class="form-label small">Entity</label>
+        <select id="entityType" name="entityType" class="form-select" data-testid="filter-entity">
+            <option value="">Any</option>
+            <option value="@AuditEntityTypes.Contract" selected="@(Model.EntityType == AuditEntityTypes.Contract)">Contract</option>
+            <option value="@AuditEntityTypes.User" selected="@(Model.EntityType == AuditEntityTypes.User)">User</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label for="auditAction" class="form-label small">Action</label>
+        <input id="auditAction" name="auditAction" value="@Model.ActionFilter" class="form-control" placeholder="e.g. contract.approved" data-testid="filter-action" />
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+        <button type="submit" class="btn btn-outline-primary" data-testid="filter-apply">Apply</button>
+    </div>
+</form>
+<p class="small text-body-secondary" data-testid="result-count">@r.TotalCount entries</p>
+<div class="table-responsive">
+    <table class="table table-sm" data-testid="audit-list">
+        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Entity</th><th scope="col">Changes</th></tr></thead>
+        <tbody>
+            @foreach (var a in r.Items)
+            {
+                <tr data-testid="audit-row" data-action="@a.Action">
+                    <td class="text-nowrap">@Fmt.Time(a.Timestamp)</td>
+                    <td>@a.ActorDisplayName</td>
+                    <td>@a.Action</td>
+                    <td class="small">@a.EntityType @a.EntityId</td>
+                    <td class="history-changes">@a.Changes</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@if (r.TotalPages > 1)
+{
+    <nav aria-label="Audit pages" data-testid="pagination">
+        <ul class="pagination">
+            <li class="page-item @(r.Page <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-entityType="@Model.EntityType" asp-route-auditAction="@Model.ActionFilter" asp-route-page="@(r.Page - 1)" data-testid="page-previous">Previous</a>
+            </li>
+            <li class="page-item disabled"><span class="page-link">Page @r.Page of @r.TotalPages</span></li>
+            <li class="page-item @(r.Page >= r.TotalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-entityType="@Model.EntityType" asp-route-auditAction="@Model.ActionFilter" asp-route-page="@(r.Page + 1)" data-testid="page-next">Next</a>
+            </li>
+        </ul>
+    </nav>
+}

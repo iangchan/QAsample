@@ -1,6 +1,6 @@
 # ContractHub — Specification
 
-> **Status:** Draft v0.4 · **Last updated:** 2026-11-26
+> **Status:** Draft v0.5 · **Last updated:** 2026-11-26
 > **Working name:** "ContractHub" (placeholder, rename freely)
 
 ContractHub is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -166,7 +166,7 @@ Key decisions (ADRs to be written in `docs/adr/`):
 - **DB-02** **Schema management:** EF Core code-first migrations, committed to the repo. CI produces an idempotent SQL script (`dotnet ef migrations script --idempotent`) as a build artifact, and the pipeline applies it before traffic moves to the new revision (ARCH-04). The app never migrates itself at startup in Azure.
 - **DB-03** **Backward-compatible migrations (expand/contract):** during a blue/green deploy, the old and new revisions run against the same database at the same time. A migration must therefore never break the previous release. Dropping or renaming a column happens in a later release, once no running code uses it.
 - **DB-04** **Identical schema everywhere:** dev, QA and prod have the same schema, including tables only used by test hooks (`TestClock`). Only data and configuration differ (ARCH-05).
-- **DB-05** **Database accounts:** a migration identity with DDL rights, used only by the pipeline, and an application identity with data rights only and no `UPDATE`/`DELETE` on `AuditEntries` (AU-03). In Azure both are managed identities using Entra ID authentication, so there are no SQL passwords. Locally, SQL authentication uses the passwords from the example config.
+- **DB-05** **Database accounts:** a migration identity with DDL rights, used only by the pipeline, and an application identity with data rights only. In production it also has no `UPDATE`/`DELETE` on `AuditEntries` (AU-03). In dev and QA it keeps them, because the test-hook reset (§10.3) clears all data. In Azure both are managed identities using Entra ID authentication, so there are no SQL passwords. Locally, SQL authentication uses the passwords from the example config.
 - **DB-06** **Reference data in migrations:** the roles and the single MVP organization are inserted by migrations. All other data comes from test hooks (§10.3) or the demo-data job (DM-03).
 - **DB-07** **Collation:** case-insensitive (`SQL_Latin1_General_CP1_CI_AS`), which gives SR-01's case-insensitive search for free.
 - **DB-08** **Naming:** plural PascalCase table names, primary key `Id`, foreign keys `<Entity>Id`. ASP.NET Core Identity tables keep their default names (`AspNetUsers`, `AspNetRoles`, …).
@@ -220,7 +220,7 @@ Roles use the standard `AspNetRoles` / `AspNetUserRoles` tables.
 
 | Column | Type | Constraints |
 |---|---|---|
-| Id | uniqueidentifier | PK, sequential GUID (avoids index fragmentation) |
+| Id | uniqueidentifier | PK, assigned by the Domain layer (random GUID, index fragmentation is acceptable at this scale) |
 | OrganizationId | uniqueidentifier | NN, FK → Organizations |
 | ReferenceNumber | varchar(20) | NN, unique per `(OrganizationId, ReferenceNumber)` (CT-01) |
 | Title | nvarchar(200) | NN |
@@ -333,6 +333,10 @@ The next number is taken inside the contract-creation transaction with an `UPDLO
 
 Filtered unique index on `(JobName, RunDate) WHERE Status = 'Succeeded'`, so a date can only succeed once (JOB-02).
 
+**`DataProtectionKeys`**
+
+ASP.NET Core's shared key ring (the standard EF Core data-protection table), so sign-in cookies survive restarts and work across replicas.
+
 **`TestClock`** (TH-04)
 
 | Column | Type | Constraints |
@@ -429,7 +433,7 @@ stateDiagram-v2
 
 - **AU-01** The following are audited: contract create, update (with field-level before/after values), delete, every lifecycle transition, approvals and rejections, renewals, user create/update/deactivate, role changes, sign-in success and failure, account lockout.
 - **AU-02** Audit entry fields: Id, Timestamp (UTC, from `IClock`), ActorUserId (null for system), ActorDisplayName, Action, EntityType, EntityId, Changes (JSON before/after), CorrelationId (the request's trace ID).
-- **AU-03** The audit log is append-only. No API or UI updates or deletes entries, and the application's database user has no `UPDATE`/`DELETE` permission on the audit table.
+- **AU-03** The audit log is append-only. No API or UI updates or deletes entries, and in production the application's database user has no `UPDATE`/`DELETE` permission on the audit table (DB-05).
 - **AU-04** Audit entries never contain passwords, password hashes or tokens.
 
 ---
@@ -480,6 +484,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | 404 | Not found, or not visible to this user (RB-04) |
 | 409 | Business rule or invalid state transition |
 | 412 | Stale `If-Match` (CT-05) |
+| 428 | `If-Match` missing on `PUT` (CT-05) |
 | 429 | Rate limited |
 
 - **API-02** All errors use RFC 9457 Problem Details (`application/problem+json`), with a stable machine-readable `code` (e.g. `contract.invalid_transition`, `contract.separation_of_duties`) and the request `traceId`.
@@ -535,7 +540,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 |---|---|---|
 | POST | `/api/test/reset` | Delete all data and re-seed the baseline dataset |
 | POST | `/api/test/seed` | Load a named scenario (e.g. `expiring-contracts`, `large-dataset`) |
-| GET/PUT | `/api/test/clock` | Read, set or advance the application clock |
+| GET/PUT | `/api/test/clock` | Read, set or advance the application clock. `PUT` body: exactly one of `{"utcNow": "<ISO 8601>"}`, `{"advanceDays": n}` or `{"advanceSeconds": n}` |
 | DELETE | `/api/test/clock` | Return to real time |
 | POST | `/api/test/jobs/daily` | Run the daily job immediately (JOB-01) |
 
@@ -592,3 +597,4 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | 0.2 | 2026-11-26 | Admin functions removed from the API (UI only: RB-08, API-04). Test layers table added, with Bruno CLI for API functional tests. New Database section, appended as §11 (platform rules, ER diagram, table definitions). BR-06 fixed so auto-renew uses the initial term and respects the 10-year cap; `InitialEndDate` added |
 | 0.3 | 2026-11-26 | Database moved to §5, directly after the Domain model; later sections renumbered (lifecycle is now §6, interfaces §9, environments §10). Load testing switched from NBomber to Apache JMeter |
 | 0.4 | 2026-11-26 | ARCH-01 corrected: only contract use cases are shared by UI and API; Admin use cases are UI only. Draft delete (LC-12) added to the lifecycle diagram |
+| 0.5 | 2026-11-27 | Synced with the Phase 1 build. The audit-table DELETE restriction applies in production only (the test-hook reset needs it elsewhere). 428 for a missing If-Match. Contract ids are Domain-assigned GUIDs. `DataProtectionKeys` table added. Test clock `PUT` body documented |

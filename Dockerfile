@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+#
+# Multi-stage build: the SDK image compiles, a minimal chiseled runtime image runs.
+# Base images are pinned by digest so builds are reproducible; Dependabot/Renovate bumps them.
+
+ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0@sha256:cd28130a4da76d2dc11c360b6d9f18c673d6fe15252f91c073ba358a1318cfb0
+# "-extra" includes ICU and time zone data, which SqlClient and en-US currency formatting need.
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:42b64e9b137e1fe99f9158418cb4430a18922f8a2b404eeaa296b8d61f4782cb
+
+FROM ${SDK_IMAGE} AS build
+WORKDIR /src
+
+# Restore first, from project files only, so the package layer is cached between code changes.
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/ContractHub.Domain/ContractHub.Domain.csproj src/ContractHub.Domain/
+COPY src/ContractHub.Application/ContractHub.Application.csproj src/ContractHub.Application/
+COPY src/ContractHub.Infrastructure/ContractHub.Infrastructure.csproj src/ContractHub.Infrastructure/
+COPY src/ContractHub.Web/ContractHub.Web.csproj src/ContractHub.Web/
+RUN dotnet restore src/ContractHub.Web/ContractHub.Web.csproj
+
+COPY src/ src/
+RUN dotnet publish src/ContractHub.Web/ContractHub.Web.csproj \
+    --configuration Release --no-restore --output /app /p:UseAppHost=false
+
+FROM ${RUNTIME_IMAGE} AS runtime
+
+# Build metadata, reported by /version and the page footer (spec OPS-03, UI-04).
+ARG APP_VERSION=0.1.0-local
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=""
+ENV App__Version=${APP_VERSION} \
+    App__CommitSha=${GIT_SHA} \
+    App__BuildTime=${BUILD_TIME} \
+    ASPNETCORE_HTTP_PORTS=8080
+
+LABEL org.opencontainers.image.title="ContractHub" \
+      org.opencontainers.image.description="Contract lifecycle management (QA and DevOps portfolio system under test)" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}"
+
+WORKDIR /app
+COPY --from=build /app .
+
+# Chiseled images have no shell or package manager and run as the non-root "app" user.
+# No HEALTHCHECK: the image has no shell or curl, and Azure Container Apps probes
+# /health/live and /health/ready over HTTP instead.
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "ContractHub.Web.dll"]

@@ -1,0 +1,123 @@
+@model ContractListViewModel
+@{
+    ViewData["Title"] = "Contracts";
+    var f = Model.Filter;
+    var r = Model.Result;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Contracts</h1>
+    @if (User.IsInRole(Roles.Author))
+    {
+        <a class="btn btn-primary" asp-action="Create" data-testid="new-contract">New contract</a>
+    }
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 mb-3" data-testid="contract-filters" role="search">
+    <div class="col-md-4">
+        <label for="q" class="form-label small">Search</label>
+        <input id="q" name="Q" value="@f.Q" class="form-control" placeholder="Reference, title or counterparty" data-testid="filter-q" />
+    </div>
+    <div class="col-md-3">
+        <label for="status" class="form-label small">Status</label>
+        <select id="status" name="Status" class="form-select" multiple size="3" data-testid="filter-status">
+            @foreach (var s in Enum.GetValues<ContractStatus>())
+            {
+                <option value="@s" selected="@f.Status.Contains(s)">@Fmt.Words(s)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="type" class="form-label small">Type</label>
+        <select id="type" name="Type" class="form-select" data-testid="filter-type">
+            <option value="">Any</option>
+            @foreach (var t in Enum.GetValues<ContractType>())
+            {
+                <option value="@t" selected="@(f.Type == t)">@Fmt.Words(t)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3 d-flex flex-column justify-content-end gap-1">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="expiring" name="ExpiringSoon" value="true" checked="@f.ExpiringSoon" data-testid="filter-expiring" />
+            <label class="form-check-label" for="expiring">Expiring soon</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="mine" name="Mine" value="true" checked="@f.Mine" data-testid="filter-mine" />
+            <label class="form-check-label" for="mine">Owned by me</label>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary btn-sm" data-testid="filter-apply">Apply</button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm" data-testid="filter-clear">Clear</a>
+        </div>
+    </div>
+</form>
+
+<div asp-validation-summary="All" class="text-danger small" data-testid="filter-errors"></div>
+
+<p class="small text-body-secondary" data-testid="result-count">@r.TotalCount contract@(r.TotalCount == 1 ? "" : "s")</p>
+
+@if (r.Items.Count == 0)
+{
+    <p data-testid="contract-list-empty">No contracts match these filters.</p>
+}
+else
+{
+    var sortable = new (ContractSort Sort, string Label, bool Right)[]
+    {
+        (ContractSort.ReferenceNumber, "Reference", false), (ContractSort.Title, "Title", false), (ContractSort.CounterpartyName, "Counterparty", false),
+        (ContractSort.Value, "Value", true), (ContractSort.StartDate, "Starts", false), (ContractSort.EndDate, "Ends", false), (ContractSort.Status, "Status", false),
+    };
+    <div class="table-responsive">
+        <table class="table table-hover align-middle" data-testid="contract-list">
+            <thead>
+                <tr>
+                    @foreach (var col in sortable)
+                    {
+                        var active = f.Sort == col.Sort;
+                        var desc = active && (f.Desc ?? false) == false;
+                        <th scope="col" class="@(col.Right ? "text-end" : "")" aria-sort="@(active ? ((f.Desc ?? false) ? "descending" : "ascending") : "none")">
+                            <a asp-action="Index" asp-all-route-data="f.RouteValues(page: 1, sort: col.Sort, desc: desc)" data-testid="sort-@col.Sort.ToString().ToLowerInvariant()">@col.Label</a>
+                        </th>
+                    }
+                    <th scope="col">Owner</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in r.Items)
+                {
+                    <tr data-testid="contract-row" data-reference="@c.ReferenceNumber">
+                        <td><a asp-action="Details" asp-route-id="@c.Id" data-testid="contract-link">@c.ReferenceNumber</a></td>
+                        <td data-testid="contract-title">@c.Title</td>
+                        <td>@c.CounterpartyName</td>
+                        <td class="text-end" data-testid="contract-value">@Fmt.Money(c.Value)</td>
+                        <td>@Fmt.Date(c.StartDate)</td>
+                        <td>
+                            @Fmt.Date(c.EndDate)
+                            @if (c.IsExpiringSoon(Model.Today))
+                            {
+                                <span class="badge text-bg-warning ms-1" data-testid="expiring-badge">Expiring soon</span>
+                            }
+                        </td>
+                        <td><span class="badge @Fmt.StatusBadge(c.Status)" data-testid="contract-status">@Fmt.Words(c.Status)</span></td>
+                        <td>@Model.UserNames.GetValueOrDefault(c.OwnerId, "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (r.TotalPages > 1)
+    {
+        <nav aria-label="Contract pages" data-testid="pagination">
+            <ul class="pagination flex-wrap">
+                <li class="page-item @(r.Page <= 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-all-route-data="f.RouteValues(page: r.Page - 1)" data-testid="page-previous">Previous</a>
+                </li>
+                <li class="page-item disabled"><span class="page-link" data-testid="page-current">Page @r.Page of @r.TotalPages</span></li>
+                <li class="page-item @(r.Page >= r.TotalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-all-route-data="f.RouteValues(page: r.Page + 1)" data-testid="page-next">Next</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

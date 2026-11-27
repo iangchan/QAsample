@@ -1,0 +1,15 @@
+@{
+    var code = ViewData["StatusCode"] as int? ?? 500;
+    var (title, message) = code switch
+    {
+        403 => ("Access denied", "You don't have permission to do that."),
+        404 => ("Not found", "The page or contract you're looking for doesn't exist, or you can't see it."),
+        429 => ("Too many requests", "Please wait a minute and try again."),
+        _ => ("Something went wrong", "An unexpected error occurred. Please try again."),
+    };
+    ViewData["Title"] = title;
+}
+<h1 data-testid="status-title">@title</h1>
+<p data-testid="status-message">@message</p>
+<p class="text-body-secondary small">Status @code</p>
+<a class="btn btn-primary" asp-controller="Home" asp-action="Index">Back to the dashboard</a>

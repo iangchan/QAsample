@@ -1,0 +1,49 @@
+@model UserFormModel
+@{
+    ViewData["Title"] = "New user";
+}
+<h1 class="h3 mb-3">New user</h1>
+<form method="post" asp-action="Create" data-testid="user-form" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" data-testid="form-errors"></div>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="UserName" class="form-label"></label>
+            <input asp-for="UserName" class="form-control" autocomplete="off" data-testid="field-username" />
+            <span asp-validation-for="UserName" class="small" data-testid="error-username"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="DisplayName" class="form-label"></label>
+            <input asp-for="DisplayName" class="form-control" data-testid="field-display-name" />
+            <span asp-validation-for="DisplayName" class="small" data-testid="error-display-name"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" data-testid="field-email" />
+            <span asp-validation-for="Email" class="small" data-testid="error-email"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" data-testid="field-password" />
+            <div class="form-text">At least 12 characters, and not containing the user name.</div>
+            <span asp-validation-for="Password" class="small" data-testid="error-password"></span>
+        </div>
+        <fieldset class="col-12">
+            <legend class="form-label fs-6">Roles</legend>
+            @foreach (var role in Roles.All)
+            {
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="Roles" value="@role" id="role-@role" checked="@Model.Roles.Contains(role)" data-testid="role-@role.ToLowerInvariant()" />
+                    <label class="form-check-label" for="role-@role">@role</label>
+                </div>
+            }
+            <span class="small text-danger d-block" data-testid="error-roles">@Html.ValidationMessage("Roles")</span>
+        </fieldset>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary" data-testid="save-user">Create user</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

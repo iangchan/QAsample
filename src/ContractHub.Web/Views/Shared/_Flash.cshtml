@@ -1,0 +1,8 @@
+@if (TempData[MvcExceptionFilter.FlashSuccess] is string success)
+{
+    <div class="alert alert-success" role="status" data-testid="flash-success">@success</div>
+}
+@if (TempData[MvcExceptionFilter.FlashError] is string error)
+{
+    <div class="alert alert-danger" role="alert" data-testid="flash-error">@error</div>
+}

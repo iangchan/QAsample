@@ -1,0 +1,48 @@
+html {
+  font-size: 15px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+/* UI-02: always-visible keyboard focus */
+:focus-visible {
+  outline: 3px solid #0a58ca;
+  outline-offset: 2px;
+}
+
+.field-validation-error,
+.validation-summary-errors {
+  color: #b02a37;
+}
+
+.input-validation-error {
+  border-color: #b02a37;
+}
+
+.text-pre-wrap {
+  white-space: pre-wrap;
+}
+
+dl.contract-fields dt {
+  font-weight: 600;
+}
+
+.history-changes {
+  font-family: var(--bs-font-monospace);
+  font-size: 0.8rem;
+  word-break: break-word;
+}

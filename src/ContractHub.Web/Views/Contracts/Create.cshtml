@@ -1,0 +1,15 @@
+@model ContractFormModel
+@{
+    ViewData["Title"] = "New contract";
+}
+<h1 class="h3 mb-3">New contract</h1>
+<form method="post" asp-action="Create" data-testid="contract-form">
+    <partial name="_Form" model="Model" />
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary" data-testid="save-contract">Create draft</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,40 @@
+@model UserRolesModel
+@{
+    var u = Model.User;
+    ViewData["Title"] = u.UserName;
+    var locked = Model.IsSelf || u.IsDemoAccount;
+}
+<h1 class="h3 mb-1" data-testid="user-heading">@u.DisplayName</h1>
+<p class="text-body-secondary">@u.UserName · @u.Email · <span data-testid="user-status">@(u.IsActive ? "Active" : "Deactivated")</span></p>
+
+@if (Model.IsSelf)
+{
+    <div class="alert alert-info" data-testid="self-notice">You can't change your own roles or deactivate your own account.</div>
+}
+@if (u.IsDemoAccount)
+{
+    <div class="alert alert-info" data-testid="demo-notice">Demo accounts can't be changed.</div>
+}
+
+<form method="post" asp-action="SetRoles" asp-route-id="@u.Id" class="mb-4" data-testid="roles-form">
+    <fieldset disabled="@locked">
+        <legend class="h5">Roles</legend>
+        @foreach (var role in Roles.All)
+        {
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="roles" value="@role" id="role-@role" checked="@Model.Roles.Contains(role)" data-testid="role-@role.ToLowerInvariant()" />
+                <label class="form-check-label" for="role-@role">@role</label>
+            </div>
+        }
+        <button type="submit" class="btn btn-primary mt-2" data-testid="save-roles">Save roles</button>
+    </fieldset>
+</form>
+
+<form method="post" asp-action="SetActive" asp-route-id="@u.Id" data-testid="active-form">
+    <input type="hidden" name="active" value="@(u.IsActive ? "false" : "true")" />
+    <button type="submit" class="btn @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")" disabled="@locked" data-testid="toggle-active">
+        @(u.IsActive ? "Deactivate user" : "Reactivate user")
+    </button>
+</form>
+
+<p class="mt-4"><a asp-action="Index">Back to users</a></p>

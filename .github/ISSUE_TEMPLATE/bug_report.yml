@@ -1,0 +1,85 @@
+name: Bug report
+description: Something doesn't behave as the specification says it should
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For security problems, use a private advisory instead (see SECURITY.md).
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One line describing the problem
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Local (docker compose)
+        - Dev
+        - QA
+        - Prod
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the page footer or `/version` (e.g. `1.4.0 · a1b2c3d`)
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirement IDs
+      description: Spec requirements this violates, if known (e.g. `LC-05, BR-03`)
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web UI
+        - REST API
+        - Background job
+        - Authentication / permissions
+        - Database
+        - Pipeline / infrastructure
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Critical (data loss, security, environment down)
+        - Major (feature broken, no workaround)
+        - Minor (workaround exists)
+        - Trivial (cosmetic)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the role(s) of the user you signed in as
+      placeholder: |
+        1. Sign in as an Approver
+        2. Open contract CTR-2026-0001
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include status codes, error messages, the `traceId` from API errors, or screenshots
+    validations:
+      required: true

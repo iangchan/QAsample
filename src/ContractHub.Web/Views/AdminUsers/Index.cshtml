@@ -1,0 +1,24 @@
+@model IReadOnlyList<UserSummary>
+@{
+    ViewData["Title"] = "Users";
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Users</h1>
+    <a class="btn btn-primary" asp-action="Create" data-testid="new-user">New user</a>
+</div>
+<div class="table-responsive">
+    <table class="table table-hover align-middle" data-testid="user-list">
+        <thead><tr><th scope="col">User name</th><th scope="col">Name</th><th scope="col">Roles</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+            @foreach (var u in Model)
+            {
+                <tr data-testid="user-row" data-username="@u.UserName">
+                    <td><a asp-action="Edit" asp-route-id="@u.Id" data-testid="user-link">@u.UserName</a></td>
+                    <td>@u.DisplayName</td>
+                    <td data-testid="user-roles">@string.Join(", ", u.Roles)</td>
+                    <td data-testid="user-status">@(u.IsActive ? "Active" : "Deactivated")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

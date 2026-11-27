@@ -1,0 +1,199 @@
+@model ContractDetailsViewModel
+@{
+    var c = Model.Contract;
+    var p = Model.Permissions;
+    var version = Convert.ToBase64String(c.RowVersion);
+    ViewData["Title"] = c.ReferenceNumber;
+    var roundApprovals = c.CurrentRoundApprovals.Count();
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h1 class="h3 mb-0" data-testid="contract-reference">@c.ReferenceNumber</h1>
+    <span class="badge @Fmt.StatusBadge(c.Status) fs-6" data-testid="contract-status">@Fmt.Words(c.Status)</span>
+    @if (c.IsExpiringSoon(Model.Today))
+    {
+        <span class="badge text-bg-warning fs-6" data-testid="expiring-badge">Expiring soon</span>
+    }
+</div>
+<p class="lead mb-4" data-testid="contract-title">@c.Title</p>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section aria-labelledby="fields-heading">
+            <h2 id="fields-heading" class="visually-hidden">Contract details</h2>
+            <dl class="row contract-fields" data-testid="contract-fields">
+                <dt class="col-sm-4">Counterparty</dt>
+                <dd class="col-sm-8" data-testid="field-counterparty">@c.CounterpartyName</dd>
+                <dt class="col-sm-4">Type</dt>
+                <dd class="col-sm-8" data-testid="field-type">@Fmt.Words(c.ContractType)</dd>
+                <dt class="col-sm-4">Value</dt>
+                <dd class="col-sm-8" data-testid="field-value">@Fmt.Money(c.Value)</dd>
+                <dt class="col-sm-4">Term</dt>
+                <dd class="col-sm-8"><span data-testid="field-start-date">@Fmt.Date(c.StartDate)</span> to <span data-testid="field-end-date">@Fmt.Date(c.EndDate)</span></dd>
+                <dt class="col-sm-4">Renewal</dt>
+                <dd class="col-sm-8" data-testid="field-renewal">@Fmt.Words(c.RenewalType) · notice @c.RenewalNoticeDays days</dd>
+                <dt class="col-sm-4">Owner</dt>
+                <dd class="col-sm-8" data-testid="field-owner">@Model.Name(c.OwnerId)</dd>
+                @if (c.ReviewerId is not null)
+                {
+                    <dt class="col-sm-4">Reviewer</dt>
+                    <dd class="col-sm-8" data-testid="field-reviewer">@Model.Name(c.ReviewerId)</dd>
+                }
+                <dt class="col-sm-4">Approvals needed</dt>
+                <dd class="col-sm-8" data-testid="field-required-approvals">@c.RequiredApprovals</dd>
+                @if (c.Status == ContractStatus.PendingApproval)
+                {
+                    <dt class="col-sm-4">Approvals so far</dt>
+                    <dd class="col-sm-8" data-testid="field-approval-progress">@roundApprovals of @c.RequiredApprovals</dd>
+                }
+                @if (c.TerminationReason is not null)
+                {
+                    <dt class="col-sm-4">Termination reason</dt>
+                    <dd class="col-sm-8" data-testid="field-termination-reason">@c.TerminationReason</dd>
+                }
+                <dt class="col-sm-4">Last updated</dt>
+                <dd class="col-sm-8" data-testid="field-updated">@Fmt.Time(c.UpdatedAt)</dd>
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(c.Description))
+            {
+                <h3 class="h6">Description</h3>
+                <p class="text-pre-wrap" data-testid="field-description">@c.Description</p>
+            }
+        </section>
+
+        @if (c.ReviewComments.Count > 0 || c.Approvals.Count > 0)
+        {
+            <section class="mt-4" aria-labelledby="decisions-heading" data-testid="decisions">
+                <h2 id="decisions-heading" class="h5">Review and approval decisions</h2>
+                <ul class="list-group">
+                    @foreach (var r in c.ReviewComments.OrderBy(r => r.CreatedAt))
+                    {
+                        <li class="list-group-item" data-testid="review-comment">
+                            <strong>@Model.Name(r.AuthorId)</strong> — @(r.Kind == ReviewCommentKind.Return ? "returned for changes" : "forwarded for approval")
+                            <span class="text-body-secondary small">· @Fmt.Time(r.CreatedAt)</span>
+                            <div>@r.Text</div>
+                        </li>
+                    }
+                    @foreach (var a in c.Approvals.OrderBy(a => a.DecidedAt))
+                    {
+                        <li class="list-group-item" data-testid="approval-decision" data-decision="@a.Decision" data-round="@a.ApprovalRound">
+                            <strong>@Model.Name(a.ApproverId)</strong> — @a.Decision.ToString().ToLowerInvariant() (round @a.ApprovalRound)
+                            <span class="text-body-secondary small">· @Fmt.Time(a.DecidedAt)</span>
+                            @if (a.Comment is not null)
+                            {
+                                <div>@a.Comment</div>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (Model.History is { } history)
+        {
+            <section class="mt-4" aria-labelledby="history-heading" data-testid="history">
+                <h2 id="history-heading" class="h5">History</h2>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Changes</th></tr></thead>
+                        <tbody>
+                            @foreach (var h in history.Items)
+                            {
+                                <tr data-testid="history-row" data-action="@h.Action">
+                                    <td class="text-nowrap">@Fmt.Time(h.Timestamp)</td>
+                                    <td>@h.ActorDisplayName</td>
+                                    <td>@h.Action</td>
+                                    <td class="history-changes">@h.Changes</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    </div>
+
+    <aside class="col-lg-4" aria-labelledby="actions-heading">
+        <h2 id="actions-heading" class="h5">Actions</h2>
+        @{
+            var any = p.CanEdit || p.CanDelete || p.CanSubmit || p.CanReturn || p.CanForward || p.CanApprove || p.CanReject || p.CanTerminate || p.CanRenew;
+        }
+        @if (!any)
+        {
+            <p class="text-body-secondary" data-testid="no-actions">There's nothing you can do with this contract right now.</p>
+        }
+        <div class="d-grid gap-3" data-testid="actions">
+            @if (p.CanEdit)
+            {
+                <a class="btn btn-outline-primary" asp-action="Edit" asp-route-id="@c.Id" data-testid="action-edit">Edit</a>
+            }
+            @if (p.CanSubmit)
+            {
+                <form method="post" asp-action="Submit" asp-route-id="@c.Id">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <button type="submit" class="btn btn-primary w-100" data-testid="action-submit">Submit for review</button>
+                </form>
+            }
+            @if (p.CanForward)
+            {
+                <form method="post" asp-action="Forward" asp-route-id="@c.Id" class="border rounded p-2">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <label for="forward-comment" class="form-label small">Comment (optional)</label>
+                    <textarea id="forward-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="forward-comment"></textarea>
+                    <button type="submit" class="btn btn-primary w-100" data-testid="action-forward">Forward for approval</button>
+                </form>
+            }
+            @if (p.CanReturn)
+            {
+                <form method="post" asp-action="Return" asp-route-id="@c.Id" class="border rounded p-2">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <label for="return-comment" class="form-label small">What needs to change? (required)</label>
+                    <textarea id="return-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="return-comment"></textarea>
+                    <button type="submit" class="btn btn-outline-warning w-100" data-testid="action-return">Return for changes</button>
+                </form>
+            }
+            @if (p.CanApprove)
+            {
+                <form method="post" asp-action="Approve" asp-route-id="@c.Id" class="border rounded p-2">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <label for="approve-comment" class="form-label small">Comment (optional)</label>
+                    <textarea id="approve-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="approve-comment"></textarea>
+                    <button type="submit" class="btn btn-success w-100" data-testid="action-approve">Approve</button>
+                </form>
+            }
+            @if (p.CanReject)
+            {
+                <form method="post" asp-action="Reject" asp-route-id="@c.Id" class="border rounded p-2">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <label for="reject-comment" class="form-label small">Reason for rejecting (required)</label>
+                    <textarea id="reject-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="reject-comment"></textarea>
+                    <button type="submit" class="btn btn-outline-danger w-100" data-testid="action-reject">Reject</button>
+                </form>
+            }
+            @if (p.CanRenew)
+            {
+                <form method="post" asp-action="Renew" asp-route-id="@c.Id" class="border rounded p-2">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <label for="renew-date" class="form-label small">New end date</label>
+                    <input id="renew-date" name="newEndDate" type="date" class="form-control mb-2" value="@Fmt.Date(c.EndDate.AddYears(1))" data-testid="renew-date" />
+                    <button type="submit" class="btn btn-primary w-100" data-testid="action-renew">Renew</button>
+                </form>
+            }
+            @if (p.CanTerminate)
+            {
+                <form method="post" asp-action="Terminate" asp-route-id="@c.Id" class="border rounded p-2">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <label for="terminate-reason" class="form-label small">Termination reason (10–1,000 characters)</label>
+                    <textarea id="terminate-reason" name="reason" class="form-control mb-2" rows="2" maxlength="1000" data-testid="terminate-reason"></textarea>
+                    <button type="submit" class="btn btn-danger w-100" data-testid="action-terminate">Terminate</button>
+                </form>
+            }
+            @if (p.CanDelete)
+            {
+                <form method="post" asp-action="Delete" asp-route-id="@c.Id">
+                    <input type="hidden" name="rowVersion" value="@version" />
+                    <button type="submit" class="btn btn-outline-danger w-100" data-testid="action-delete">Delete draft</button>
+                </form>
+            }
+        </div>
+    </aside>
+</div>
