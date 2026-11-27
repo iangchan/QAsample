@@ -1,0 +1,594 @@
+# ContractHub — Specification
+
+> **Status:** Draft v0.4 · **Last updated:** 2026-11-26
+> **Working name:** "ContractHub" (placeholder, rename freely)
+
+ContractHub is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
+
+Every requirement has an ID (e.g. `LC-03`). Tests reference these IDs so coverage can be traced from requirement to test to report.
+
+---
+
+## 1. Scope
+
+### 1.1 In scope — MVP
+
+- User accounts with role-based access control (RBAC)
+- Contract create / edit / view / soft-delete
+- Contract lifecycle state machine with review and approval workflow
+- Separation-of-duties rules and value-based approval thresholds
+- Automatic activation, expiry and renewal driven by dates
+- In-app notifications for contracts nearing expiry
+- Append-only audit trail
+- Search, filtering, sorting and pagination
+- REST API (documented with OpenAPI) and a server-rendered MVC web UI
+- Operational endpoints: health, version, metrics
+- Test-only hooks (data seed/reset, controllable clock, job trigger) in non-production environments
+
+### 1.2 Phase 2 (designed for, not built in MVP)
+
+- Multi-tenancy (organizations with strict data isolation)
+- Contract versions and amendments, with version diff
+- Document attachments (Azure Blob Storage)
+- Full-text search
+
+### 1.3 Out of scope
+
+Payments, e-signatures, email/SMS delivery, rich-text editing, real-time updates, multiple currencies, localisation, self-service registration, SSO / external identity providers.
+
+---
+
+## 2. Architecture overview
+
+| Layer (project) | Responsibility | May reference |
+|---|---|---|
+| `ContractHub.Domain` | Entities, value objects, lifecycle state machine, business rules. No framework dependencies. | — |
+| `ContractHub.Application` | Use cases (commands/queries), authorization policies, interfaces (`IClock`, repositories) | Domain |
+| `ContractHub.Infrastructure` | EF Core + Azure SQL, ASP.NET Core Identity, clock implementations, background job runner | Application, Domain |
+| `ContractHub.Web` | MVC controllers and Razor views (UI), API controllers (`/api/v1`), middleware, DI composition root | all |
+
+Test layers:
+
+| Layer | Tool | Runs against | When |
+|---|---|---|---|
+| Unit | xUnit / NUnit (`UnitTests`) | Domain and Application, in memory | Every PR |
+| Integration | xUnit / NUnit + Testcontainers (`IntegrationTests`) | The API in-process, with a real SQL Server container | Every PR |
+| API functional | **Bruno CLI** (collection in `tests/api/`) | A deployed environment over HTTP | After deploy to dev; full run before the QA → prod gate |
+| UI end-to-end | Playwright C# (`E2E`) | A deployed environment through the browser | After deploy to QA |
+| Load | **Apache JMeter** (test plans in `tests/load/`) | QA | Before the prod gate |
+
+The Bruno collection is plain-text `.bru` files versioned with the code, with one environment file per deployed environment. Bruno can import the OpenAPI description (§9.2) as a starting point. CI runs it with the Bruno CLI and publishes JUnit-format results alongside the other test reports.
+
+JMeter test plans (`.jmx`) are versioned in `tests/load/`. CI runs them in non-GUI mode, publishes JMeter's HTML dashboard report, and fails the pipeline when the NFR-01 thresholds are missed.
+
+Key decisions (ADRs to be written in `docs/adr/`):
+
+- **ARCH-01** Business rules live only in Domain/Application, and controllers stay thin. **Contract** use cases are shared by the MVC and API controllers, so Bruno and Playwright tests exercise identical rules. **Admin** use cases (user management, roles, global audit log) are wired only to MVC controllers (RB-08). Their rules still live in Application, so they're covered by unit, integration and Playwright tests, but not by Bruno.
+- **ARCH-02** All "current time" comes from `IClock`. Nothing calls `DateTime.UtcNow` directly.
+- **ARCH-03** Every entity carries an `OrganizationId` from day one (single seeded organization in MVP) so multi-tenancy is an additive change.
+- **ARCH-04** Schema changes are EF Core migrations, applied by the deployment pipeline before traffic shifts.
+- **ARCH-05** Configuration comes from environment variables / Key Vault only. The same container image runs in every environment.
+
+---
+
+## 3. Roles and permissions
+
+### 3.1 Roles
+
+| Role | Purpose |
+|---|---|
+| **Viewer** | Read-only access to non-draft contracts |
+| **Author** | Creates and edits contracts, submits them for review |
+| **Reviewer** | Checks submitted contracts; returns them for changes or forwards for approval |
+| **Approver** | Approves or rejects contracts; terminates and renews active contracts |
+| **Admin** | Manages users and roles; reads the full audit log. **Has no contract-workflow powers unless also assigned the relevant role.** |
+
+- **RB-01** A user may hold multiple roles. Every user has at least one role.
+- **RB-02** Permissions are the union of the user's roles, *then* constrained by separation-of-duties rules (§6.1).
+- **RB-03** Authorization is enforced server-side on every API and UI action. Hiding a button in the UI is never the only control.
+- **RB-04** A request for a contract the user is not allowed to see returns **404** (not 403), so its existence is not disclosed.
+
+### 3.2 Permission matrix
+
+✅ allowed · ⛔ denied · 🔸 allowed with conditions (see notes)
+
+| Action | Viewer | Author | Reviewer | Approver | Admin |
+|---|---|---|---|---|---|
+| View non-draft contracts | ✅ | ✅ | ✅ | ✅ | ✅ |
+| View draft contracts | ⛔ | 🔸 own only | ⛔ | ⛔ | ✅ |
+| Create contract | ⛔ | ✅ | ⛔ | ⛔ | ⛔ |
+| Edit contract | ⛔ | 🔸 own, Draft only | ⛔ | ⛔ | ⛔ |
+| Delete contract | ⛔ | 🔸 own, Draft only | ⛔ | ⛔ | ⛔ |
+| Submit for review | ⛔ | 🔸 own, Draft only | ⛔ | ⛔ | ⛔ |
+| Return for changes / forward for approval | ⛔ | ⛔ | 🔸 not own (§6.1) | ⛔ | ⛔ |
+| Approve / reject | ⛔ | ⛔ | ⛔ | 🔸 §6.1 | ⛔ |
+| Terminate | ⛔ | ⛔ | ⛔ | 🔸 not own | ⛔ |
+| Renew (manual) | ⛔ | ⛔ | ⛔ | 🔸 not own | ⛔ |
+| View contract audit history | ⛔ | 🔸 own contracts | ✅ | ✅ | ✅ |
+| View global audit log | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
+| Manage users and roles | ⛔ | ⛔ | ⛔ | ⛔ | 🔸 not own roles (RB-05) |
+| View own notifications | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+- **RB-05** An Admin cannot change their own roles or deactivate their own account (prevents lock-out and self-escalation).
+- **RB-06** At least one active Admin must exist at all times. Removing the last Admin role is rejected.
+- **RB-07** Deactivated users cannot sign in. Their existing sessions and API tokens stop working within 1 minute.
+- **RB-08** Admin actions (user management, role assignment, global audit log) are available **only in the web UI**, never through the REST API (API-04). This keeps the API's attack surface to contract work only.
+
+---
+
+## 4. Domain model
+
+### 4.1 Contract
+
+| Field | Type | Rules |
+|---|---|---|
+| `Id` | GUID | Generated |
+| `OrganizationId` | GUID | Set from the signed-in user (ARCH-03) |
+| `ReferenceNumber` | string | `CTR-YYYY-NNNN`, sequential per calendar year, unique, immutable (**CT-01**) |
+| `Title` | string | Required, 3–200 chars, trimmed |
+| `Description` | string | Optional, ≤ 5,000 chars |
+| `CounterpartyName` | string | Required, 2–200 chars |
+| `ContractType` | enum | `Services`, `Supply`, `NDA`, `License`, `Lease` |
+| `Value` | decimal(18,2) | USD. 0.00–10,000,000.00. Must be > 0 unless type is `NDA` (**CT-02**) |
+| `StartDate` | date | Required |
+| `EndDate` | date | Required, after `StartDate`, term ≤ 10 years (**CT-03**) |
+| `InitialEndDate` | date | Copied from `EndDate` on approval and never changed afterwards. Used for the renewal term (BR-06) |
+| `RenewalType` | enum | `None`, `Manual`, `Auto` |
+| `RenewalNoticeDays` | int | 0–180, default 30 |
+| `Status` | enum | See §6 |
+| `OwnerId` | user | The creating Author. Immutable. |
+| `ReviewerId` | user | The Reviewer who forwarded it (set on forward) |
+| `TerminationReason` | string | Required on termination, 10–1,000 chars |
+| `CreatedAt` / `UpdatedAt` | UTC timestamp | System-set |
+| `RowVersion` | concurrency token | See CT-05 |
+| `IsDeleted` | bool | Soft delete |
+
+- **CT-04** Dates are calendar dates with no time component, evaluated in UTC.
+- **CT-05** Updates use optimistic concurrency. The API requires `If-Match` with the contract's ETag. A stale ETag returns **412**, and the UI shows a "this contract was changed by someone else" message.
+- **CT-06** Validation failures return every failing field at once, not just the first.
+
+### 4.2 Other entities
+
+- **Approval:** ContractId, ApproverId, Decision (`Approved` / `Rejected`), Comment, DecidedAt.
+- **ReviewComment:** ContractId, AuthorId, Kind, Text (1–2,000 chars), CreatedAt. A Reviewer's comment, required when returning a contract (LC-03). Approver comments, including the required rejection comment (LC-05), are stored on the Approval.
+- **AuditEntry:** see §8.
+- **Notification:** UserId, ContractId, Type, Message, CreatedAt, ReadAt.
+- **User:** ASP.NET Core Identity user, plus DisplayName, IsActive, OrganizationId. Roles via Identity roles.
+- **Organization:** Id, Name. One seeded organization in MVP.
+
+---
+
+## 5. Database
+
+### 5.1 Platform and conventions
+
+- **DB-01** **Engine:** Azure SQL Database (serverless, free offer) in Azure. Locally and in integration tests, a SQL Server 2022 Linux container. Each environment has its own database; nothing is shared between environments.
+- **DB-02** **Schema management:** EF Core code-first migrations, committed to the repo. CI produces an idempotent SQL script (`dotnet ef migrations script --idempotent`) as a build artifact, and the pipeline applies it before traffic moves to the new revision (ARCH-04). The app never migrates itself at startup in Azure.
+- **DB-03** **Backward-compatible migrations (expand/contract):** during a blue/green deploy, the old and new revisions run against the same database at the same time. A migration must therefore never break the previous release. Dropping or renaming a column happens in a later release, once no running code uses it.
+- **DB-04** **Identical schema everywhere:** dev, QA and prod have the same schema, including tables only used by test hooks (`TestClock`). Only data and configuration differ (ARCH-05).
+- **DB-05** **Database accounts:** a migration identity with DDL rights, used only by the pipeline, and an application identity with data rights only and no `UPDATE`/`DELETE` on `AuditEntries` (AU-03). In Azure both are managed identities using Entra ID authentication, so there are no SQL passwords. Locally, SQL authentication uses the passwords from the example config.
+- **DB-06** **Reference data in migrations:** the roles and the single MVP organization are inserted by migrations. All other data comes from test hooks (§10.3) or the demo-data job (DM-03).
+- **DB-07** **Collation:** case-insensitive (`SQL_Latin1_General_CP1_CI_AS`), which gives SR-01's case-insensitive search for free.
+- **DB-08** **Naming:** plural PascalCase table names, primary key `Id`, foreign keys `<Entity>Id`. ASP.NET Core Identity tables keep their default names (`AspNetUsers`, `AspNetRoles`, …).
+- **DB-09** **Enums are stored as strings** (`varchar`) with a `CHECK` constraint listing the allowed values, so the database is readable in queries, audit diffs and test assertions.
+- **DB-10** **Tenant and soft-delete filtering:** EF Core global query filters apply `OrganizationId` (ARCH-03) and `IsDeleted = 0` to every contract query, so individual queries can't forget them.
+- **DB-11** **Backups and retention:** Azure SQL automated backups at the default retention. Data is kept indefinitely. Prod data is fictional and rebuilt nightly (DM-03), so no extra backup work is needed.
+
+### 5.2 Entity relationships
+
+```mermaid
+erDiagram
+    Organizations ||--o{ AspNetUsers : has
+    Organizations ||--o{ Contracts : owns
+    AspNetUsers ||--o{ Contracts : "owns (OwnerId)"
+    AspNetUsers |o--o{ Contracts : "reviewed (ReviewerId)"
+    Contracts ||--o{ Approvals : has
+    AspNetUsers ||--o{ Approvals : decides
+    Contracts ||--o{ ReviewComments : has
+    AspNetUsers ||--o{ ReviewComments : writes
+    AspNetUsers ||--o{ Notifications : receives
+    Contracts |o--o{ Notifications : about
+    Organizations ||--o{ ReferenceCounters : numbers
+```
+
+`AuditEntries`, `JobRuns` and `TestClock` deliberately have **no foreign keys**, so audit history survives any later change to the rows it describes.
+
+### 5.3 Tables
+
+Types are SQL Server types. "NN" = `NOT NULL`. All timestamps are `datetime2(3)` in UTC.
+
+**`Organizations`**
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | uniqueidentifier | PK |
+| Name | nvarchar(200) | NN, unique |
+| CreatedAt | datetime2(3) | NN |
+
+**`AspNetUsers`** (standard Identity columns, plus:)
+
+| Column | Type | Constraints |
+|---|---|---|
+| OrganizationId | uniqueidentifier | NN, FK → Organizations |
+| DisplayName | nvarchar(100) | NN |
+| IsActive | bit | NN, default 1 (RB-07) |
+| IsDemoAccount | bit | NN, default 0 (DM-02) |
+
+Roles use the standard `AspNetRoles` / `AspNetUserRoles` tables.
+
+**`Contracts`**
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | uniqueidentifier | PK, sequential GUID (avoids index fragmentation) |
+| OrganizationId | uniqueidentifier | NN, FK → Organizations |
+| ReferenceNumber | varchar(20) | NN, unique per `(OrganizationId, ReferenceNumber)` (CT-01) |
+| Title | nvarchar(200) | NN |
+| Description | nvarchar(max) | Null, `CHECK (LEN(Description) <= 5000)` |
+| CounterpartyName | nvarchar(200) | NN |
+| ContractType | varchar(20) | NN, CHECK in enum values |
+| Value | decimal(18,2) | NN, `CHECK (Value BETWEEN 0 AND 10000000)` |
+| StartDate | date | NN |
+| EndDate | date | NN, `CHECK (EndDate > StartDate)` |
+| InitialEndDate | date | Null until approval (BR-06) |
+| RenewalType | varchar(10) | NN, CHECK in enum values |
+| RenewalNoticeDays | smallint | NN, default 30, `CHECK (RenewalNoticeDays BETWEEN 0 AND 180)` |
+| Status | varchar(20) | NN, CHECK in enum values |
+| ApprovalRound | int | NN, default 0. Incremented each time the contract enters `PendingApproval` |
+| OwnerId | nvarchar(450) | NN, FK → AspNetUsers |
+| ReviewerId | nvarchar(450) | Null, FK → AspNetUsers |
+| TerminationReason | nvarchar(1000) | Null |
+| TerminatedAt | datetime2(3) | Null |
+| ExpiringNotifiedAt | datetime2(3) | Null. Set when the BR-09 notification goes out, to prevent duplicates |
+| IsDeleted | bit | NN, default 0 |
+| DeletedAt | datetime2(3) | Null |
+| CreatedAt / UpdatedAt | datetime2(3) | NN |
+| RowVersion | rowversion | Concurrency token (CT-05); the API's ETag is derived from it |
+
+Indexes:
+- `(OrganizationId, Status, EndDate)` for the daily job and the expiring-soon filter
+- `(OrganizationId, UpdatedAt DESC)` for the default list sort
+- `(OrganizationId, CounterpartyName)` for the counterparty filter
+
+The database `CHECK` constraints duplicate the application's validation on purpose. If a bug lets bad data past the app, the database still rejects it, and integration tests can verify both layers.
+
+**`Approvals`**
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | uniqueidentifier | PK |
+| ContractId | uniqueidentifier | NN, FK → Contracts |
+| ApprovalRound | int | NN. Copied from the contract when the decision is made |
+| ApproverId | nvarchar(450) | NN, FK → AspNetUsers |
+| Decision | varchar(10) | NN, `Approved` or `Rejected` |
+| Comment | nvarchar(2000) | Null. Required by the app for rejections |
+| DecidedAt | datetime2(3) | NN |
+
+- Unique `(ContractId, ApprovalRound, ApproverId)`: the database itself prevents one person approving the same round twice (BR-04).
+- "Clearing" approvals on rejection (LC-05) means starting a new round. Old rows stay for history and are never deleted.
+
+**`ReviewComments`**
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | uniqueidentifier | PK |
+| ContractId | uniqueidentifier | NN, FK → Contracts |
+| AuthorId | nvarchar(450) | NN, FK → AspNetUsers |
+| Kind | varchar(20) | NN, `Return` or `Forward` |
+| Text | nvarchar(2000) | NN |
+| CreatedAt | datetime2(3) | NN |
+
+**`Notifications`**
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | uniqueidentifier | PK |
+| UserId | nvarchar(450) | NN, FK → AspNetUsers |
+| ContractId | uniqueidentifier | Null, FK → Contracts |
+| Type | varchar(30) | NN |
+| Message | nvarchar(500) | NN |
+| CreatedAt | datetime2(3) | NN |
+| ReadAt | datetime2(3) | Null |
+
+Index `(UserId, ReadAt)` for the unread count.
+
+**`AuditEntries`**
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | bigint | PK, identity (preserves insertion order) |
+| OrganizationId | uniqueidentifier | NN |
+| Timestamp | datetime2(3) | NN |
+| ActorUserId | nvarchar(450) | Null (null = system) |
+| ActorDisplayName | nvarchar(100) | NN (copied, so history reads correctly after renames) |
+| Action | varchar(50) | NN |
+| EntityType | varchar(50) | NN |
+| EntityId | varchar(50) | NN |
+| Changes | nvarchar(max) | Null, `CHECK (ISJSON(Changes) = 1)` |
+| CorrelationId | varchar(64) | NN |
+
+Indexes: `(EntityType, EntityId, Timestamp)` for contract history, `(OrganizationId, Timestamp DESC)` for the global log.
+
+**`ReferenceCounters`** (CT-01)
+
+| Column | Type | Constraints |
+|---|---|---|
+| OrganizationId | uniqueidentifier | PK part 1 |
+| Year | smallint | PK part 2 |
+| LastNumber | int | NN |
+
+The next number is taken inside the contract-creation transaction with an `UPDLOCK, HOLDLOCK` read, so concurrent creates never get the same number. The load tests should verify this. Numbers are zero-padded to 4 digits and simply grow longer after 9999.
+
+**`JobRuns`** (JOB-02, JOB-04)
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | bigint | PK, identity |
+| JobName | varchar(50) | NN |
+| RunDate | date | NN. The business date processed, from `IClock` |
+| StartedAt / CompletedAt | datetime2(3) | NN / Null |
+| Status | varchar(20) | NN, `Running`, `Succeeded` or `Failed` |
+| ItemsChanged | int | Null |
+| Error | nvarchar(max) | Null |
+
+Filtered unique index on `(JobName, RunDate) WHERE Status = 'Succeeded'`, so a date can only succeed once (JOB-02).
+
+**`TestClock`** (TH-04)
+
+| Column | Type | Constraints |
+|---|---|---|
+| Id | int | PK, `CHECK (Id = 1)` (single row) |
+| OffsetSeconds | bigint | NN, default 0 |
+| UpdatedAt | datetime2(3) | NN |
+
+Present in every environment (DB-04), but only read when test hooks are enabled (TH-01). In prod, `IClock` is the real clock and ignores this table.
+
+---
+
+## 6. Contract lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft : create (Author)
+    Draft --> Deleted : delete (owner)
+    Draft --> InReview : submit (owner)
+    InReview --> Draft : return for changes (Reviewer)
+    InReview --> PendingApproval : forward (Reviewer)
+    PendingApproval --> Draft : reject (Approver)
+    PendingApproval --> Approved : required approvals met
+    Approved --> Active : start date reached (system)
+    Approved --> Terminated : cancel before start (Approver)
+    Active --> Active : renew (Approver / system auto-renew)
+    Active --> Expired : end date passed, no renewal (system)
+    Active --> Terminated : terminate (Approver)
+    Expired --> [*]
+    Terminated --> [*]
+    Deleted --> [*]
+    note right of Deleted
+        Soft delete (IsDeleted = 1), not a Status value.
+        The row and its reference number are kept.
+    end note
+```
+
+| ID | Transition | Actor | Preconditions | Effects |
+|---|---|---|---|---|
+| **LC-01** | create → Draft | Author | Valid fields | Reference number assigned |
+| **LC-02** | Draft → InReview | Owner | All fields valid; `StartDate` ≥ today | Notifies all Reviewers |
+| **LC-03** | InReview → Draft | Reviewer (not owner) | Comment required | Notifies owner |
+| **LC-04** | InReview → PendingApproval | Reviewer (not owner) | — | `ReviewerId` set; notifies Approvers |
+| **LC-05** | PendingApproval → Draft | Approver | Comment required; SoD rules | **All** existing approvals cleared; notifies owner |
+| **LC-06** | PendingApproval → Approved | System, on final approval | Required approval count met (BR-03) | Notifies owner |
+| **LC-07** | Approved → Active | System (daily job) or immediately on approval | `StartDate` ≤ today | — |
+| **LC-08** | Approved → Terminated | Approver (not owner) | Reason required | Notifies owner |
+| **LC-09** | Active → Terminated | Approver (not owner) | Reason required | Notifies owner |
+| **LC-10** | Active → Expired | System (daily job) | `EndDate` < today and not auto-renewed | Notifies owner |
+| **LC-11** | Active → Active (renew) | Approver (manual) or system (auto) | See BR-06/BR-07 | `EndDate` extended |
+| **LC-12** | Draft → deleted | Owner | — | Soft delete; reference number is not reused |
+
+- **LC-13** Any transition not listed above is rejected with **409 Conflict** and leaves the contract unchanged. This includes transitions out of the terminal states `Expired` and `Terminated`.
+- **LC-14** Each transition is atomic. The state change, approval/comment records, audit entry and notifications commit together or not at all.
+- **LC-15** Contracts can only be edited in `Draft`. Editing anything after submission requires returning the contract to Draft first.
+
+### 6.1 Separation of duties and approval rules
+
+- **BR-01** A contract's owner can never review, approve, reject, terminate or renew that contract, whatever roles they hold.
+- **BR-02** The Reviewer who forwarded a contract cannot also approve it.
+- **BR-03** Approvals required: **1** if `Value` < $50,000.00, **2** if `Value` ≥ $50,000.00 (boundary: exactly $50,000.00 needs 2).
+- **BR-04** When two approvals are required, they must come from two different users. An Approver cannot approve the same contract twice.
+- **BR-05** A single rejection at any point sends the contract back to Draft (LC-05), even if one approval was already recorded.
+
+### 6.2 Dates, renewals and expiry
+
+- **BR-06** **Auto-renew:** if `RenewalType = Auto`, on the day after `EndDate` the system extends `EndDate` by the original term length (`InitialEndDate − StartDate`, so the term doesn't grow with each renewal) instead of expiring the contract. If the extension would push the total term past 10 years from `StartDate`, the contract expires instead. Recorded in the audit trail with the system as actor.
+- **BR-07** **Manual renew:** if `RenewalType = Manual`, an Approver may renew an `Active` contract while it is "expiring soon" (BR-08). The new `EndDate` must be after the current one, and the total term must stay ≤ 10 years from the original `StartDate`.
+- **BR-08** **Expiring soon:** an `Active` contract is "expiring soon" when `today ≥ EndDate − RenewalNoticeDays`. This is a derived flag, not a state.
+- **BR-09** When a contract first becomes expiring soon, the owner and all Approvers get one notification. No duplicates on later days.
+- **BR-10** Contracts with `RenewalType = None` expire normally. Renew is not available for them.
+- **BR-11** A contract whose `EndDate` is already in the past cannot be forwarded or approved (**409**). It must be returned to Draft and its dates corrected.
+
+### 6.3 Scheduled job
+
+- **JOB-01** One daily job (00:05 UTC) runs in order: activate (LC-07) → auto-renew (BR-06) → expire (LC-10) → expiring-soon notifications (BR-09).
+- **JOB-02** The job is idempotent: running it twice for the same date changes nothing the second time.
+- **JOB-03** The job logic is a service in Application/Infrastructure, invoked by an **Azure Container Apps scheduled Job** in Azure. Not an in-process timer, since the web app scales to zero. In dev and QA it can also be triggered through the test hook (§10.3).
+- **JOB-04** Each run logs what it changed and records audit entries with the system as actor.
+
+---
+
+## 7. Search and listing
+
+- **SR-01** The contract list supports filters: status (multi-select), contract type, counterparty (contains, case-insensitive), value range, start/end date ranges, owner, expiring soon.
+- **SR-02** Free-text search `q` matches reference number (exact or prefix) and title/counterparty (contains).
+- **SR-03** Sort by reference number, title, counterparty, value, start date, end date, status. Default sort is `UpdatedAt` descending.
+- **SR-04** Pagination: `page` (≥ 1, default 1) and `pageSize` (1–100, default 20). Out-of-range values return **400**. Responses include `totalCount`, `page`, `pageSize`, `totalPages`.
+- **SR-05** Results respect visibility rules (RB-04). Drafts never appear in other users' results.
+
+---
+
+## 8. Audit trail
+
+- **AU-01** The following are audited: contract create, update (with field-level before/after values), delete, every lifecycle transition, approvals and rejections, renewals, user create/update/deactivate, role changes, sign-in success and failure, account lockout.
+- **AU-02** Audit entry fields: Id, Timestamp (UTC, from `IClock`), ActorUserId (null for system), ActorDisplayName, Action, EntityType, EntityId, Changes (JSON before/after), CorrelationId (the request's trace ID).
+- **AU-03** The audit log is append-only. No API or UI updates or deletes entries, and the application's database user has no `UPDATE`/`DELETE` permission on the audit table.
+- **AU-04** Audit entries never contain passwords, password hashes or tokens.
+
+---
+
+## 9. Interfaces
+
+### 9.1 Authentication
+
+- **AUTH-01** Users are created by Admins. There is no self-registration.
+- **AUTH-02** Web UI uses cookie authentication with an anti-forgery token on every form.
+- **AUTH-03** API uses JWT bearer tokens from `POST /api/v1/auth/token` (username + password), valid for 60 minutes.
+- **AUTH-04** Password policy: minimum 12 characters, can't contain the username.
+- **AUTH-05** Lockout: 5 consecutive failed sign-ins lock the account for 15 minutes.
+- **AUTH-06** Sign-in endpoints are rate-limited to 10 requests per minute per IP. Excess requests return **429**.
+- **AUTH-07** Sign-in failure messages are identical for "unknown user", "wrong password" and "locked out", so they don't reveal which accounts exist.
+
+### 9.2 REST API (`/api/v1`)
+
+Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committed to the repo as `docs/openapi.json` on each release.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/auth/token` | Get JWT |
+| GET | `/contracts` | List/search (§7) |
+| POST | `/contracts` | Create (LC-01) |
+| GET | `/contracts/{id}` | Returns `ETag` header |
+| PUT | `/contracts/{id}` | Requires `If-Match` (CT-05) |
+| DELETE | `/contracts/{id}` | LC-12 |
+| POST | `/contracts/{id}/submit` | LC-02 |
+| POST | `/contracts/{id}/return` | LC-03, body: comment |
+| POST | `/contracts/{id}/forward` | LC-04 |
+| POST | `/contracts/{id}/approve` | Body: optional comment |
+| POST | `/contracts/{id}/reject` | LC-05, body: comment |
+| POST | `/contracts/{id}/terminate` | Body: reason |
+| POST | `/contracts/{id}/renew` | Body: new end date (BR-07) |
+| GET | `/contracts/{id}/audit` | Contract history |
+| GET | `/notifications` | Current user's |
+| POST | `/notifications/{id}/read` | Mark as read |
+
+**Status code conventions (API-01):**
+
+| Code | Meaning |
+|---|---|
+| 200 / 201 / 204 | Success (201 with `Location` header on create) |
+| 400 | Validation failure (field-level errors) |
+| 401 | Not authenticated |
+| 403 | Authenticated, the resource is visible, but the action isn't allowed for this user |
+| 404 | Not found, or not visible to this user (RB-04) |
+| 409 | Business rule or invalid state transition |
+| 412 | Stale `If-Match` (CT-05) |
+| 429 | Rate limited |
+
+- **API-02** All errors use RFC 9457 Problem Details (`application/problem+json`), with a stable machine-readable `code` (e.g. `contract.invalid_transition`, `contract.separation_of_duties`) and the request `traceId`.
+- **API-03** All timestamps are ISO 8601 UTC. All money values are JSON numbers with 2 decimal places.
+- **API-04** The API exposes **no Admin functionality**: user management, role assignment and the global audit log exist only in the web UI (RB-08). Requests to paths such as `/api/v1/users` or `/api/v1/audit` return **404**, and a test asserts this.
+
+### 9.3 Web UI (MVC)
+
+| Screen | Who | Notes |
+|---|---|---|
+| Sign in | Everyone | Shows demo accounts in prod (§10.4) |
+| Dashboard | All | My drafts, awaiting my review/approval, expiring soon, recent activity |
+| Contract list | All | Filters, sort, pagination (§7) |
+| Contract detail | All with visibility | Fields, state, approvals, comments, history tab. Action buttons only for allowed actions |
+| Create / edit contract | Author | Server-side validation messages per field |
+| User management | Admin | List, create, deactivate, assign roles |
+| Audit log | Admin | Filterable, paginated |
+| Notifications | All | Unread count in the header |
+
+- **UI-01** Every interactive element and key data cell has a stable `data-testid` attribute. Test selectors never depend on CSS classes or layout.
+- **UI-02** Meets **WCAG 2.2 AA**: labelled form controls, keyboard operable, visible focus, sufficient contrast, errors announced to screen readers.
+- **UI-03** Responsive down to 375 px width.
+- **UI-04** Every page shows a footer with environment name and version (e.g. `QA · 1.4.0 · a1b2c3d`), except that prod shows the version only.
+
+---
+
+## 10. Environments and operations
+
+### 10.1 Environments
+
+| | Dev | QA | Prod |
+|---|---|---|---|
+| Deploy trigger | Automatic on merge to `main` | Manual approval | Manual approval |
+| Image | Built once per commit | Same digest as dev | Same digest as QA |
+| Test hooks (§10.3) | Enabled | Enabled | **Absent** |
+| Data | Seed data, freely reset | Reset before each test run | Demo data (§10.4) |
+| Swagger UI | On | On | Off |
+| Scale | To zero | To zero | To zero (may change to 1 warm replica) |
+
+### 10.2 Operational endpoints
+
+- **OPS-01** `GET /health/live`: process is up. No dependencies checked.
+- **OPS-02** `GET /health/ready`: database reachable and migrations current. Returns 503 otherwise.
+- **OPS-03** `GET /version`: `{ version, commitSha, imageDigest, environment, buildTime }`. Used by the pipeline to prove the same artifact reached each environment.
+- **OPS-04** `GET /metrics`: Prometheus format, protected by a bearer token. Includes HTTP request rate/latency/errors and business metrics: contracts by status, transitions per type, approvals/rejections, failed sign-ins, lockouts, job run duration and items changed.
+- **OPS-05** Structured JSON logs with trace ID. Logs never contain passwords, tokens or full request bodies.
+- **OPS-06** Startup retries the database connection with backoff for up to 90 seconds (the Azure SQL free tier may be resuming from auto-pause). Until then `/health/ready` returns 503.
+- **OPS-07** Security headers on all responses: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, frame-ancestors denied.
+
+### 10.3 Test hooks (dev and QA only)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/test/reset` | Delete all data and re-seed the baseline dataset |
+| POST | `/api/test/seed` | Load a named scenario (e.g. `expiring-contracts`, `large-dataset`) |
+| GET/PUT | `/api/test/clock` | Read, set or advance the application clock |
+| DELETE | `/api/test/clock` | Return to real time |
+| POST | `/api/test/jobs/daily` | Run the daily job immediately (JOB-01) |
+
+- **TH-01** Test hooks are registered only when **both** the environment is not `Production` **and** `TestHooks__Enabled=true`. In prod the routes do not exist and return **404**.
+- **TH-02** A prod smoke test asserts every test-hook route returns 404.
+- **TH-03** Test hooks require a separate API key (`X-Test-Key`) as well, so a misconfigured environment still isn't open to anyone.
+- **TH-04** The adjustable clock stores its offset in the database, so all replicas agree on "now".
+
+### 10.4 Production demo mode
+
+- **DM-01** Prod contains realistic, entirely fictional demo data, plus one demo account per role. The sign-in page lists the credentials.
+- **DM-02** Demo accounts cannot change their password or roles.
+- **DM-03** A nightly scheduled job restores prod demo data to its baseline, so visitors can't leave it broken. This is part of the product, not a test hook.
+
+---
+
+## 11. Non-functional requirements
+
+| ID | Requirement |
+|---|---|
+| **NFR-01** | Contract list API p95 < 300 ms and error rate < 1% at 50 concurrent users, against QA with the `large-dataset` scenario (5,000 contracts), once the app is warm |
+| **NFR-02** | Cold start to first successful response < 30 s with the database already awake. When the Azure SQL free tier is resuming from auto-pause, < 90 s (see OPS-06) |
+| **NFR-03** | No high or critical vulnerabilities in the container image (Trivy) or in the OWASP ZAP baseline scan |
+| **NFR-04** | WCAG 2.2 AA with zero axe-core serious/critical violations on all screens |
+| **NFR-05** | Latest Chromium, Firefox and WebKit |
+| **NFR-06** | No secrets in the repository. Runtime secrets come from Key Vault through managed identity |
+| **NFR-07** | Unit + integration test line coverage ≥ 80% for Domain and Application |
+
+---
+
+## 12. Seed data
+
+- **SD-01** Baseline: one organization, two users per role, plus one user holding Author + Approver (for separation-of-duties tests), one deactivated user, and ~30 contracts covering every status and type, including values just below, at and above $50,000.
+- **SD-02** Named scenarios: `expiring-contracts` (contracts at each BR-08 boundary relative to the current clock), `large-dataset` (5,000 contracts for load and pagination tests).
+- **SD-03** Seed passwords for dev/QA live in the repo's example config, never real credentials. Prod demo credentials are set from Key Vault.
+
+---
+
+## 13. Open questions
+
+1. Final product name, to replace "ContractHub".
+2. Should Reviewers also see Drafts (e.g. to help Authors prepare), or keep Drafts private to the owner? Currently private.
+3. Is a dashboard needed in MVP, or can it come after the contract list?
+4. Should the $50,000 threshold be configurable per environment (useful for tests) or fixed in code?
+5. Should prod demo accounts be able to create and transition contracts (more fun for visitors, reset nightly) or be read-only?
+
+---
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-26 | Initial draft |
+| 0.2 | 2026-11-26 | Admin functions removed from the API (UI only: RB-08, API-04). Test layers table added, with Bruno CLI for API functional tests. New Database section, appended as §11 (platform rules, ER diagram, table definitions). BR-06 fixed so auto-renew uses the initial term and respects the 10-year cap; `InitialEndDate` added |
+| 0.3 | 2026-11-26 | Database moved to §5, directly after the Domain model; later sections renumbered (lifecycle is now §6, interfaces §9, environments §10). Load testing switched from NBomber to Apache JMeter |
+| 0.4 | 2026-11-26 | ARCH-01 corrected: only contract use cases are shared by UI and API; Admin use cases are UI only. Draft delete (LC-12) added to the lifecycle diagram |
