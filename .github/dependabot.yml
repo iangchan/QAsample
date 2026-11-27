@@ -10,6 +10,17 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Stay on .NET 10 LTS (ADR 0007). Version 11 of these packages targets net11.0
+    # only, so major bumps can't restore. Minor and patch updates still come through.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "dotnet-ef"
+        update-types: [version-update:semver-major]
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
@@ -19,6 +30,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Digest refreshes within the 10.0 tags only; moving to .NET 12 is a deliberate change.
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: [version-update:semver-major]
     groups:
       base-images:
         patterns: ["*"]
