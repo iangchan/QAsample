@@ -146,6 +146,8 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 
 [`codeql.yml`](.github/workflows/codeql.yml) adds CodeQL analysis once the repo is public, and [Dependabot](.github/dependabot.yml) proposes weekly dependency updates. Actions are pinned to commit SHAs ([ADR 0015](docs/adr/0015-pin-ci-dependencies.md)).
 
+> **In practice:** on 2026-12-10 the Trivy gate blocked an image that built and passed every test, because a HIGH glibc vulnerability in the .NET base image had been published since the same image last passed, three days earlier. See [case study 0001](docs/case-studies/0001-trivy-blocked-vulnerable-base-image.md).
+
 The smoke check also runs locally. Build an image, then pass it the commit and version you built it with:
 
 ```bash
@@ -169,6 +171,7 @@ tests/
 docs/
   specification.md             requirements with IDs
   adr/                         architecture decision records
+  case-studies/                real incidents the pipeline caught, with saved evidence
 scripts/
   dotnet.sh                    run the .NET SDK in a container
   ci/smoke-check-image.sh      smoke check a built image (used by CI)
