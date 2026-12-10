@@ -29,7 +29,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
   # GHCR repository names must be lowercase.
-  IMAGE_NAME: ghcr.io/iangchan/contracthub
+  IMAGE_NAME: ghcr.io/iangchan/contractdemo
   VERSION_PREFIX: "0.1"
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
@@ -107,7 +107,7 @@ jobs:
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     env:
-      LOCAL_TAG: contracthub:ci
+      LOCAL_TAG: contractdemo:ci
       PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - name: Check out

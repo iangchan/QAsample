@@ -1,4 +1,4 @@
-# ContractHub
+# ContractDemo
 
 [![CI](https://github.com/iangchan/QAsample/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iangchan/QAsample/actions/workflows/ci.yml)
 
@@ -149,11 +149,11 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 The smoke check also runs locally. Build an image, then pass it the commit and version you built it with:
 
 ```bash
-docker build -t contracthub:local --build-arg GIT_SHA=local --build-arg APP_VERSION=0.1.0-local .
+docker build -t contractdemo:local --build-arg GIT_SHA=local --build-arg APP_VERSION=0.1.0-local .
 ```
 
 ```bash
-scripts/ci/smoke-check-image.sh contracthub:local local 0.1.0-local
+scripts/ci/smoke-check-image.sh contractdemo:local local 0.1.0-local
 ```
 
 ## Repository layout

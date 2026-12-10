@@ -5,7 +5,7 @@
 #
 # Every password and key below is a LOCAL-ONLY placeholder (spec SD-03). Override any of
 # them in a .env file (see .env.example). Real environments get their secrets from Key Vault.
-name: contracthub
+name: contractdemo
 
 services:
   db:
@@ -56,7 +56,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       App__EnvironmentName: Local
-      ConnectionStrings__Sql: "Server=db,1433;Database=ContractHub;User Id=sa;Password=${MSSQL_SA_PASSWORD:-LocalDev-Passw0rd!};Encrypt=True;TrustServerCertificate=True"
+      ConnectionStrings__Sql: "Server=db,1433;Database=ContractDemo;User Id=sa;Password=${MSSQL_SA_PASSWORD:-LocalDev-Passw0rd!};Encrypt=True;TrustServerCertificate=True"
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-dev-only-signing-key-not-a-secret-0123456789}
       Seed__Password: ${SEED_PASSWORD:-LocalOnly-Pa55phrase!}
       Database__MigrateOnStartup: "true"

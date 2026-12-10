@@ -48,7 +48,7 @@ builder.Services.ConfigureApplicationCookie(cookie =>
     cookie.LoginPath = "/account/login";
     cookie.LogoutPath = "/account/logout";
     cookie.AccessDeniedPath = "/account/access-denied";
-    cookie.Cookie.Name = "contracthub.auth";
+    cookie.Cookie.Name = "contractdemo.auth";
     cookie.Cookie.HttpOnly = true;
     cookie.Cookie.SameSite = SameSiteMode.Lax;
     cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
@@ -161,7 +161,7 @@ if (!env.IsProduction())
     app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(ui =>
     {
-        ui.SwaggerEndpoint("/openapi/v1.json", "ContractHub API v1");
+        ui.SwaggerEndpoint("/openapi/v1.json", "ContractDemo API v1");
         ui.RoutePrefix = "swagger";
     });
 }

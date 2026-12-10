@@ -32,7 +32,7 @@ fi
 exec "$ENGINE" run --rm "${TTY_FLAGS[@]}" \
   --memory "${DOTNET_CONTAINER_MEMORY:-3g}" \
   -v "$REPO_ROOT":/src:Z \
-  -v contracthub-nuget:/root/.nuget/packages \
+  -v contractdemo-nuget:/root/.nuget/packages \
   -w /src \
   -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
   -e DOTNET_NOLOGO=1 \

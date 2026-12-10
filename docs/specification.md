@@ -1,9 +1,9 @@
-# ContractHub — Specification
+# ContractDemo — Specification
 
-> **Status:** Draft v0.7 · **Last updated:** 2026-11-27
-> **Working name:** "ContractHub" (placeholder, rename freely)
+> **Status:** Draft v0.8 · **Last updated:** 2026-12-09
+> **Product name:** ContractDemo. The code projects and namespaces keep the earlier working name, `ContractHub.*`.
 
-ContractHub is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
+ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
 
 Every requirement has an ID (e.g. `LC-03`). Tests reference these IDs so coverage can be traced from requirement to test to report.
 
@@ -599,7 +599,7 @@ Integration tests (§2) are not in CI yet.
 
 ## 13. Open questions
 
-1. Final product name, to replace "ContractHub".
+1. ~~Final product name, to replace "ContractHub".~~ Resolved in v0.8: **ContractDemo**.
 2. Should Reviewers also see Drafts (e.g. to help Authors prepare), or keep Drafts private to the owner? Currently private.
 3. Is a dashboard needed in MVP, or can it come after the contract list?
 4. Should the $50,000 threshold be configurable per environment (useful for tests) or fixed in code?
@@ -618,3 +618,4 @@ Integration tests (§2) are not in CI yet.
 | 0.5 | 2026-11-27 | Synced with the Phase 1 build. The audit-table DELETE restriction applies in production only (the test-hook reset needs it elsewhere). 428 for a missing If-Match. Contract ids are Domain-assigned GUIDs. `DataProtectionKeys` table added. Test clock `PUT` body documented |
 | 0.6 | 2026-11-27 | Architecture decision records written in `docs/adr/` (0000–0014); §2 now links to them instead of saying they're still to be written. No requirement changes |
 | 0.7 | 2026-11-27 | Phase 2: new §10.5 Continuous integration (CI-01 to CI-06). ADR 0015 (pinning CI dependencies) proposed |
+| 0.8 | 2026-12-09 | Product renamed from ContractHub to **ContractDemo** (open question 1 resolved): UI, container image (`ghcr.io/iangchan/contractdemo`), Azure resource names, token issuer and audience, cookie and database names. Code projects and namespaces keep `ContractHub.*`. No requirement changes |

@@ -19,9 +19,9 @@ public sealed class JwtOptions
 {
     public const string Section = "Jwt";
 
-    public string Issuer { get; set; } = "contracthub";
+    public string Issuer { get; set; } = "contractdemo";
 
-    public string Audience { get; set; } = "contracthub-api";
+    public string Audience { get; set; } = "contractdemo-api";
 
     /// <summary>At least 32 bytes. From configuration (Key Vault in Azure); never committed except the local example.</summary>
     public string SigningKey { get; set; } = string.Empty;

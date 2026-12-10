@@ -33,7 +33,7 @@ ENV App__Version=${APP_VERSION} \
     App__BuildTime=${BUILD_TIME} \
     ASPNETCORE_HTTP_PORTS=8080
 
-LABEL org.opencontainers.image.title="ContractHub" \
+LABEL org.opencontainers.image.title="ContractDemo" \
       org.opencontainers.image.description="Contract lifecycle management (QA and DevOps portfolio system under test)" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${APP_VERSION}" \

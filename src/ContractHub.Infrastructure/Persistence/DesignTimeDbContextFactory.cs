@@ -9,7 +9,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<App
     public AppDbContext CreateDbContext(string[] args)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Sql")
-            ?? "Server=localhost;Database=ContractHub;Trusted_Connection=False;TrustServerCertificate=True";
+            ?? "Server=localhost;Database=ContractDemo;Trusted_Connection=False;TrustServerCertificate=True";
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connectionString).Options;
         return new AppDbContext(options, new SystemTenantContext());
     }

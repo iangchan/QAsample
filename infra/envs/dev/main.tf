@@ -1,0 +1,311 @@
+data "azurerm_client_config" "current" {}
+
+resource "random_string" "suffix" {
+  length  = 4
+  upper   = false # many Azure names must be lowercase
+  special = false # storage accounts and Key Vaults allow only letters, digits (and hyphens for Key Vault)
+  numeric = true
+}
+
+# ------------------------------------------------------------------------------------------
+# Resource group
+# ------------------------------------------------------------------------------------------
+
+resource "azurerm_resource_group" "main" {
+  name     = local.resource_group_name
+  location = var.location
+  tags     = local.tags
+}
+
+# ------------------------------------------------------------------------------------------
+# Logging and the Container Apps environment
+# ------------------------------------------------------------------------------------------
+
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = local.log_analytics_name
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  daily_quota_gb      = 0.5 # hard cap on log ingestion, the main cost risk
+  tags                = local.tags
+}
+
+resource "azurerm_container_app_environment" "main" {
+  name                       = local.container_env_name
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  logs_destination           = "log-analytics" # required in azurerm 5.x to link the workspace
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+  tags                       = local.tags
+}
+
+# ------------------------------------------------------------------------------------------
+# App identity and Key Vault
+# ------------------------------------------------------------------------------------------
+
+# The app's own identity: signs in to Key Vault and SQL without any password.
+resource "azurerm_user_assigned_identity" "app" {
+  name                = local.app_identity_name
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  tags                = local.tags
+}
+
+resource "azurerm_key_vault" "main" {
+  name                       = local.key_vault_name
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  sku_name                   = "standard"
+  rbac_authorization_enabled = true # required in azurerm 5.x; access is by Azure role, not access policy
+  soft_delete_retention_days = 7
+  purge_protection_enabled   = false # dev: a deleted vault can be purged and its name reused
+  tags                       = local.tags
+}
+
+# Whoever runs Terraform must be able to write the generated secrets into the vault.
+resource "azurerm_role_assignment" "kv_terraform_writer" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# The app may only read secrets.
+resource "azurerm_role_assignment" "kv_app_reader" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.app.principal_id
+}
+
+# Generated secrets. No secret value appears in these files OR in Terraform state:
+# - "ephemeral" passwords exist only in memory while Terraform runs, and are never saved
+# - value_wo ("write-only") sends the value to Key Vault without recording it in state
+# The value is only written when value_wo_version changes. To rotate a secret, increase
+# its version number and apply. Key Vault keeps the old versions.
+ephemeral "random_password" "jwt_signing_key" {
+  length  = 64
+  special = false
+}
+
+ephemeral "random_password" "test_hooks_key" {
+  length  = 40
+  special = false
+}
+
+ephemeral "random_password" "seed_password" {
+  length      = 20
+  min_upper   = 1
+  min_lower   = 1
+  min_numeric = 1
+  min_special = 1 # ASP.NET Identity rules: 12+ characters, mixed character types
+}
+
+resource "azurerm_key_vault_secret" "jwt_signing_key" {
+  name             = "jwt-signing-key"
+  value_wo         = ephemeral.random_password.jwt_signing_key.result
+  value_wo_version = 1
+  key_vault_id     = azurerm_key_vault.main.id
+  depends_on       = [azurerm_role_assignment.kv_terraform_writer]
+}
+
+resource "azurerm_key_vault_secret" "test_hooks_key" {
+  name             = "test-hooks-key"
+  value_wo         = ephemeral.random_password.test_hooks_key.result
+  value_wo_version = 1
+  key_vault_id     = azurerm_key_vault.main.id
+  depends_on       = [azurerm_role_assignment.kv_terraform_writer]
+}
+
+resource "azurerm_key_vault_secret" "seed_password" {
+  name             = "seed-password"
+  value_wo         = ephemeral.random_password.seed_password.result
+  value_wo_version = 1
+  key_vault_id     = azurerm_key_vault.main.id
+  depends_on       = [azurerm_role_assignment.kv_terraform_writer]
+}
+
+# The GHCR pull token is NOT managed here. Add it to the vault by hand as "ghcr-pull-token"
+# (a GitHub token with read:packages only), so no real GitHub credential is ever in code or state:
+#   az keyvault secret set --vault-name <key_vault_name output> --name ghcr-pull-token --value <token>
+
+# ------------------------------------------------------------------------------------------
+# SQL
+# ------------------------------------------------------------------------------------------
+
+resource "azurerm_mssql_server" "main" {
+  name                = local.sql_server_name
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  version             = "12.0"
+  minimum_tls_version = "1.2"
+  tags                = local.tags
+
+  azuread_administrator {
+    login_username              = "contractdemo-sql-admin" # a display label; object_id is what counts
+    object_id                   = var.sql_admin_object_id
+    azuread_authentication_only = true # no SQL logins or passwords exist (DB-05, NFR-06)
+  }
+}
+
+# Allows network traffic from Azure services, including the Container App. Entra-only
+# authentication still rejects anyone without an authorised identity. Private networking
+# (VNet + private endpoint) is the planned upgrade.
+resource "azurerm_mssql_firewall_rule" "allow_azure_services" {
+  name             = "AllowAzureServices"
+  server_id        = azurerm_mssql_server.main.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
+# Creates this environment's database on the server above (parent_id). azurerm 5.16 has no
+# arguments for the SQL free offer, so azapi sets the Azure properties directly. These are
+# the settings Azure requires for a free-offer database: serverless General Purpose, 2 vCores
+# max, 32 GB (the free allowance).
+resource "azapi_resource" "database" {
+  type      = "Microsoft.Sql/servers/databases@2025-01-01"
+  name      = local.sql_database_name
+  parent_id = azurerm_mssql_server.main.id
+  location  = azurerm_resource_group.main.location
+  tags      = local.tags
+
+  body = {
+    sku = {
+      name     = "GP_S_Gen5_2" # General Purpose serverless, 2 vCores max
+      tier     = "GeneralPurpose"
+      family   = "Gen5"
+      capacity = 2
+    }
+    properties = {
+      useFreeLimit                     = true
+      freeLimitExhaustionBehavior      = var.free_limit_exhaustion_behavior
+      autoPauseDelay                   = 60                             # minutes idle before pausing
+      minCapacity                      = 0.5                            # vCores when running
+      maxSizeBytes                     = 34359738368                    # 32 GB, the free allowance
+      collation                        = "SQL_Latin1_General_CP1_CI_AS" # DB-07
+      requestedBackupStorageRedundancy = "Local"
+      zoneRedundant                    = false
+    }
+  }
+}
+
+# ------------------------------------------------------------------------------------------
+# The app
+# ------------------------------------------------------------------------------------------
+
+resource "azurerm_container_app" "main" {
+  name                         = local.container_app_name
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  resource_group_name          = azurerm_resource_group.main.name
+  revision_mode                = "Single"
+  tags                         = local.tags
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.app.id]
+  }
+
+  # Container App secrets are references to Key Vault, read with the app's identity.
+  # Only names and vault addresses are here, never values.
+  secret {
+    name                = "jwt-signing-key"
+    key_vault_secret_id = azurerm_key_vault_secret.jwt_signing_key.versionless_id
+    identity            = azurerm_user_assigned_identity.app.id
+  }
+  secret {
+    name                = "test-hooks-key"
+    key_vault_secret_id = azurerm_key_vault_secret.test_hooks_key.versionless_id
+    identity            = azurerm_user_assigned_identity.app.id
+  }
+  secret {
+    name                = "seed-password"
+    key_vault_secret_id = azurerm_key_vault_secret.seed_password.versionless_id
+    identity            = azurerm_user_assigned_identity.app.id
+  }
+  secret {
+    name                = "ghcr-pull-token"
+    key_vault_secret_id = "${azurerm_key_vault.main.vault_uri}secrets/ghcr-pull-token"
+    identity            = azurerm_user_assigned_identity.app.id
+  }
+
+  registry {
+    server               = "ghcr.io"
+    username             = var.ghcr_username
+    password_secret_name = "ghcr-pull-token" # remove once the repo and image are public
+  }
+
+  ingress {
+    external_enabled = true
+    target_port      = 8080
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+
+  template {
+    min_replicas = 0 # scale to zero when idle (spec 10.1)
+    max_replicas = 1
+
+    container {
+      name   = "contractdemo"
+      image  = var.container_image
+      cpu    = 0.5
+      memory = "1Gi" # Consumption plan: CPU and memory must be an allowed pair
+
+      env {
+        name  = "ASPNETCORE_ENVIRONMENT"
+        value = "Development" # dev and QA: not "Production", so test hooks can register (TH-01)
+      }
+      env {
+        name  = "App__EnvironmentName"
+        value = var.environment
+      }
+      env {
+        name = "ConnectionStrings__Sql"
+        # No password: the app signs in to SQL as its managed identity.
+        value = "Server=tcp:${azurerm_mssql_server.main.fully_qualified_domain_name},1433;Database=${local.sql_database_name};Authentication=Active Directory Managed Identity;User Id=${azurerm_user_assigned_identity.app.client_id};Encrypt=True"
+      }
+      env {
+        name        = "Jwt__SigningKey"
+        secret_name = "jwt-signing-key"
+      }
+      env {
+        name  = "TestHooks__Enabled"
+        value = tostring(var.test_hooks_enabled)
+      }
+      env {
+        name        = "TestHooks__Key"
+        secret_name = "test-hooks-key"
+      }
+      env {
+        name        = "Seed__Password"
+        secret_name = "seed-password"
+      }
+      env {
+        name  = "Database__MigrateOnStartup"
+        value = "false" # the pipeline applies migrations (ARCH-04)
+      }
+
+      liveness_probe {
+        transport = "HTTP"
+        port      = 8080
+        path      = "/health/live"
+      }
+      readiness_probe {
+        transport = "HTTP"
+        port      = 8080
+        path      = "/health/ready"
+      }
+    }
+  }
+
+  lifecycle {
+    # The pipeline deploys new images by digest. Without this, every terraform apply
+    # would roll the app back to var.container_image.
+    ignore_changes = [template[0].container[0].image]
+  }
+
+  # The app can only read Key Vault secrets once its role assignment exists.
+  depends_on = [azurerm_role_assignment.kv_app_reader]
+}

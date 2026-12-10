@@ -1,0 +1,31 @@
+# Terraform working directory: downloaded providers and module copies, recreated by `terraform init`
+.terraform/
+
+# State files: a full record of the infrastructure, including any generated secrets.
+# State belongs in remote storage (Azure Storage), never in git.
+*.tfstate
+*.tfstate.*
+
+# Saved plan files can contain secrets too
+*.tfplan
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Written by `terraform plan -generate-config-out=generated.tf`; reference only, not kept
+generated.tf
+
+# Local-only overrides
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform CLI configuration (can hold credentials)
+.terraformrc
+terraform.rc
+
+# Deliberately NOT ignored:
+#   .terraform.lock.hcl  pins exact provider versions and checksums (commit it)
+#   *.tfvars             hold non-sensitive per-environment values (commit them; keep secrets out)

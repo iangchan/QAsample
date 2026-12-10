@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Why ContractHub is built the way it is. Each record captures one decision: its context, the options considered, and the trade-offs accepted. See [0000](0000-record-architecture-decisions.md) for how the log works, and [template.md](template.md) to add a new record.
+Why ContractDemo is built the way it is. Each record captures one decision: its context, the options considered, and the trade-offs accepted. See [0000](0000-record-architecture-decisions.md) for how the log works, and [template.md](template.md) to add a new record.
 
 | # | Decision | Status | Date |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Security Policy
 
-ContractHub is a portfolio project. Every environment holds **fictional data only**: no real contracts, companies or people.
+ContractDemo is a portfolio project. Every environment holds **fictional data only**: no real contracts, companies or people.
 
 ## Supported versions
 

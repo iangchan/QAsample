@@ -74,7 +74,7 @@ public static class DependencyInjection
             .AddPasswordValidator<NoUserNameInPasswordValidator>()
             .AddDefaultTokenProviders();
 
-        services.AddDataProtection().SetApplicationName("ContractHub").PersistKeysToDbContext<AppDbContext>();
+        services.AddDataProtection().SetApplicationName("ContractDemo").PersistKeysToDbContext<AppDbContext>();
 
         // RB-07: sessions of deactivated users (new security stamp) stop working within a minute.
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));

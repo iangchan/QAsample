@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke check a freshly built ContractHub image, without a database.
+# Smoke check a freshly built ContractDemo image, without a database.
 #
 # Usage: scripts/ci/smoke-check-image.sh <image> <expected-commit-sha> <expected-version>
 #
@@ -17,7 +17,7 @@ IMAGE="${1:?usage: smoke-check-image.sh <image> <commit-sha> <version>}"
 EXPECTED_SHA="${2:?missing expected commit sha}"
 EXPECTED_VERSION="${3:?missing expected version}"
 PORT="${SMOKE_PORT:-18080}"
-NAME="contracthub-smoke-$$"
+NAME="contractdemo-smoke-$$"
 BASE="http://127.0.0.1:${PORT}"
 
 if command -v docker >/dev/null 2>&1; then
