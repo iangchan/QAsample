@@ -17,6 +17,12 @@ locals {
   # delimiters here (CAF allows dropping them, as it does for storage accounts).
   key_vault_name = "kv${local.workload}${local.env}${local.suffix}"
 
+  # The image the Container App starts with: Microsoft's public ASP.NET sample, which needs
+  # no registry credentials and listens on 8080 like ours. The CI deploy job replaces it with
+  # the real ContractDemo image, so Terraform never waits on an image build. Pinned by
+  # digest (ADR 0015).
+  placeholder_image = "mcr.microsoft.com/dotnet/samples:aspnetapp-chiseled@sha256:112b8146d1dceaf813ba4457ae340d0a9fd5fe08bb47cf65fa3003f64024a8be"
+
   tags = {
     project     = local.workload
     environment = local.env

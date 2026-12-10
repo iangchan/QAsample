@@ -125,9 +125,20 @@ resource "azurerm_key_vault_secret" "seed_password" {
   depends_on       = [azurerm_role_assignment.kv_terraform_writer]
 }
 
-# The GHCR pull token is NOT managed here. Add it to the vault by hand as "ghcr-pull-token"
-# (a GitHub token with read:packages only), so no real GitHub credential is ever in code or state:
+# The GHCR pull token. Terraform only creates the secret, holding a placeholder, so the
+# Container App can reference it from the first apply. You then replace the value by hand
+# with a GitHub token that has read:packages only, so the real token never appears in code
+# or state:
 #   az keyvault secret set --vault-name <key_vault_name output> --name ghcr-pull-token --value <token>
+# Write-only values are never read back, so Terraform won't notice or undo your change.
+# Don't increase value_wo_version here: that would overwrite your token with the placeholder.
+resource "azurerm_key_vault_secret" "ghcr_pull_token" {
+  name             = "ghcr-pull-token"
+  value_wo         = "replace-with-a-github-token-by-hand"
+  value_wo_version = 1
+  key_vault_id     = azurerm_key_vault.main.id
+  depends_on       = [azurerm_role_assignment.kv_terraform_writer]
+}
 
 # ------------------------------------------------------------------------------------------
 # SQL
@@ -224,7 +235,7 @@ resource "azurerm_container_app" "main" {
   }
   secret {
     name                = "ghcr-pull-token"
-    key_vault_secret_id = "${azurerm_key_vault.main.vault_uri}secrets/ghcr-pull-token"
+    key_vault_secret_id = azurerm_key_vault_secret.ghcr_pull_token.versionless_id
     identity            = azurerm_user_assigned_identity.app.id
   }
 
@@ -249,7 +260,7 @@ resource "azurerm_container_app" "main" {
 
     container {
       name   = "contractdemo"
-      image  = var.container_image
+      image  = local.placeholder_image # replaced by the deploy job, see lifecycle below
       cpu    = 0.5
       memory = "1Gi" # Consumption plan: CPU and memory must be an allowed pair
 
@@ -287,22 +298,28 @@ resource "azurerm_container_app" "main" {
         value = "false" # the pipeline applies migrations (ARCH-04)
       }
 
+      # TCP probes ("is something listening on 8080?") rather than HTTP ones on /health/*:
+      # - they pass for the placeholder image too, which has no /health endpoints
+      # - an HTTP readiness probe on /health/ready would take the app out of service while
+      #   the free-tier database resumes from auto-pause (OPS-06), even though the app
+      #   itself is fine and its pages can say "starting up"
+      # /health/live and /health/ready (OPS-01, OPS-02) stay for the pipeline's
+      # post-deploy check and for monitoring.
       liveness_probe {
-        transport = "HTTP"
+        transport = "TCP"
         port      = 8080
-        path      = "/health/live"
       }
       readiness_probe {
-        transport = "HTTP"
+        transport = "TCP"
         port      = 8080
-        path      = "/health/ready"
       }
     }
   }
 
   lifecycle {
-    # The pipeline deploys new images by digest. Without this, every terraform apply
-    # would roll the app back to var.container_image.
+    # Terraform creates the app with the placeholder image, then the CI deploy job owns the
+    # image: it deploys each new image by digest. Without this, every terraform apply would
+    # roll the app back to the placeholder.
     ignore_changes = [template[0].container[0].image]
   }
 

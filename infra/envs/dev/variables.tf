@@ -14,11 +14,6 @@ variable "location" {
   default     = "centralus"
 }
 
-variable "container_image" {
-  type        = string
-  description = "Initial image, pinned by digest. After the first apply, the pipeline deploys new images."
-}
-
 variable "ghcr_username" {
   type        = string
   description = "GitHub account that owns the GHCR image. Used to pull while the image is private."
