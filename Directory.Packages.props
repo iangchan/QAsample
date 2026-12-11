@@ -17,7 +17,7 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="$(MicrosoftPackageVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="$(MicrosoftPackageVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(MicrosoftPackageVersion)" />
-    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
+    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
     <!-- Transitive pin: CVE-2026-128145 (GHSA-jhxf-6qff-p2jg), fixed in 10.0.16. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(MicrosoftPackageVersion)" />
     <!-- Tests -->
