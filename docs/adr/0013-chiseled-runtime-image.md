@@ -1,6 +1,6 @@
 # 0013. Use a chiseled, non-root runtime image pinned by digest
 
-- **Status:** Accepted
+- **Status:** Accepted. The choice of distribution (Ubuntu chiseled) is replaced by [0017](0017-azure-linux-distroless-runtime.md), Azure Linux 3.0 distroless; the minimal, non-root, digest-pinned approach below still stands.
 - **Date:** 2026-11-27
 - **Related:** NFR-03, [0004](0004-promote-one-image-digest.md)
 

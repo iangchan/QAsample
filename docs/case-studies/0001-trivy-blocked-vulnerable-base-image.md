@@ -1,6 +1,6 @@
 # Case study 0001: the pipeline blocked a vulnerable image before it was published
 
-> **Date:** 2026-12-10 · **Status:** caught, resolution pending (see [Resolution](#resolution))
+> **Date:** 2026-12-10 · **Status:** caught, resolved by changing base image (see [Resolution](#resolution))
 > **Evidence:** [CI run 48467369994](https://github.com/iangchan/QAsample/actions/runs/48467369994) · [saved Trivy report](evidence/0001/trivy-report.json) · commit `bfe26a0`
 
 ## Summary
@@ -54,7 +54,20 @@ Two options were considered:
 
 **Decision (2026-12-10): wait for the upstream fix.** Nothing is deployed yet, so holding the release costs only time: the first Azure deployment waits until a clean image exists. Accepting the risk would have published a known-vulnerable image for no urgent reason. The gate stays exactly as it is.
 
-_Outcome: to be completed when the fixed base image lands (date, new digest, and the passing run)._
+**Revised (2026-12-11): change base image.** A day later Microsoft's Ubuntu chiseled image still hadn't been rebuilt with the fix. Rather than keep waiting, or weaken the gate, alternative base images were scanned with the same pinned Trivy and gate:
+
+| Base image | HIGH/CRITICAL |
+|---|---|
+| Ubuntu chiseled (current) | 1 |
+| Azure Linux 3.0 distroless | **0** |
+| Alpine | 3 |
+| Chainguard | 0, but .NET 11 only on its free tier |
+
+Azure Linux 3.0 distroless was chosen ([ADR 0017](../adr/0017-azure-linux-distroless-runtime.md)): Microsoft maintains both its OS packages and .NET, so an OS fix doesn't wait on a second vendor. Before switching, our image was built and verified locally: CI smoke check, Docker Compose against SQL Server, and the Trivy gate, which found **no vulnerabilities at any severity**, against 41 on Ubuntu chiseled.
+
+The gate was never weakened: the fix was to remove the vulnerable dependency, not to ignore it.
+
+_Outcome: to be completed when CI publishes the first image on the new base (run link and digest)._
 
 ## What this demonstrates
 
@@ -62,6 +75,7 @@ _Outcome: to be completed when the fixed base image lands (date, new digest, and
 - **Defence that keeps working without code changes:** the block came from new vulnerability data, not from anything we committed.
 - **Supply-chain awareness:** most risk in a container image comes from layers you didn't write. Pinning gives reproducibility; scanning on every build gives currency. You need both.
 - **Auditable decisions:** the block, the evidence and the response are all recorded and traceable.
+- **Revisiting a decision with evidence:** "wait for upstream" was reasonable on day one. When it stopped being reasonable, alternatives were measured with the same gate, rather than chosen by opinion.
 
 ## Gaps and follow-ups
 

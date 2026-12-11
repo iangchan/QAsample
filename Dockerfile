@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1
 #
-# Multi-stage build: the SDK image compiles, a minimal chiseled runtime image runs.
-# Base images are pinned by digest so builds are reproducible; Dependabot/Renovate bumps them.
+# Multi-stage build: the SDK image compiles, a minimal distroless runtime image runs.
+# Base images are pinned by digest so builds are reproducible; Dependabot bumps them.
 
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0@sha256:cd28130a4da76d2dc11c360b6d9f18c673d6fe15252f91c073ba358a1318cfb0
+# Azure Linux 3.0 distroless (ADR 0017): Microsoft maintains both the OS packages and .NET.
 # "-extra" includes ICU and time zone data, which SqlClient and en-US currency formatting need.
-ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:42b64e9b137e1fe99f9158418cb4430a18922f8a2b404eeaa296b8d61f4782cb
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0-azurelinux3.0-distroless-extra@sha256:5efca42a75c78c16876e36912483be9152f5b26948a83500c364a2a0c9d61b04
 
 FROM ${SDK_IMAGE} AS build
 WORKDIR /src
@@ -58,7 +59,7 @@ LABEL org.opencontainers.image.title="ContractDemo" \
 WORKDIR /app
 COPY --from=build /app .
 
-# Chiseled images have no shell or package manager and run as the non-root "app" user.
+# Distroless images have no shell or package manager and run as the non-root "app" user.
 # No HEALTHCHECK: the image has no shell or curl, and Azure Container Apps probes
 # /health/live and /health/ready over HTTP instead.
 USER $APP_UID

@@ -4,7 +4,7 @@
 # Usage: scripts/ci/smoke-check-image.sh <image> <expected-commit-sha> <expected-version>
 #
 # Starts the container as Production with an unreachable database, then checks:
-#   - GET /health/live is 200 (OPS-01): the process starts in the chiseled image
+#   - GET /health/live is 200 (OPS-01): the process starts in the distroless image
 #   - GET /health/ready is 503 (OPS-02): readiness really depends on the database
 #   - GET /version reports the expected commit and version (OPS-03)
 #   - every test-hook route is 404 (TH-01, TH-02)

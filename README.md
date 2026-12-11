@@ -32,7 +32,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | App | ASP.NET Core 10 (MVC + REST API), C# |
 | Data | Azure SQL / SQL Server 2022, EF Core migrations |
 | Auth | ASP.NET Core Identity (cookies for the UI, JWT bearer for the API), role-based access control |
-| Containers | Multi-stage Dockerfile, chiseled non-root runtime image, Docker Compose |
+| Containers | Multi-stage Dockerfile, Azure Linux distroless non-root runtime image, Docker Compose |
 | Unit tests | xUnit v3 on Microsoft Testing Platform |
 | API tests | Bruno CLI *(Phase 5)* |
 | UI tests | Playwright for .NET *(Phase 5)* |
