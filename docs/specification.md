@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.9 · **Last updated:** 2026-12-11
+> **Status:** Draft v0.10 · **Last updated:** 2026-12-11
 > **Product name:** ContractDemo. The code projects and namespaces keep the earlier working name, `ContractHub.*`.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -163,7 +163,7 @@ Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 ### 5.1 Platform and conventions
 
 - **DB-01** **Engine:** Azure SQL Database (serverless, free offer) in Azure. Locally and in integration tests, a SQL Server 2022 Linux container. Each environment has its own database; nothing is shared between environments.
-- **DB-02** **Schema management:** EF Core code-first migrations, committed to the repo. CI produces an idempotent SQL script (`dotnet ef migrations script --idempotent`) as a build artifact, and the pipeline applies it before traffic moves to the new revision (ARCH-04). The app never migrates itself at startup in Azure.
+- **DB-02** **Schema management:** EF Core code-first migrations, committed to the repo. The image build generates an idempotent SQL script (`dotnet ef migrations script --idempotent`) and ships it inside the image as `/app/migrations.sql`, so every digest carries the schema changes it needs, including when it's promoted or rolled back long after CI ran. The deploy pipeline applies it before the Container App moves to the new image (ARCH-04, DEP-04). The app never migrates itself at startup in Azure.
 - **DB-03** **Backward-compatible migrations (expand/contract):** during a blue/green deploy, the old and new revisions run against the same database at the same time. A migration must therefore never break the previous release. Dropping or renaming a column happens in a later release, once no running code uses it. The same rule makes prod rollback safe: rolling back replaces the image but keeps the newer schema (DEP-06).
 - **DB-04** **Identical schema everywhere:** dev, QA and prod have the same schema, including tables only used by test hooks (`TestClock`). Only data and configuration differ (ARCH-05).
 - **DB-05** **Database accounts:** a migration identity with DDL rights, used only by the pipeline, and an application identity with data rights only. In production it also has no `UPDATE`/`DELETE` on `AuditEntries` (AU-03). In dev and QA it keeps them, because the test-hook reset (§10.3) clears all data. In Azure both are managed identities using Entra ID authentication, so there are no SQL passwords. Locally, SQL authentication uses the passwords from the example config.
@@ -591,9 +591,9 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   Rollback (DEP-06) doesn't need the override: its digest has already run in prod.
 - **DEP-04** **Deploy steps**, the same for every environment:
   1. sign in to Azure with OIDC (no stored Azure credentials)
-  2. apply database migrations with the migration identity (DB-02, DB-05)
+  2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). GitHub's runners are outside Azure, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
   3. point the Container App at the digest
-  4. verify: `/version` reports the deployed digest (OPS-03) and `/health/ready` returns 200 (OPS-02) within a time limit, otherwise the deployment fails
+  4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. An image is built once per commit, so the commit identifies the image; the digest itself is confirmed by the Container App's configuration
 - **DEP-05** **Deployment record:** every deploy job runs in a GitHub Environment (`dev`, `qa`, `prod`), so GitHub records each deployment with its commit, time and who started it. The job summary records the digest. Prod's deployment history is the list of rollback targets.
 - **DEP-06** **Rollback:** `promote-prod.yml` accepts an optional digest. When it's given, that digest must have run in prod before (DEP-05). It goes through the same deploy steps as a normal promotion. Rollback replaces the image only, never the database: it's safe because migrations are backward compatible (DB-03).
 - **DEP-07** **Image retention:** images that have been deployed to prod are never deleted from GHCR, so every rollback target stays available.
@@ -645,3 +645,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.7 | 2026-11-27 | Phase 2: new §10.5 Continuous integration (CI-01 to CI-06). ADR 0015 (pinning CI dependencies) proposed |
 | 0.8 | 2026-12-09 | Product renamed from ContractHub to **ContractDemo** (open question 1 resolved): UI, container image (`ghcr.io/iangchan/contractdemo`), Azure resource names, token issuer and audience, cookie and database names. Code projects and namespaces keep `ContractHub.*`. No requirement changes |
 | 0.9 | 2026-12-11 | New §10.6 Deployment, promotion and rollback (DEP-01 to DEP-07, [ADR 0016](adr/0016-separate-promotion-workflows.md)): three workflows, QA and prod promoted manually from what the previous environment is running, prod gated on QA tests with a recorded override, rollback by digest. §10.1 deploy triggers updated. DB-03 notes that it makes rollback safe |
+| 0.10 | 2026-12-11 | Synced with the deploy pipeline build: DB-02's migration script ships inside the image instead of as a CI artifact; DEP-04 adds the temporary SQL firewall rule and verifies by commit |

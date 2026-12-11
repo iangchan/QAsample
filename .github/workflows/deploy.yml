@@ -1,0 +1,205 @@
+# Reusable deploy workflow (spec §10.6, ADR 0016). deploy-dev.yml, and later promote-qa.yml
+# and promote-prod.yml, call it with an environment and an image digest. The steps are the
+# same everywhere (DEP-04):
+#
+#   1. sign in to Azure with OIDC: no stored Azure credentials
+#   2. apply the database migrations that ship inside the image (DB-02)
+#   3. point the Container App at the digest
+#   4. verify /version reports the image's commit and /health/ready returns 200
+#
+# Each environment's settings come from variables on its GitHub Environment (Settings ->
+# Environments), which Terraform prints as the github_environment_variables output.
+
+name: Deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment to deploy to (dev, qa or prod).
+        type: string
+        required: true
+      digest:
+        description: Image digest to deploy (sha256:...).
+        type: string
+        required: true
+      reason:
+        description: Why this deployment happened, for the deployment record.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/iangchan/contractdemo
+  # go-sqlcmd, pinned by version and checksum (ADR 0015). It isn't on GitHub's Ubuntu runner.
+  SQLCMD_VERSION: v1.11.0
+  SQLCMD_SHA256: 2e41111d2e00782d50b9f8887bf603890af1e85e308708703e4ce27dc3c410e7
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.verify.outputs.url }}
+    # One deployment per environment at a time. A newer queued run replaces an older queued one.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # request the OIDC token Azure trusts
+      packages: read # pull the image from GHCR to read its migration script
+    env:
+      DIGEST: ${{ inputs.digest }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      CONTAINER_APP: ${{ vars.CONTAINER_APP_NAME }}
+      SQL_SERVER: ${{ vars.SQL_SERVER_NAME }}
+      SQL_DATABASE: ${{ vars.SQL_DATABASE_NAME }}
+      FIREWALL_RULE: github-run-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check inputs and settings
+        run: |
+          if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Not an image digest: '$DIGEST'. Deploy by sha256 digest only (DEP-02)."
+            exit 1
+          fi
+          for name in RESOURCE_GROUP CONTAINER_APP SQL_SERVER SQL_DATABASE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty: set the variables on the '${{ inputs.environment }}' GitHub Environment."
+              exit 1
+            fi
+          done
+          echo "IMAGE=$IMAGE_NAME@$DIGEST" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The image carries its own migration script and the commit it was built from.
+      - name: Read the image's migration script and commit
+        id: image
+        run: |
+          docker pull --quiet "$IMAGE"
+          commit=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")
+          version=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$IMAGE")
+          container=$(docker create "$IMAGE")
+          docker cp "$container:/app/migrations.sql" "$RUNNER_TEMP/migrations.sql"
+          docker rm "$container" > /dev/null
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Image built from commit $commit (version $version)"
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install sqlcmd
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sqlcmd.tar.bz2" \
+            "https://github.com/microsoft/go-sqlcmd/releases/download/$SQLCMD_VERSION/sqlcmd-linux-amd64.tar.bz2"
+          echo "$SQLCMD_SHA256  $RUNNER_TEMP/sqlcmd.tar.bz2" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/sqlcmd"
+          tar -xjf "$RUNNER_TEMP/sqlcmd.tar.bz2" -C "$RUNNER_TEMP/sqlcmd"
+          echo "$RUNNER_TEMP/sqlcmd" >> "$GITHUB_PATH"
+
+      # GitHub's runners aren't inside Azure, so the SQL firewall would block them. Allow this
+      # runner's IP for the length of the migration only; the next step but one removes it.
+      - name: Allow this runner through the SQL firewall
+        id: firewall
+        run: |
+          ip=$(curl -fsS --retry 3 https://api.ipify.org)
+          az sql server firewall-rule create \
+            --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER" --name "$FIREWALL_RULE" \
+            --start-ip-address "$ip" --end-ip-address "$ip" --output none
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+      # The script is idempotent: migrations already applied are skipped. The free-tier
+      # database may be paused, and the first connection wakes it, so retry (OPS-06).
+      - name: Apply database migrations
+        run: |
+          for attempt in 1 2 3 4; do
+            if sqlcmd -S "tcp:$SQL_SERVER.database.windows.net,1433" -d "$SQL_DATABASE" \
+                 --authentication-method ActiveDirectoryDefault \
+                 -l 60 -b -i "$RUNNER_TEMP/migrations.sql"; then
+              echo "Migrations applied."
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt failed (the database may be resuming). Retrying in 30 seconds."
+            sleep 30
+          done
+          echo "::error::Migrations failed after 4 attempts."
+          exit 1
+
+      - name: Remove the runner's firewall rule
+        if: ${{ always() && steps.firewall.outputs.created == 'true' }}
+        run: |
+          az sql server firewall-rule delete \
+            --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER" --name "$FIREWALL_RULE" --output none
+
+      - name: Deploy the image
+        run: |
+          az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --image "$IMAGE" --output none
+
+      # The new revision must report the commit the image was built from, and be ready
+      # (database reachable, migrations current). Allow time for a cold start.
+      - name: Verify the deployment
+        id: verify
+        env:
+          EXPECTED_COMMIT: ${{ steps.image.outputs.commit }}
+        run: |
+          fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --query "properties.configuration.ingress.fqdn" --output tsv)
+          url="https://$fqdn"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+          deadline=$((SECONDS + 600))
+          until [ "$(curl -fsS --max-time 30 "$url/version" | jq -r '.commitSha // empty')" = "$EXPECTED_COMMIT" ]; do
+            if [ $SECONDS -ge $deadline ]; then
+              echo "::error::$url/version never reported commit $EXPECTED_COMMIT."
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "/version reports commit $EXPECTED_COMMIT."
+
+          until curl -fsS --max-time 30 -o /dev/null "$url/health/ready"; do
+            if [ $SECONDS -ge $deadline ]; then
+              echo "::error::$url/health/ready did not return 200."
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "/health/ready returned 200."
+
+      - name: Record the deployment
+        if: ${{ always() }}
+        env:
+          REASON: ${{ inputs.reason }}
+          COMMIT: ${{ steps.image.outputs.commit }}
+          VERSION: ${{ steps.image.outputs.version }}
+          URL: ${{ steps.verify.outputs.url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "### Deployment to ${{ inputs.environment }}: $OUTCOME"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Digest | \`$DIGEST\` |"
+            echo "| Commit | \`$COMMIT\` |"
+            echo "| Version | \`$VERSION\` |"
+            echo "| URL | $URL |"
+            echo "| Started by | $GITHUB_TRIGGERING_ACTOR |"
+            echo "| Reason | $REASON |"
+          } >> "$GITHUB_STEP_SUMMARY"

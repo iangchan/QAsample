@@ -11,7 +11,7 @@ FROM ${SDK_IMAGE} AS build
 WORKDIR /src
 
 # Restore first, from project files only, so the package layer is cached between code changes.
-COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig dotnet-tools.json ./
 COPY src/ContractHub.Domain/ContractHub.Domain.csproj src/ContractHub.Domain/
 COPY src/ContractHub.Application/ContractHub.Application.csproj src/ContractHub.Application/
 COPY src/ContractHub.Infrastructure/ContractHub.Infrastructure.csproj src/ContractHub.Infrastructure/
@@ -21,6 +21,22 @@ RUN dotnet restore src/ContractHub.Web/ContractHub.Web.csproj
 COPY src/ src/
 RUN dotnet publish src/ContractHub.Web/ContractHub.Web.csproj \
     --configuration Release --no-restore --output /app /p:UseAppHost=false
+
+# The idempotent migration script for this exact build (spec DB-02). Shipping it inside the
+# image means every digest carries the schema changes it needs, so the deploy pipeline can
+# apply them when the digest is promoted or rolled back, days after CI ran. It only adds
+# a text file to the runtime image; the EF tools stay in this build stage.
+# The SET lines come first because sqlcmd connects with QUOTED_IDENTIFIER off, and SQL Server
+# refuses to create filtered indexes without it. The script sets what it needs itself, so it
+# runs the same whichever tool applies it. sed drops the UTF-8 byte order mark EF writes at
+# the start of the file, which would otherwise end up after the SET lines as stray text.
+RUN dotnet tool restore \
+ && dotnet ef migrations script --idempotent \
+    --project src/ContractHub.Infrastructure \
+    --startup-project src/ContractHub.Infrastructure \
+    --configuration Release --no-build \
+    --output /tmp/migrations.sql \
+ && { printf 'SET QUOTED_IDENTIFIER ON;\nSET ANSI_NULLS ON;\nGO\n\n'; sed '1s/^\xEF\xBB\xBF//' /tmp/migrations.sql; } > /app/migrations.sql
 
 FROM ${RUNTIME_IMAGE} AS runtime
 

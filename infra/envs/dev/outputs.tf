@@ -25,6 +25,24 @@ output "app_identity_name" {
   value       = azurerm_user_assigned_identity.app.name
 }
 
+output "deploy_identity_name" {
+  description = "Use in the one-time SQL script (infra/sql), as the migration identity."
+  value       = azurerm_user_assigned_identity.deploy.name
+}
+
+output "github_environment_variables" {
+  description = "Values for the GitHub Environment's variables. Identifiers only, not secrets."
+  value = {
+    AZURE_CLIENT_ID       = azurerm_user_assigned_identity.deploy.client_id
+    AZURE_TENANT_ID       = data.azurerm_client_config.current.tenant_id
+    AZURE_SUBSCRIPTION_ID = data.azurerm_client_config.current.subscription_id
+    AZURE_RESOURCE_GROUP  = azurerm_resource_group.main.name
+    CONTAINER_APP_NAME    = azurerm_container_app.main.name
+    SQL_SERVER_NAME       = azurerm_mssql_server.main.name
+    SQL_DATABASE_NAME     = azapi_resource.database.name
+  }
+}
+
 output "app_identity_client_id" {
   value = azurerm_user_assigned_identity.app.client_id
 }

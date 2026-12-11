@@ -14,6 +14,12 @@ variable "location" {
   default     = "centralus"
 }
 
+variable "github_repository" {
+  type        = string
+  description = "GitHub repository (owner/name) whose deploy workflows may sign in to this environment through OIDC."
+  default     = "iangchan/QAsample"
+}
+
 variable "ghcr_username" {
   type        = string
   description = "GitHub account that owns the GHCR image. Used to pull while the image is private."

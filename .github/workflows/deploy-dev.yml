@@ -1,0 +1,77 @@
+# Deploy to dev (spec DEP-01, ADR 0016): automatically after CI succeeds on main, with the
+# digest that run published. Can also be started by hand with a specific digest, for
+# example to redeploy a known build.
+
+name: Deploy to dev
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: Image digest to deploy (sha256:...)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Find the image digest
+    # Only CI runs for pushes to main publish an image (CI-04); pull request runs don't.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+      reason: ${{ steps.digest.outputs.reason }}
+    steps:
+      - name: Log in to GHCR
+        if: ${{ github.event_name == 'workflow_run' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # CI tags each image with its commit SHA. Resolve that tag to its immutable digest
+      # here, once, and deploy by digest from then on.
+      - name: Resolve the digest
+        id: digest
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_DIGEST: ${{ inputs.digest }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "digest=$INPUT_DIGEST" >> "$GITHUB_OUTPUT"
+            echo "reason=Manual deploy" >> "$GITHUB_OUTPUT"
+          else
+            digest=$(docker buildx imagetools inspect "ghcr.io/iangchan/contractdemo:$HEAD_SHA" \
+              --format '{{ json .Manifest }}' | jq -r '.digest')
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            echo "reason=CI passed on main: $CI_RUN_URL" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Deploy
+    needs: resolve
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      digest: ${{ needs.resolve.outputs.digest }}
+      reason: ${{ needs.resolve.outputs.reason }}
