@@ -1,6 +1,6 @@
 # Case study 0001: the pipeline blocked a vulnerable image before it was published
 
-> **Date:** 2026-12-10 · **Status:** caught, resolved by changing base image (see [Resolution](#resolution))
+> **Date:** 2026-12-10 · **Status:** resolved 2026-12-11 by changing base image (see [Resolution](#resolution))
 > **Evidence:** [CI run 48467369994](https://github.com/iangchan/QAsample/actions/runs/48467369994) · [saved Trivy report](evidence/0001/trivy-report.json) · commit `bfe26a0`
 
 ## Summary
@@ -67,7 +67,7 @@ Azure Linux 3.0 distroless was chosen ([ADR 0017](../adr/0017-azure-linux-distro
 
 The gate was never weakened: the fix was to remove the vulnerable dependency, not to ignore it.
 
-_Outcome: to be completed when CI publishes the first image on the new base (run link and digest)._
+**Outcome (2026-12-11):** [CI run 48719488998](https://github.com/iangchan/QAsample/actions/runs/48719488998) on commit `e62e858` passed every stage, including the Trivy gate, and published the first ContractDemo image: `ghcr.io/iangchan/contractdemo@sha256:9151a2cc194c51b6d50ab1dcf585cd45c7274af34d7a66ab0fe9f5eb39800dad`. Time from block to a clean, published image: about 25 hours, with no exception to the gate.
 
 ## What this demonstrates
 
