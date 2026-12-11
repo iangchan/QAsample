@@ -38,6 +38,14 @@ resource "azurerm_container_app_environment" "main" {
   logs_destination           = "log-analytics" # required in azurerm 5.x to link the workspace
   log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
   tags                       = local.tags
+
+  # Azure now creates every environment with workload profiles, including a free
+  # "Consumption" profile (pay per use, scale to zero). Declared here so the code matches
+  # what Azure creates; without it, every plan tries to remove the profile.
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption" # min/max counts aren't allowed for Consumption
+  }
 }
 
 # ------------------------------------------------------------------------------------------
@@ -138,6 +146,11 @@ resource "azurerm_key_vault_secret" "ghcr_pull_token" {
   value_wo_version = 1
   key_vault_id     = azurerm_key_vault.main.id
   depends_on       = [azurerm_role_assignment.kv_terraform_writer]
+
+  lifecycle {
+    # az keyvault secret set adds a "file-encoding" tag when you set the token by hand.
+    ignore_changes = [tags]
+  }
 }
 
 # ------------------------------------------------------------------------------------------
@@ -182,7 +195,9 @@ resource "azapi_resource" "database" {
 
   body = {
     sku = {
-      name     = "GP_S_Gen5_2" # General Purpose serverless, 2 vCores max
+      # General Purpose serverless. Azure stores the name without the vCore count, which goes
+      # in capacity instead ("GP_S_Gen5_2" in the portal = GP_S_Gen5 + capacity 2).
+      name     = "GP_S_Gen5"
       tier     = "GeneralPurpose"
       family   = "Gen5"
       capacity = 2
@@ -209,6 +224,7 @@ resource "azurerm_container_app" "main" {
   container_app_environment_id = azurerm_container_app_environment.main.id
   resource_group_name          = azurerm_resource_group.main.name
   revision_mode                = "Single"
+  workload_profile_name        = "Consumption" # the environment's pay-per-use profile
   tags                         = local.tags
 
   identity {
