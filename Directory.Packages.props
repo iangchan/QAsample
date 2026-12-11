@@ -2,7 +2,10 @@
   <!-- Central package management: every package version is pinned here, once. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <MicrosoftPackageVersion>10.0.15</MicrosoftPackageVersion>
+    <!-- A PackageVersion entry also pins that package when it's only a transitive dependency,
+         so a vulnerable version pulled in by another package can be overridden here. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <MicrosoftPackageVersion>10.0.16</MicrosoftPackageVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftPackageVersion)" />
@@ -15,6 +18,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="$(MicrosoftPackageVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="$(MicrosoftPackageVersion)" />
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
+    <!-- Transitive pin: CVE-2026-128145 (GHSA-jhxf-6qff-p2jg), fixed in 10.0.16. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(MicrosoftPackageVersion)" />
     <!-- Tests -->
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
