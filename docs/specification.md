@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.8 · **Last updated:** 2026-12-09
+> **Status:** Draft v0.9 · **Last updated:** 2026-12-11
 > **Product name:** ContractDemo. The code projects and namespaces keep the earlier working name, `ContractHub.*`.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -164,7 +164,7 @@ Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 
 - **DB-01** **Engine:** Azure SQL Database (serverless, free offer) in Azure. Locally and in integration tests, a SQL Server 2022 Linux container. Each environment has its own database; nothing is shared between environments.
 - **DB-02** **Schema management:** EF Core code-first migrations, committed to the repo. CI produces an idempotent SQL script (`dotnet ef migrations script --idempotent`) as a build artifact, and the pipeline applies it before traffic moves to the new revision (ARCH-04). The app never migrates itself at startup in Azure.
-- **DB-03** **Backward-compatible migrations (expand/contract):** during a blue/green deploy, the old and new revisions run against the same database at the same time. A migration must therefore never break the previous release. Dropping or renaming a column happens in a later release, once no running code uses it.
+- **DB-03** **Backward-compatible migrations (expand/contract):** during a blue/green deploy, the old and new revisions run against the same database at the same time. A migration must therefore never break the previous release. Dropping or renaming a column happens in a later release, once no running code uses it. The same rule makes prod rollback safe: rolling back replaces the image but keeps the newer schema (DEP-06).
 - **DB-04** **Identical schema everywhere:** dev, QA and prod have the same schema, including tables only used by test hooks (`TestClock`). Only data and configuration differ (ARCH-05).
 - **DB-05** **Database accounts:** a migration identity with DDL rights, used only by the pipeline, and an application identity with data rights only. In production it also has no `UPDATE`/`DELETE` on `AuditEntries` (AU-03). In dev and QA it keeps them, because the test-hook reset (§10.3) clears all data. In Azure both are managed identities using Entra ID authentication, so there are no SQL passwords. Locally, SQL authentication uses the passwords from the example config.
 - **DB-06** **Reference data in migrations:** the roles and the single MVP organization are inserted by migrations. All other data comes from test hooks (§10.3) or the demo-data job (DM-03).
@@ -517,8 +517,8 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 
 | | Dev | QA | Prod |
 |---|---|---|---|
-| Deploy trigger | Automatic on merge to `main` | Manual approval | Manual approval |
-| Image | Built once per commit | Same digest as dev | Same digest as QA |
+| Deploy trigger | Automatic when CI passes on `main` | Manual promotion from dev (§10.6) | Manual promotion from QA, only if QA's tests passed (§10.6) |
+| Image | Built once per commit | The digest dev is running | The digest QA is running |
 | Test hooks (§10.3) | Enabled | Enabled | **Absent** |
 | Data | Seed data, freely reset | Reset before each test run | Demo data (§10.4) |
 | Swagger UI | On | On | Off |
@@ -567,11 +567,36 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
   - TRX, JUnit and Cobertura coverage files are kept as artifacts
 - **CI-02** **Image smoke check:** the built image is started as Production with no database. `/health/live` must be 200, `/health/ready` 503, `/version` must report the commit and version being built, and every test-hook route must be 404 (TH-02).
 - **CI-03** **Image scan:** Trivy fails the build on any high or critical vulnerability (NFR-03). The full report is kept as an artifact.
-- **CI-04** **Publish:** on `main` only, the image is pushed to GHCR tagged with the full commit SHA, with an SBOM and provenance attestation. The job outputs the image digest for later deploy stages (§10.1).
+- **CI-04** **Publish:** on `main` only, the image is pushed to GHCR tagged with the full commit SHA, with an SBOM and provenance attestation. The job outputs the image digest for the dev deployment (§10.6).
 - **CI-05** **Static analysis:** CodeQL analyses the C# source on every PR and push. Code scanning is free only for public repositories, so the job is skipped while the repo is private.
 - **CI-06** **Dependencies:** actions are pinned to commit SHAs and base images by digest. Dependabot proposes weekly updates for NuGet packages, base images and actions ([ADR 0015](adr/0015-pin-ci-dependencies.md)).
 
 Integration tests (§2) are not in CI yet.
+
+### 10.6 Deployment, promotion and rollback
+
+Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-separate-promotion-workflows.md)). The image is never rebuilt after CI; environments receive the same digest ([ADR 0004](adr/0004-promote-one-image-digest.md)).
+
+- **DEP-01** **Workflows:**
+  - `deploy-dev.yml` runs automatically when CI succeeds on `main`, and deploys the digest CI published (CI-04).
+  - `promote-qa.yml` is started manually and deploys the digest **dev is running**.
+  - `promote-prod.yml` is started manually and deploys the digest **QA is running**.
+- **DEP-02** **What gets promoted:** the deploy workflow reads the running digest from the source environment's Container App. A digest can also be passed explicitly (to deploy from a known build, or to roll back). Images are only ever deployed by `sha256` digest, never by tag.
+- **DEP-03** **Prod gate:** by default, `promote-prod.yml` refuses a digest unless QA's test suites (Bruno and Playwright) passed against that same digest. The tests inform the release decision; they don't replace it. A person can override the gate, for example to ship an urgent security or database fix while a known minor bug is still failing:
+  - the override is an explicit workflow input (`override_test_gate`), never a default
+  - a written reason is required; the workflow fails without one
+  - the test results for that digest (failed, or never run) are still shown in the job summary, next to the reason and who overrode
+  - the deployment record (DEP-05) marks the deployment as overridden, so overrides stay visible in prod's history
+
+  Rollback (DEP-06) doesn't need the override: its digest has already run in prod.
+- **DEP-04** **Deploy steps**, the same for every environment:
+  1. sign in to Azure with OIDC (no stored Azure credentials)
+  2. apply database migrations with the migration identity (DB-02, DB-05)
+  3. point the Container App at the digest
+  4. verify: `/version` reports the deployed digest (OPS-03) and `/health/ready` returns 200 (OPS-02) within a time limit, otherwise the deployment fails
+- **DEP-05** **Deployment record:** every deploy job runs in a GitHub Environment (`dev`, `qa`, `prod`), so GitHub records each deployment with its commit, time and who started it. The job summary records the digest. Prod's deployment history is the list of rollback targets.
+- **DEP-06** **Rollback:** `promote-prod.yml` accepts an optional digest. When it's given, that digest must have run in prod before (DEP-05). It goes through the same deploy steps as a normal promotion. Rollback replaces the image only, never the database: it's safe because migrations are backward compatible (DB-03).
+- **DEP-07** **Image retention:** images that have been deployed to prod are never deleted from GHCR, so every rollback target stays available.
 
 ---
 
@@ -619,3 +644,4 @@ Integration tests (§2) are not in CI yet.
 | 0.6 | 2026-11-27 | Architecture decision records written in `docs/adr/` (0000–0014); §2 now links to them instead of saying they're still to be written. No requirement changes |
 | 0.7 | 2026-11-27 | Phase 2: new §10.5 Continuous integration (CI-01 to CI-06). ADR 0015 (pinning CI dependencies) proposed |
 | 0.8 | 2026-12-09 | Product renamed from ContractHub to **ContractDemo** (open question 1 resolved): UI, container image (`ghcr.io/iangchan/contractdemo`), Azure resource names, token issuer and audience, cookie and database names. Code projects and namespaces keep `ContractHub.*`. No requirement changes |
+| 0.9 | 2026-12-11 | New §10.6 Deployment, promotion and rollback (DEP-01 to DEP-07, [ADR 0016](adr/0016-separate-promotion-workflows.md)): three workflows, QA and prod promoted manually from what the previous environment is running, prod gated on QA tests with a recorded override, rollback by digest. §10.1 deploy triggers updated. DB-03 notes that it makes rollback safe |

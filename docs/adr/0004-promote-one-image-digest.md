@@ -1,6 +1,6 @@
 # 0004. Build once and promote one image digest through dev, QA and prod
 
-- **Status:** Accepted
+- **Status:** Accepted. The deployment mechanism below (one run per commit, with approval gates) is replaced by [0016](0016-separate-promotion-workflows.md); building once and promoting the same digest still stands.
 - **Date:** 2026-11-24
 - **Related:** §10.1, OPS-03, ARCH-05, [0006](0006-use-ghcr.md), [0010](0010-configuration-from-environment.md)
 

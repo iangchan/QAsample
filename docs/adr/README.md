@@ -8,7 +8,7 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0001](0001-host-on-azure-container-apps.md) | Host on Azure Container Apps | Accepted | 2026-11-24 |
 | [0002](0002-use-azure-sql-free-offer.md) | Use Azure SQL (free offer) in Azure and SQL Server 2022 locally | Accepted | 2026-11-24 |
 | [0003](0003-use-terraform.md) | Manage infrastructure with Terraform | Accepted | 2026-11-24 |
-| [0004](0004-promote-one-image-digest.md) | Build once and promote one image digest through dev, QA and prod | Accepted | 2026-11-24 |
+| [0004](0004-promote-one-image-digest.md) | Build once and promote one image digest through dev, QA and prod | Accepted (mechanism replaced by [0016](0016-separate-promotion-workflows.md)) | 2026-11-24 |
 | [0005](0005-use-github-hosted-runners.md) | Use GitHub-hosted runners only | Accepted | 2026-11-24 |
 | [0006](0006-use-ghcr.md) | Use GitHub Container Registry for images | Accepted | 2026-11-24 |
 | [0007](0007-aspnet-core-mvc-layered.md) | Build a layered ASP.NET Core 10 app with an MVC UI and REST API | Accepted | 2026-11-26 |
@@ -20,5 +20,6 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0013](0013-chiseled-runtime-image.md) | Use a chiseled, non-root runtime image pinned by digest | Accepted | 2026-11-27 |
 | [0014](0014-ai-at-development-time-only.md) | Use AI at development time only | Accepted | 2026-11-24 |
 | [0015](0015-pin-ci-dependencies.md) | Pin CI actions to commit SHAs and run Trivy from its pinned image | Proposed | 2026-11-27 |
+| [0016](0016-separate-promotion-workflows.md) | Deploy with three separate workflows: dev on merge, QA and prod by manual promotion | Accepted | 2026-12-11 |
 
 **Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.
