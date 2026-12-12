@@ -1,7 +1,7 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.10 · **Last updated:** 2026-12-11
-> **Product name:** ContractDemo. The code projects and namespaces keep the earlier working name, `ContractHub.*`.
+> **Status:** Draft v0.11 · **Last updated:** 2026-12-11
+> **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
 
@@ -42,10 +42,10 @@ Payments, e-signatures, email/SMS delivery, rich-text editing, real-time updates
 
 | Layer (project) | Responsibility | May reference |
 |---|---|---|
-| `ContractHub.Domain` | Entities, value objects, lifecycle state machine, business rules. No framework dependencies. | — |
-| `ContractHub.Application` | Use cases (commands/queries), authorization policies, interfaces (`IClock`, repositories) | Domain |
-| `ContractHub.Infrastructure` | EF Core + Azure SQL, ASP.NET Core Identity, clock implementations, background job runner | Application, Domain |
-| `ContractHub.Web` | MVC controllers and Razor views (UI), API controllers (`/api/v1`), middleware, DI composition root | all |
+| `ContractDemo.Domain` | Entities, value objects, lifecycle state machine, business rules. No framework dependencies. | — |
+| `ContractDemo.Application` | Use cases (commands/queries), authorization policies, interfaces (`IClock`, repositories) | Domain |
+| `ContractDemo.Infrastructure` | EF Core + Azure SQL, ASP.NET Core Identity, clock implementations, background job runner | Application, Domain |
+| `ContractDemo.Web` | MVC controllers and Razor views (UI), API controllers (`/api/v1`), middleware, DI composition root | all |
 
 Test layers:
 
@@ -646,3 +646,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.8 | 2026-12-09 | Product renamed from ContractHub to **ContractDemo** (open question 1 resolved): UI, container image (`ghcr.io/iangchan/contractdemo`), Azure resource names, token issuer and audience, cookie and database names. Code projects and namespaces keep `ContractHub.*`. No requirement changes |
 | 0.9 | 2026-12-11 | New §10.6 Deployment, promotion and rollback (DEP-01 to DEP-07, [ADR 0016](adr/0016-separate-promotion-workflows.md)): three workflows, QA and prod promoted manually from what the previous environment is running, prod gated on QA tests with a recorded override, rollback by digest. §10.1 deploy triggers updated. DB-03 notes that it makes rollback safe |
 | 0.10 | 2026-12-11 | Synced with the deploy pipeline build: DB-02's migration script ships inside the image instead of as a CI artifact; DEP-04 adds the temporary SQL firewall rule and verifies by commit |
+| 0.11 | 2026-12-11 | Code projects, namespaces and the solution renamed from `ContractHub.*` to `ContractDemo.*`, completing the v0.8 rename. No requirement or database schema changes |

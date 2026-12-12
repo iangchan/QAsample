@@ -13,14 +13,14 @@ WORKDIR /src
 
 # Restore first, from project files only, so the package layer is cached between code changes.
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig dotnet-tools.json ./
-COPY src/ContractHub.Domain/ContractHub.Domain.csproj src/ContractHub.Domain/
-COPY src/ContractHub.Application/ContractHub.Application.csproj src/ContractHub.Application/
-COPY src/ContractHub.Infrastructure/ContractHub.Infrastructure.csproj src/ContractHub.Infrastructure/
-COPY src/ContractHub.Web/ContractHub.Web.csproj src/ContractHub.Web/
-RUN dotnet restore src/ContractHub.Web/ContractHub.Web.csproj
+COPY src/ContractDemo.Domain/ContractDemo.Domain.csproj src/ContractDemo.Domain/
+COPY src/ContractDemo.Application/ContractDemo.Application.csproj src/ContractDemo.Application/
+COPY src/ContractDemo.Infrastructure/ContractDemo.Infrastructure.csproj src/ContractDemo.Infrastructure/
+COPY src/ContractDemo.Web/ContractDemo.Web.csproj src/ContractDemo.Web/
+RUN dotnet restore src/ContractDemo.Web/ContractDemo.Web.csproj
 
 COPY src/ src/
-RUN dotnet publish src/ContractHub.Web/ContractHub.Web.csproj \
+RUN dotnet publish src/ContractDemo.Web/ContractDemo.Web.csproj \
     --configuration Release --no-restore --output /app /p:UseAppHost=false
 
 # The idempotent migration script for this exact build (spec DB-02). Shipping it inside the
@@ -33,8 +33,8 @@ RUN dotnet publish src/ContractHub.Web/ContractHub.Web.csproj \
 # the start of the file, which would otherwise end up after the SET lines as stray text.
 RUN dotnet tool restore \
  && dotnet ef migrations script --idempotent \
-    --project src/ContractHub.Infrastructure \
-    --startup-project src/ContractHub.Infrastructure \
+    --project src/ContractDemo.Infrastructure \
+    --startup-project src/ContractDemo.Infrastructure \
     --configuration Release --no-build \
     --output /tmp/migrations.sql \
  && { printf 'SET QUOTED_IDENTIFIER ON;\nSET ANSI_NULLS ON;\nGO\n\n'; sed '1s/^\xEF\xBB\xBF//' /tmp/migrations.sql; } > /app/migrations.sql
@@ -64,4 +64,4 @@ COPY --from=build /app .
 # /health/live and /health/ready over HTTP instead.
 USER $APP_UID
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "ContractHub.Web.dll"]
+ENTRYPOINT ["dotnet", "ContractDemo.Web.dll"]

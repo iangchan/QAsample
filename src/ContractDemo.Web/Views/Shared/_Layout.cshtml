@@ -1,0 +1,78 @@
+@inject VersionInfo VersionInfo
+@inject NotificationService Notifications
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var unread = signedIn ? await Notifications.UnreadCountAsync(Context.CurrentActor(), Context.RequestAborted) : 0;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · ContractDemo</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="visually-hidden-focusable" href="#main">Skip to main content</a>
+    <header>
+        <nav class="navbar navbar-expand-md bg-body border-bottom mb-4" aria-label="Main navigation">
+            <div class="container">
+                <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index" data-testid="nav-home">ContractDemo</a>
+                @if (signedIn)
+                {
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-collapse"
+                            aria-controls="nav-collapse" aria-expanded="false" aria-label="Toggle navigation">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="collapse navbar-collapse" id="nav-collapse">
+                        <ul class="navbar-nav me-auto">
+                            <li class="nav-item"><a class="nav-link" asp-controller="Home" asp-action="Index" data-testid="nav-dashboard">Dashboard</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Contracts" asp-action="Index" data-testid="nav-contracts">Contracts</a></li>
+                            @if (User.IsInRole(Roles.Author))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-controller="Contracts" asp-action="Create" data-testid="nav-new-contract">New contract</a></li>
+                            }
+                            @if (User.IsInRole(Roles.Admin))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-controller="AdminUsers" asp-action="Index" data-testid="nav-admin-users">Users</a></li>
+                                <li class="nav-item"><a class="nav-link" asp-controller="AdminAudit" asp-action="Index" data-testid="nav-admin-audit">Audit log</a></li>
+                            }
+                        </ul>
+                        <ul class="navbar-nav align-items-md-center">
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Notifications" asp-action="Index" data-testid="nav-notifications">
+                                    Notifications
+                                    @if (unread > 0)
+                                    {
+                                        <span class="badge text-bg-danger" data-testid="notification-count">@unread<span class="visually-hidden"> unread</span></span>
+                                    }
+                                </a>
+                            </li>
+                            <li class="nav-item"><span class="navbar-text px-md-2" data-testid="current-user">@User.FindFirst(ContractDemo.Infrastructure.Identity.AppClaimTypes.DisplayName)?.Value</span></li>
+                            <li class="nav-item">
+                                <form method="post" asp-controller="Account" asp-action="Logout" class="d-inline">
+                                    <button type="submit" class="btn btn-link nav-link" data-testid="sign-out">Sign out</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                }
+            </div>
+        </nav>
+    </header>
+
+    <main id="main" class="container pb-5">
+        <partial name="_Flash" />
+        @RenderBody()
+    </main>
+
+    <footer class="border-top py-3 text-body-secondary small">
+        <div class="container" data-testid="footer-version">@VersionInfo.FooterText</div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

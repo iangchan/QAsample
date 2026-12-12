@@ -55,29 +55,29 @@ jobs:
 
       - name: Restore
         run: |
-          dotnet restore ContractHub.slnx
+          dotnet restore ContractDemo.slnx
           dotnet tool restore
 
       - name: Check formatting
-        run: dotnet format ContractHub.slnx --verify-no-changes --no-restore --verbosity minimal
+        run: dotnet format ContractDemo.slnx --verify-no-changes --no-restore --verbosity minimal
 
       # Warnings are errors (Directory.Build.props), so analyzer findings fail the build.
       - name: Build
-        run: dotnet build ContractHub.slnx --configuration Release --no-restore
+        run: dotnet build ContractDemo.slnx --configuration Release --no-restore
 
       # Fails if the EF Core model changed without a matching migration. Needs no database.
       - name: Check for missing migrations
         run: >-
           dotnet ef migrations has-pending-model-changes
-          --project src/ContractHub.Infrastructure
-          --startup-project src/ContractHub.Infrastructure
+          --project src/ContractDemo.Infrastructure
+          --startup-project src/ContractDemo.Infrastructure
           --configuration Release
           --no-build
 
       - name: Unit tests
         run: >-
           dotnet test
-          --solution ContractHub.slnx
+          --solution ContractDemo.slnx
           --configuration Release
           --no-build
           --results-directory "${{ runner.temp }}/test-results"

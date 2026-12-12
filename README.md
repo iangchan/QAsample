@@ -126,13 +126,13 @@ curl -X POST http://localhost:8080/api/test/jobs/daily -H "X-Test-Key: local-tes
 With a local .NET 10 SDK:
 
 ```bash
-dotnet test --solution ContractHub.slnx
+dotnet test --solution ContractDemo.slnx
 ```
 
 Without one, the same command runs in the SDK container:
 
 ```bash
-scripts/dotnet.sh test --solution ContractHub.slnx
+scripts/dotnet.sh test --solution ContractDemo.slnx
 ```
 
 Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "BR-03")]`.
@@ -162,12 +162,12 @@ scripts/ci/smoke-check-image.sh contractdemo:local local 0.1.0-local
 
 ```text
 src/
-  ContractHub.Domain/          business rules, no dependencies
-  ContractHub.Application/     use cases, permissions, audit, daily job
-  ContractHub.Infrastructure/  EF Core, migrations, Identity, clocks, seed data
-  ContractHub.Web/             MVC UI, REST API, health/version, test hooks
+  ContractDemo.Domain/          business rules, no dependencies
+  ContractDemo.Application/     use cases, permissions, audit, daily job
+  ContractDemo.Infrastructure/  EF Core, migrations, Identity, clocks, seed data
+  ContractDemo.Web/             MVC UI, REST API, health/version, test hooks
 tests/
-  ContractHub.UnitTests/       Domain and Application unit tests
+  ContractDemo.UnitTests/       Domain and Application unit tests
 docs/
   specification.md             requirements with IDs
   adr/                         architecture decision records
