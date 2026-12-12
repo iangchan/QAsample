@@ -128,7 +128,7 @@ resource "azurerm_key_vault_secret" "test_hooks_key" {
 resource "azurerm_key_vault_secret" "seed_password" {
   name             = "seed-password"
   value_wo         = ephemeral.random_password.seed_password.result
-  value_wo_version = 1
+  value_wo_version = 2
   key_vault_id     = azurerm_key_vault.main.id
   depends_on       = [azurerm_role_assignment.kv_terraform_writer]
 }

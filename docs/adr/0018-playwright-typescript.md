@@ -20,7 +20,7 @@
 
 ## Decision
 
-Write the UI end-to-end tests in **TypeScript with `@playwright/test`**, as an npm project in `tests/e2e/`. Accessibility checks use `@axe-core/playwright`. Everything else in ADR 0011 stands.
+Write the UI end-to-end tests in **TypeScript with `@playwright/test`**, as an npm project in `tests/ContractDemo.E2E/` (named like `tests/ContractDemo.UnitTests/`; first written as `tests/e2e/`). Accessibility checks use `@axe-core/playwright`. Everything else in ADR 0011 stands.
 
 ## Consequences
 

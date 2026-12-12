@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.12 · **Last updated:** 2026-12-11
+> **Status:** Draft v0.13 · **Last updated:** 2026-12-12
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -54,7 +54,7 @@ Test layers:
 | Unit | xUnit / NUnit (`UnitTests`) | Domain and Application, in memory | Every PR |
 | Integration | xUnit / NUnit + Testcontainers (`IntegrationTests`) | The API in-process, with a real SQL Server container | Every PR |
 | API functional | **Bruno CLI** (collection in `tests/api/`) | A deployed environment over HTTP | After deploy to dev; full run before the QA → prod gate |
-| UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/e2e/`; [ADR 0018](adr/0018-playwright-typescript.md)) | A deployed environment through the browser | After deploy to QA |
+| UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/ContractDemo.E2E/`; [ADR 0018](adr/0018-playwright-typescript.md)). Expects the build recorded in its environment file (DEP-08) | A deployed environment through the browser | After deploy to QA |
 | Load | **Apache JMeter** (test plans in `tests/load/`) | QA | Before the prod gate |
 
 The Bruno collection is plain-text `.bru` files versioned with the code, with one environment file per deployed environment. Bruno can import the OpenAPI description (§9.2) as a starting point. CI runs it with the Bruno CLI and publishes JUnit-format results alongside the other test reports.
@@ -594,9 +594,11 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). GitHub's runners are outside Azure, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
   3. point the Container App at the digest
   4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. An image is built once per commit, so the commit identifies the image; the digest itself is confirmed by the Container App's configuration
+  5. record the deployment in the E2E tests' environment file (DEP-08)
 - **DEP-05** **Deployment record:** every deploy job runs in a GitHub Environment (`dev`, `qa`, `prod`), so GitHub records each deployment with its commit, time and who started it. The job summary records the digest. Prod's deployment history is the list of rollback targets.
 - **DEP-06** **Rollback:** `promote-prod.yml` accepts an optional digest. When it's given, that digest must have run in prod before (DEP-05). It goes through the same deploy steps as a normal promotion. Rollback replaces the image only, never the database: it's safe because migrations are backward compatible (DB-03).
 - **DEP-07** **Image retention:** images that have been deployed to prod are never deleted from GHCR, so every rollback target stays available.
+- **DEP-08** **Environment files** ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): each environment's non-secret test settings live in a committed file, `tests/ContractDemo.E2E/environments/<env>.json`: the base URL, the environment name the app reports, and the last deployment (version, commit, digest, time, workflow run). After a deploy passes verification (DEP-04 step 4), the deploy workflow rewrites the base URL and deployment, and commits the file to `main` as `github-actions[bot]` with `[skip ci]`. The tests choose a file with `TEST_ENV` and check the app against it, for example the footer (UI-04), never against what the app reports about itself. Secrets are never in these files.
 
 ---
 
@@ -648,3 +650,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.10 | 2026-12-11 | Synced with the deploy pipeline build: DB-02's migration script ships inside the image instead of as a CI artifact; DEP-04 adds the temporary SQL firewall rule and verifies by commit |
 | 0.11 | 2026-12-11 | Code projects, namespaces and the solution renamed from `ContractHub.*` to `ContractDemo.*`, completing the v0.8 rename. No requirement or database schema changes |
 | 0.12 | 2026-12-11 | UI end-to-end tests move from Playwright C# to **Playwright TypeScript** in `tests/e2e/` ([ADR 0018](adr/0018-playwright-typescript.md)), for general SDET roles. No requirement changes |
+| 0.13 | 2026-12-12 | New DEP-08 ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): the deploy workflow records each deployment in a committed environment file, which the E2E tests use as the expected build; DEP-04 gains step 5. The E2E project's path is `tests/ContractDemo.E2E/` (was written as `tests/e2e/`) |

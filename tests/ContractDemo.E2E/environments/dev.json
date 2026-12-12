@@ -1,0 +1,12 @@
+{
+  "name": "dev",
+  "baseURL": "https://ca-contractdemo-dev.lemonwater-fb044e9b.centralus.azurecontainerapps.io",
+  "appEnvironment": "dev",
+  "deployment": {
+    "version": "0.1.17",
+    "commitSha": "1798fe8da7d666f1b09a5538bba7caec11298fb3",
+    "digest": "",
+    "deployedAt": "2026-12-12T04:29:37Z",
+    "workflowRun": ""
+  }
+}

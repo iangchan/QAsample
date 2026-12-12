@@ -66,8 +66,10 @@ jobs:
   deploy:
     name: Deploy
     needs: resolve
+    # The ceiling for the called workflow's jobs. Only its record job uses contents: write,
+    # to commit the deployment record (DEP-08); the deploy job itself stays read-only.
     permissions:
-      contents: read
+      contents: write
       id-token: write
       packages: read
     uses: ./.github/workflows/deploy.yml

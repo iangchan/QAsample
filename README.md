@@ -158,6 +158,39 @@ docker build -t contractdemo:local --build-arg GIT_SHA=local --build-arg APP_VER
 scripts/ci/smoke-check-image.sh contractdemo:local local 0.1.0-local
 ```
 
+## End-to-end tests
+
+UI tests use Playwright TypeScript in [`tests/ContractDemo.E2E/`](tests/ContractDemo.E2E) ([ADR 0018](docs/adr/0018-playwright-typescript.md)). With Node.js 22:
+
+```bash
+cd tests/ContractDemo.E2E
+```
+
+```bash
+npm ci
+```
+
+```bash
+npx playwright install chromium firefox
+```
+
+Settings are split by sensitivity:
+
+- **Non-secret settings** live in committed files, one per environment: [`environments/<env>.json`](tests/ContractDemo.E2E/environments) holds the base URL and the build last deployed there. Choose one with `TEST_ENV` (default `local`). The deploy workflow rewrites the file after every successful deploy and commits it, so the tests always expect what the pipeline shipped ([ADR 0019](docs/adr/0019-record-deployments-in-environment-files.md), spec DEP-08).
+- **Secrets** (the test-hooks key and the seed password) go in a gitignored `.env`; copy [`.env.example`](tests/ContractDemo.E2E/.env.example). In CI they come from GitHub secrets.
+
+Run against the local compose stack, or against dev:
+
+```bash
+npm run test:chromium
+```
+
+```bash
+npm run test:dev
+```
+
+The setup step resets the test data and signs in once per role; tests reuse those sessions.
+
 ## Repository layout
 
 ```text
@@ -168,7 +201,8 @@ src/
   ContractDemo.Web/            MVC UI, REST API, health/version, test hooks
 tests/
   ContractDemo.UnitTests/      Domain and Application unit tests
-  e2e/                         UI end-to-end tests (Playwright TypeScript)
+  ContractDemo.E2E/            UI end-to-end tests (Playwright TypeScript)
+    environments/              per-environment settings and last deployment (DEP-08)
 docs/
   specification.md             requirements with IDs
   adr/                         architecture decision records
@@ -177,7 +211,7 @@ scripts/
   dotnet.sh                    run the .NET SDK in a container
   ci/smoke-check-image.sh      smoke check a built image (used by CI)
 .github/
-  workflows/                   CI and CodeQL
+  workflows/                   CI, deploy and CodeQL
   dependabot.yml               weekly dependency updates
 ```
 

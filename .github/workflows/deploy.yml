@@ -6,6 +6,8 @@
 #   2. apply the database migrations that ship inside the image (DB-02)
 #   3. point the Container App at the digest
 #   4. verify /version reports the image's commit and /health/ready returns 200
+#   5. record what was deployed in the E2E tests' environments/<env>.json and commit it
+#      (DEP-08, ADR 0019), so the tests know which build to expect
 #
 # Each environment's settings come from variables on its GitHub Environment (Settings ->
 # Environments), which Terraform prints as the github_environment_variables output.
@@ -33,6 +35,8 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/iangchan/contractdemo
+  # Where the E2E tests read each environment's settings and deployed build (DEP-08).
+  E2E_ENVIRONMENTS_DIR: tests/ContractDemo.E2E/environments
   # go-sqlcmd, pinned by version and checksum (ADR 0015). It isn't on GitHub's Ubuntu runner.
   SQLCMD_VERSION: v1.11.0
   SQLCMD_SHA256: 2e41111d2e00782d50b9f8887bf603890af1e85e308708703e4ce27dc3c410e7
@@ -53,6 +57,10 @@ jobs:
       contents: read
       id-token: write # request the OIDC token Azure trusts
       packages: read # pull the image from GHCR to read its migration script
+    outputs:
+      commit: ${{ steps.image.outputs.commit }}
+      version: ${{ steps.image.outputs.version }}
+      url: ${{ steps.verify.outputs.url }}
     env:
       DIGEST: ${{ inputs.digest }}
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
@@ -203,3 +211,73 @@ jobs:
             echo "| Started by | $GITHUB_TRIGGERING_ACTOR |"
             echo "| Reason | $REASON |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Write what was deployed into the E2E tests' environment file and commit it to main
+  # (DEP-08, ADR 0019). The tests compare the app against this record, never against what
+  # the app reports about itself, so a deploy that didn't take effect fails the tests.
+  #
+  # A separate job so that only this job, which runs no deploy tooling, can write to the repo.
+  # Pushes made with GITHUB_TOKEN don't start other workflows, so this commit can't trigger
+  # CI or another deploy; "[skip ci]" in the message makes that explicit.
+  record:
+    name: Record the deployment in ${{ inputs.environment }}.json
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # One writer per environment file at a time, queued behind the deploy.
+    concurrency:
+      group: record-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: write # commit the environment file
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # Kept so the push below can use GITHUB_TOKEN. The job runs nothing from the repo.
+          persist-credentials: true
+
+      - name: Update and commit the environment file
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          VERSION: ${{ needs.deploy.outputs.version }}
+          COMMIT: ${{ needs.deploy.outputs.commit }}
+          URL: ${{ needs.deploy.outputs.url }}
+          DIGEST: ${{ inputs.digest }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          file="$E2E_ENVIRONMENTS_DIR/$ENVIRONMENT.json"
+          if [ ! -f "$file" ]; then
+            echo "::error::$file doesn't exist. Add it (copy dev.json) before deploying to $ENVIRONMENT."
+            exit 1
+          fi
+
+          update() {
+            jq --arg url "$URL" --arg version "$VERSION" --arg commit "$COMMIT" \
+               --arg digest "$DIGEST" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg run "$RUN_URL" \
+               '.baseURL = $url
+                | .deployment = {version: $version, commitSha: $commit, digest: $digest,
+                                 deployedAt: $at, workflowRun: $run}' \
+               "$file" > "$RUNNER_TEMP/env.json"
+            mv "$RUNNER_TEMP/env.json" "$file"
+          }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # main may move while this runs; rebuild the change on top of it and retry.
+          for attempt in 1 2 3; do
+            update
+            git add "$file"
+            git commit --quiet -m "Record $ENVIRONMENT deployment: $VERSION (${COMMIT:0:7}) [skip ci]"
+            if git push --quiet origin HEAD:main; then
+              echo "Recorded $VERSION (${COMMIT:0:7}) in $file."
+              exit 0
+            fi
+            echo "::warning::Push attempt $attempt failed (main moved). Retrying on the latest main."
+            git fetch --quiet origin main
+            git reset --quiet --hard origin/main
+          done
+          echo "::error::Couldn't push the deployment record after 3 attempts."
+          exit 1
