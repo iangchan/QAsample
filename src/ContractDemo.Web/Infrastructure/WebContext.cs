@@ -55,7 +55,13 @@ public sealed class VersionInfo
 
     public string CommitSha { get; init; } = "unknown";
 
-    public string? ImageDigest { get; init; }
+    /// <summary>
+    /// The Container Apps revision serving this request, from the platform's own
+    /// CONTAINER_APP_REVISION variable; null outside Azure. The image digest is not reported
+    /// here: an image can't contain its own digest, so the app could only repeat a value it
+    /// was given. The deploy pipeline reads the digest from Azure instead (DEP-04).
+    /// </summary>
+    public string? Revision { get; init; }
 
     public string? BuildTime { get; init; }
 
@@ -72,7 +78,7 @@ public sealed class VersionInfo
     {
         Version = config["App:Version"] is { Length: > 0 } v ? v : "0.1.0-local",
         CommitSha = config["App:CommitSha"] is { Length: > 0 } sha ? sha : "unknown",
-        ImageDigest = config["App:ImageDigest"],
+        Revision = config["CONTAINER_APP_REVISION"] is { Length: > 0 } rev ? rev : null,
         BuildTime = config["App:BuildTime"],
         Environment = config["App:EnvironmentName"] is { Length: > 0 } name ? name : env.EnvironmentName,
         IsProduction = env.IsProduction(),

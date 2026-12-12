@@ -151,8 +151,8 @@ app.MapGet("/version", (VersionInfo v) => Results.Ok(new
 {
     version = v.Version,
     commitSha = v.CommitSha,
-    imageDigest = v.ImageDigest,
     environment = v.Environment,
+    revision = v.Revision,
     buildTime = v.BuildTime,
 })).AllowAnonymous();
 

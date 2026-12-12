@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.13 · **Last updated:** 2026-12-12
+> **Status:** Draft v0.14 · **Last updated:** 2026-12-12
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -528,7 +528,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 
 - **OPS-01** `GET /health/live`: process is up. No dependencies checked.
 - **OPS-02** `GET /health/ready`: database reachable and migrations current. Returns 503 otherwise.
-- **OPS-03** `GET /version`: `{ version, commitSha, imageDigest, environment, buildTime }`. Used by the pipeline to prove the same artifact reached each environment.
+- **OPS-03** `GET /version`: `{ version, commitSha, environment, revision, buildTime }`. `version`, `commitSha` and `buildTime` are baked into the image at build; `revision` is the Container Apps revision serving the request (null outside Azure). It doesn't report the image digest: an image can't contain its own digest, so the app could only repeat a value it was given. The pipeline reads the digest from Azure instead (DEP-04).
 - **OPS-04** `GET /metrics`: Prometheus format, protected by a bearer token. Includes HTTP request rate/latency/errors and business metrics: contracts by status, transitions per type, approvals/rejections, failed sign-ins, lockouts, job run duration and items changed.
 - **OPS-05** Structured JSON logs with trace ID. Logs never contain passwords, tokens or full request bodies.
 - **OPS-06** Startup retries the database connection with backoff for up to 90 seconds (the Azure SQL free tier may be resuming from auto-pause). Until then `/health/ready` returns 503.
@@ -593,7 +593,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   1. sign in to Azure with OIDC (no stored Azure credentials)
   2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). GitHub's runners are outside Azure, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
   3. point the Container App at the digest
-  4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. An image is built once per commit, so the commit identifies the image; the digest itself is confirmed by the Container App's configuration
+  4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. Azure must also report that the revision named in `/version` runs exactly the deployed digest, so a rebuilt image with the same commit can't pass
   5. record the deployment in the E2E tests' environment file (DEP-08)
 - **DEP-05** **Deployment record:** every deploy job runs in a GitHub Environment (`dev`, `qa`, `prod`), so GitHub records each deployment with its commit, time and who started it. The job summary records the digest. Prod's deployment history is the list of rollback targets.
 - **DEP-06** **Rollback:** `promote-prod.yml` accepts an optional digest. When it's given, that digest must have run in prod before (DEP-05). It goes through the same deploy steps as a normal promotion. Rollback replaces the image only, never the database: it's safe because migrations are backward compatible (DB-03).
@@ -651,3 +651,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.11 | 2026-12-11 | Code projects, namespaces and the solution renamed from `ContractHub.*` to `ContractDemo.*`, completing the v0.8 rename. No requirement or database schema changes |
 | 0.12 | 2026-12-11 | UI end-to-end tests move from Playwright C# to **Playwright TypeScript** in `tests/e2e/` ([ADR 0018](adr/0018-playwright-typescript.md)), for general SDET roles. No requirement changes |
 | 0.13 | 2026-12-12 | New DEP-08 ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): the deploy workflow records each deployment in a committed environment file, which the E2E tests use as the expected build; DEP-04 gains step 5. The E2E project's path is `tests/ContractDemo.E2E/` (was written as `tests/e2e/`) |
+| 0.14 | 2026-12-12 | OPS-03: `/version` drops `imageDigest` (never populated: an image can't contain its own digest) and adds `revision`. DEP-04 step 4 now checks the digest at the source: Azure must report that the revision answering `/version` runs the deployed digest |

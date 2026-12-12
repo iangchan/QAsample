@@ -26,6 +26,6 @@ The manual gates are GitHub Environments with a required reviewer.
 
 ## Consequences
 
-- "What we tested is what we shipped" can be proven: `GET /version` reports the commit and image digest (OPS-03), and the pipeline compares them across environments.
+- "What we tested is what we shipped" can be proven: `GET /version` reports the commit and the serving revision (OPS-03), and Azure reports the digest that revision runs, so the pipeline can compare them across environments. (Amended 2026-12-12: `/version` originally listed the image digest too, but an image can't contain its own digest, so it's read from Azure instead; see DEP-04.)
 - Environment differences have to live outside the image ([0010](0010-configuration-from-environment.md)).
 - Images are never deployed by `latest` or by another mutable tag.

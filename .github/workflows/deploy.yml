@@ -5,7 +5,8 @@
 #   1. sign in to Azure with OIDC: no stored Azure credentials
 #   2. apply the database migrations that ship inside the image (DB-02)
 #   3. point the Container App at the digest
-#   4. verify /version reports the image's commit and /health/ready returns 200
+#   4. verify /version reports the image's commit, Azure reports the revision answering it
+#      runs the deployed digest, and /health/ready returns 200
 #   5. record what was deployed in the E2E tests' environments/<env>.json and commit it
 #      (DEP-08, ADR 0019), so the tests know which build to expect
 #
@@ -180,6 +181,21 @@ jobs:
             sleep 15
           done
           echo "/version reports commit $EXPECTED_COMMIT."
+
+          # The image can't report its own digest, so ask Azure: the revision that answered
+          # /version must be running exactly the digest this job deployed.
+          revision=$(curl -fsS --max-time 30 "$url/version" | jq -r '.revision // empty')
+          if [ -z "$revision" ]; then
+            echo "::error::$url/version did not report a revision."
+            exit 1
+          fi
+          running=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --revision "$revision" --query "properties.template.containers[0].image" --output tsv)
+          if [ "$running" != "$IMAGE" ]; then
+            echo "::error::Revision $revision runs '$running', expected '$IMAGE'."
+            exit 1
+          fi
+          echo "Revision $revision runs $IMAGE."
 
           until curl -fsS --max-time 30 -o /dev/null "$url/health/ready"; do
             if [ $SECONDS -ge $deadline ]; then
