@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.11 · **Last updated:** 2026-12-11
+> **Status:** Draft v0.12 · **Last updated:** 2026-12-11
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -54,7 +54,7 @@ Test layers:
 | Unit | xUnit / NUnit (`UnitTests`) | Domain and Application, in memory | Every PR |
 | Integration | xUnit / NUnit + Testcontainers (`IntegrationTests`) | The API in-process, with a real SQL Server container | Every PR |
 | API functional | **Bruno CLI** (collection in `tests/api/`) | A deployed environment over HTTP | After deploy to dev; full run before the QA → prod gate |
-| UI end-to-end | Playwright C# (`E2E`) | A deployed environment through the browser | After deploy to QA |
+| UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/e2e/`; [ADR 0018](adr/0018-playwright-typescript.md)) | A deployed environment through the browser | After deploy to QA |
 | Load | **Apache JMeter** (test plans in `tests/load/`) | QA | Before the prod gate |
 
 The Bruno collection is plain-text `.bru` files versioned with the code, with one environment file per deployed environment. Bruno can import the OpenAPI description (§9.2) as a starting point. CI runs it with the Bruno CLI and publishes JUnit-format results alongside the other test reports.
@@ -647,3 +647,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.9 | 2026-12-11 | New §10.6 Deployment, promotion and rollback (DEP-01 to DEP-07, [ADR 0016](adr/0016-separate-promotion-workflows.md)): three workflows, QA and prod promoted manually from what the previous environment is running, prod gated on QA tests with a recorded override, rollback by digest. §10.1 deploy triggers updated. DB-03 notes that it makes rollback safe |
 | 0.10 | 2026-12-11 | Synced with the deploy pipeline build: DB-02's migration script ships inside the image instead of as a CI artifact; DEP-04 adds the temporary SQL firewall rule and verifies by commit |
 | 0.11 | 2026-12-11 | Code projects, namespaces and the solution renamed from `ContractHub.*` to `ContractDemo.*`, completing the v0.8 rename. No requirement or database schema changes |
+| 0.12 | 2026-12-11 | UI end-to-end tests move from Playwright C# to **Playwright TypeScript** in `tests/e2e/` ([ADR 0018](adr/0018-playwright-typescript.md)), for general SDET roles. No requirement changes |

@@ -22,7 +22,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | Planned |
 | 4 | QA and prod environments, promotion with manual gates | Planned |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright C#), test reporting | Planned |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | Planned |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Planned |
 
 ## Tech stack
@@ -35,7 +35,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | Containers | Multi-stage Dockerfile, Azure Linux distroless non-root runtime image, Docker Compose |
 | Unit tests | xUnit v3 on Microsoft Testing Platform |
 | API tests | Bruno CLI *(Phase 5)* |
-| UI tests | Playwright for .NET *(Phase 5)* |
+| UI tests | Playwright TypeScript *(Phase 5)* |
 | Load tests | Apache JMeter *(Phase 6)* |
 | Infrastructure | Terraform on Azure Container Apps *(Phase 3)* |
 | Observability | Prometheus + Grafana *(Phase 6)* |
@@ -162,12 +162,13 @@ scripts/ci/smoke-check-image.sh contractdemo:local local 0.1.0-local
 
 ```text
 src/
-  ContractDemo.Domain/          business rules, no dependencies
-  ContractDemo.Application/     use cases, permissions, audit, daily job
-  ContractDemo.Infrastructure/  EF Core, migrations, Identity, clocks, seed data
-  ContractDemo.Web/             MVC UI, REST API, health/version, test hooks
+  ContractDemo.Domain/         business rules, no dependencies
+  ContractDemo.Application/    use cases, permissions, audit, daily job
+  ContractDemo.Infrastructure/ EF Core, migrations, Identity, clocks, seed data
+  ContractDemo.Web/            MVC UI, REST API, health/version, test hooks
 tests/
-  ContractDemo.UnitTests/       Domain and Application unit tests
+  ContractDemo.UnitTests/      Domain and Application unit tests
+  e2e/                         UI end-to-end tests (Playwright TypeScript)
 docs/
   specification.md             requirements with IDs
   adr/                         architecture decision records
