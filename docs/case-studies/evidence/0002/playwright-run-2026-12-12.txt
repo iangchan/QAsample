@@ -1,0 +1,46 @@
+Playwright run of tests/admin/user-management.spec.ts against dev
+Date: 2026-12-12 · App: dev · 0.1.19 · 1661218 · Command:
+  TEST_ENV=dev npx playwright test tests/admin --project=chromium --workers=2 --reporter=list
+
+Running 21 tests using 2 workers
+
+  ✓   1 [setup] › tests/auth.setup.ts:12:1 › reset test data (3.2s)
+  ✓   2 [setup] › tests/auth.setup.ts:26:3 › sign in as viewer (1.3s)
+  ✓   3 [setup] › tests/auth.setup.ts:26:3 › sign in as author (1.2s)
+  ✓   4 [setup] › tests/auth.setup.ts:26:3 › sign in as reviewer (1.1s)
+  ✓   5 [setup] › tests/auth.setup.ts:26:3 › sign in as approver (1.1s)
+  ✓   6 [setup] › tests/auth.setup.ts:26:3 › sign in as admin (1.1s)
+  ✓   8 [chromium] › User list › is closed to anyone who is not an Admin (RB-03) (878ms)
+  ✓   7 [chromium] › User list › lists the seeded accounts with their roles and status (899ms)
+  ✓  10 [chromium] › Create user › requires at least one role (RB-01) (952ms)
+  ✓  11 [chromium] › Create user › rejects a password that contains the user name (AUTH-04) (954ms)
+  ✓   9 [chromium] › Create user › creates a user who can then sign in @smoke (2.3s)
+  ✘  12 [chromium] › Create user › rejects an email address on a dotless domain (@example) (6.1s)
+  ✘  13 [chromium] › Create user › rejects an email address on a dotless domain (@localhost) (6.1s)
+  ✓  14 [chromium] › Create user › rejects a user name that is already taken (1.2s)
+  ✓  15 [chromium] › Edit user › changes a user's roles (2.3s)
+  ✓  16 [chromium] › Edit user › rejects removing every role (RB-01) (1.8s)
+  ✓  18 [chromium] › Edit user › an Admin can't change their own roles or deactivate themselves (RB-05) (752ms)
+  ✓  17 [chromium] › Edit user › granting Admin opens the admin pages to that user (2.8s)
+  ✘  19 [chromium] › Edit user › demo accounts can't be changed (DM-02) (5.7s)
+  ✓  20 [chromium] › Deactivate user (RB-07) › a deactivated user can't sign in, and can again once reactivated (4.0s)
+  ✓  21 [chromium] › Deactivate user (RB-07) › deactivating a user ends their open session within a minute (1.1m)
+
+Failures
+
+1, 2) Create user › rejects an email address on a dotless domain (@example, @localhost)
+    Error: expect(locator).not.toBeEmpty() failed
+    Locator: getByTestId('error-email')
+    Error: element(s) not found
+    The form was accepted: the browser landed on the user list with
+    "User e2e.df2f4586 created." (see dotless-email-localhost-accepted.png).
+
+3) Edit user › demo accounts can't be changed (DM-02)
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByTestId('demo-notice')
+    Error: element(s) not found
+    viewer2's role checkboxes, Save roles and Deactivate user are all enabled
+    (see demo-account-editable.png).
+
+  3 failed
+  18 passed (1.6m)

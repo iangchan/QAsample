@@ -13,10 +13,15 @@ export abstract class Layout {
   readonly nav: NavBar;
   /** Build stamp, e.g. "dev · 0.1.17 · 1798fe8" (production shows the version only). */
   readonly footerVersion: Locator;
+  /** One-off messages after an action (Views/Shared/_Flash.cshtml). */
+  readonly flashSuccess: Locator;
+  readonly flashError: Locator;
 
   constructor(protected readonly page: Page) {
     this.nav = new NavBar(page);
     this.footerVersion = page.getByTestId('footer-version');
+    this.flashSuccess = page.getByTestId('flash-success');
+    this.flashError = page.getByTestId('flash-error');
   }
 
   async goto(): Promise<void> {

@@ -4,6 +4,9 @@ import { TestHooks } from '@helpers/testHooks';
 import { ContractListPage } from '@pages/ContractListPage';
 import { DashboardPage } from '@pages/DashboardPage';
 import { LoginPage } from '@pages/LoginPage';
+import { NewUserPage } from '@pages/admin/NewUserPage';
+import { UserEditPage } from '@pages/admin/UserEditPage';
+import { UserListPage } from '@pages/admin/UserListPage';
 
 /**
  * Everything a test can ask for by name, on top of Playwright's built-ins (page, request, ...).
@@ -15,6 +18,9 @@ type Fixtures = {
   loginPage: LoginPage;
   dashboardPage: DashboardPage;
   contractListPage: ContractListPage;
+  userListPage: UserListPage;
+  newUserPage: NewUserPage;
+  userEditPage: UserEditPage;
   testHooks: TestHooks;
 };
 
@@ -28,6 +34,15 @@ export const test = base.extend<Fixtures>({
   },
   contractListPage: async ({ page }, use) => {
     await use(new ContractListPage(page));
+  },
+  userListPage: async ({ page }, use) => {
+    await use(new UserListPage(page));
+  },
+  newUserPage: async ({ page }, use) => {
+    await use(new NewUserPage(page));
+  },
+  userEditPage: async ({ page }, use) => {
+    await use(new UserEditPage(page));
   },
 
   // Helpers. `request` already uses baseURL from the config.
