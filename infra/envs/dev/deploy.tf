@@ -22,8 +22,9 @@ resource "azurerm_federated_identity_credential" "github_environment" {
   user_assigned_identity_id = azurerm_user_assigned_identity.deploy.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  # Must match the "sub" claim GitHub puts in the job's token, exactly (case-sensitive).
-  subject = "repo:${var.github_repository}:environment:${var.environment}"
+  # Must match the "sub" claim GitHub puts in the job's token, exactly (case-sensitive), e.g.
+  # repo:iangchan@253379696/QAsample@1473967979:environment:dev
+  subject = "${var.github_oidc_subject_prefix}:environment:${var.environment}"
 }
 
 # Least privilege: each role is scoped to the single resource it's needed for.

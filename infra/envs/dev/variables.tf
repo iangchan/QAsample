@@ -14,10 +14,15 @@ variable "location" {
   default     = "centralus"
 }
 
-variable "github_repository" {
+variable "github_oidc_subject_prefix" {
   type        = string
-  description = "GitHub repository (owner/name) whose deploy workflows may sign in to this environment through OIDC."
-  default     = "iangchan/QAsample"
+  description = <<-EOT
+    Start of the "sub" claim in GitHub's OIDC tokens for the repository whose deploy workflows
+    may sign in to this environment. GitHub's immutable form includes the owner and repository
+    IDs, so a deleted and recreated repository of the same name can't reuse the trust. Read it with:
+      gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
+  EOT
+  default     = "repo:iangchan@253379696/QAsample@1473967979"
 }
 
 variable "ghcr_username" {
