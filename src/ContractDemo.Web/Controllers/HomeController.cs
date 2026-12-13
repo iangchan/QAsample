@@ -10,23 +10,26 @@ public sealed class HomeController(ContractService contracts, NotificationServic
 {
     private const int DashboardRows = 5;
 
-    /// <summary>Dashboard: my drafts, work waiting for me, expiring soon (spec §9.3).</summary>
+    /// <summary>
+    /// Dashboard (spec §9.3, UI-05): the contracts waiting on me, each list's first few with its
+    /// total and a link to all of them, and what's expiring soon.
+    /// </summary>
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         var actor = Actor;
 
         Task<PagedResult<Contract>> Search(ContractQuery q) => contracts.SearchAsync(actor, q with { PageSize = DashboardRows }, ct);
 
-        var drafts = actor.IsInRole(Roles.Author)
-            ? (await Search(new ContractQuery { Statuses = [ContractStatus.Draft], OwnerId = actor.UserId })).Items
-            : [];
-        var review = actor.IsInRole(Roles.Reviewer)
-            ? (await Search(new ContractQuery { Statuses = [ContractStatus.InReview], Sort = ContractSort.UpdatedAt, Descending = false })).Items
-            : null;
-        var approval = actor.IsInRole(Roles.Approver)
-            ? (await Search(new ContractQuery { Statuses = [ContractStatus.PendingApproval], Sort = ContractSort.UpdatedAt, Descending = false })).Items
-            : null;
-        var expiring = (await Search(new ContractQuery { ExpiringSoon = true, Sort = ContractSort.EndDate })).Items;
+        async Task<PagedResult<Contract>?> Queue(ContractQueue queue, bool oldestFirst) =>
+            actor.IsInRole(ContractQueues.RequiredRole(queue))
+                ? await Search(new ContractQuery { Queue = queue, Sort = ContractSort.UpdatedAt, Descending = !oldestFirst })
+                : null;
+
+        // Drafts newest first (what I was just working on); review and approval oldest first (a queue).
+        var drafts = await Queue(ContractQueue.MyDrafts, oldestFirst: false);
+        var review = await Queue(ContractQueue.Review, oldestFirst: true);
+        var approval = await Queue(ContractQueue.Approval, oldestFirst: true);
+        var expiring = await Search(new ContractQuery { ExpiringSoon = true, Sort = ContractSort.EndDate });
 
         return View(new DashboardViewModel
         {

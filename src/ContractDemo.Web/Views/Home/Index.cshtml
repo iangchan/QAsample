@@ -1,8 +1,18 @@
 @model DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
+    var list = Url.Action("Index", "Contracts");
+    string QueueUrl(ContractQueue queue, bool oldestFirst) => $"{list}?Queue={queue}&Sort=UpdatedAt&Desc={(!oldestFirst).ToString().ToLowerInvariant()}";
+    var waiting = Model.WaitingOnMe;
 }
-<h1 class="h3 mb-4">Welcome, <span data-testid="dashboard-name">@Model.DisplayName</span></h1>
+<h1 class="h3 mb-3">Welcome, <span data-testid="dashboard-name">@Model.DisplayName</span></h1>
+
+@if (Model.HasQueues)
+{
+    <p class="lead" data-testid="dashboard-waiting">
+        <span data-testid="dashboard-waiting-count">@waiting</span> contract@(waiting == 1 ? " is" : "s are") waiting on you.
+    </p>
+}
 
 @if (Model.UnreadNotifications > 0)
 {
@@ -11,30 +21,24 @@
     </p>
 }
 
+<p class="small" data-testid="dashboard-browse">
+    <a href="@list" data-testid="dashboard-all-contracts">All contracts</a>
+    ·
+    <a href="@list?Status=Expired&amp;Status=Terminated&amp;Sort=EndDate&amp;Desc=true" data-testid="dashboard-past-contracts">Past contracts (expired and terminated)</a>
+</p>
+
 <div class="row g-4">
-    @if (User.IsInRole(Roles.Author))
+    @if (Model.MyDrafts is { } drafts)
     {
-        <section class="col-lg-6" aria-labelledby="drafts-heading" data-testid="dashboard-drafts">
-            <h2 id="drafts-heading" class="h5">My drafts</h2>
-            <partial name="_ContractTable" model="Model.MyDrafts" view-data='new ViewDataDictionary(ViewData) { ["TestId"] = "drafts-table", ["Empty"] = "You have no drafts." }' />
-        </section>
+        <partial name="_DashboardSection" model='new DashboardSectionModel("drafts", "My drafts", drafts, "You have no drafts.", QueueUrl(ContractQueue.MyDrafts, oldestFirst: false))' />
     }
-    @if (Model.AwaitingReview is not null)
+    @if (Model.AwaitingReview is { } review)
     {
-        <section class="col-lg-6" aria-labelledby="review-heading" data-testid="dashboard-review">
-            <h2 id="review-heading" class="h5">Awaiting review</h2>
-            <partial name="_ContractTable" model="Model.AwaitingReview" view-data='new ViewDataDictionary(ViewData) { ["TestId"] = "review-table", ["Empty"] = "Nothing waiting for review." }' />
-        </section>
+        <partial name="_DashboardSection" model='new DashboardSectionModel("review", "Awaiting my review", review, "Nothing waiting for review.", QueueUrl(ContractQueue.Review, oldestFirst: true))' />
     }
-    @if (Model.AwaitingApproval is not null)
+    @if (Model.AwaitingApproval is { } approval)
     {
-        <section class="col-lg-6" aria-labelledby="approval-heading" data-testid="dashboard-approval">
-            <h2 id="approval-heading" class="h5">Awaiting approval</h2>
-            <partial name="_ContractTable" model="Model.AwaitingApproval" view-data='new ViewDataDictionary(ViewData) { ["TestId"] = "approval-table", ["Empty"] = "Nothing waiting for approval." }' />
-        </section>
+        <partial name="_DashboardSection" model='new DashboardSectionModel("approval", "Awaiting my approval", approval, "Nothing waiting for approval.", QueueUrl(ContractQueue.Approval, oldestFirst: true))' />
     }
-    <section class="col-lg-6" aria-labelledby="expiring-heading" data-testid="dashboard-expiring">
-        <h2 id="expiring-heading" class="h5">Expiring soon</h2>
-        <partial name="_ContractTable" model="Model.ExpiringSoon" view-data='new ViewDataDictionary(ViewData) { ["TestId"] = "expiring-table", ["Empty"] = "No contracts are expiring soon." }' />
-    </section>
+    <partial name="_DashboardSection" model='new DashboardSectionModel("expiring", "Expiring soon", Model.ExpiringSoon, "No contracts are expiring soon.", $"{list}?ExpiringSoon=true&Sort=EndDate")' />
 </div>

@@ -86,7 +86,12 @@ public interface IUserDirectory
     Task<IReadOnlyList<string>> ActiveUserIdsInRoleAsync(Guid organizationId, string role, CancellationToken ct);
 
     Task<IReadOnlyDictionary<string, string>> DisplayNamesAsync(IEnumerable<string> userIds, CancellationToken ct);
+
+    /// <summary>Everyone in the organization holding the role, deactivated users included, by display name.</summary>
+    Task<IReadOnlyList<UserOption>> UsersInRoleAsync(Guid organizationId, string role, CancellationToken ct);
 }
+
+public sealed record UserOption(string Id, string DisplayName, bool IsActive);
 
 /// <summary>Commits all pending changes atomically (spec LC-14).</summary>
 public interface IUnitOfWork

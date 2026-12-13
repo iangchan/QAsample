@@ -28,6 +28,17 @@ public sealed class ContractService(
     public Task<PagedResult<Contract>> SearchAsync(Actor actor, ContractQuery query, CancellationToken ct)
     {
         query.Validate();
+        if (query.Queue is { } queue)
+        {
+            // A queue is always the signed-in user's own; without the role it's empty.
+            if (actor.UserId is null || !actor.IsInRole(ContractQueues.RequiredRole(queue)))
+            {
+                return Task.FromResult(new PagedResult<Contract>([], 0, query.Page, query.PageSize));
+            }
+
+            query = query with { QueueUserId = actor.UserId };
+        }
+
         return contracts.SearchAsync(query, VisibilityFor(actor), clock.Today(), ct);
     }
 

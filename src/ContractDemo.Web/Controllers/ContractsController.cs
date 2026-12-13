@@ -18,14 +18,36 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
         }
         catch (ValidationException ex)
         {
+            // Show the errors beside the form, which keeps what the user typed so they can fix
+            // it, and list the contracts as if the invalid parts weren't there.
             AddErrors(ModelState, ex);
             filter.Page = 1;
             filter.PageSize = ContractQuery.DefaultPageSize;
-            result = await contracts.SearchAsync(Actor, filter.ToQuery(Actor.UserId), ct);
+            var invalid = ex.Errors.Keys;
+            var query = filter.ToQuery(Actor.UserId);
+            result = await contracts.SearchAsync(Actor, query with
+            {
+                ValueMin = invalid.Contains(nameof(ContractQuery.ValueMin)) ? null : query.ValueMin,
+                ValueMax = invalid.Contains(nameof(ContractQuery.ValueMin)) ? null : query.ValueMax,
+                StartFrom = invalid.Contains(nameof(ContractQuery.StartFrom)) ? null : query.StartFrom,
+                StartTo = invalid.Contains(nameof(ContractQuery.StartFrom)) ? null : query.StartTo,
+                EndFrom = invalid.Contains(nameof(ContractQuery.EndFrom)) ? null : query.EndFrom,
+                EndTo = invalid.Contains(nameof(ContractQuery.EndFrom)) ? null : query.EndTo,
+            }, ct);
         }
 
         var names = await userDirectory.DisplayNamesAsync(result.Items.Select(c => c.OwnerId), ct);
-        return View(new ContractListViewModel { Result = result, Filter = filter, UserNames = names, Today = clock.Today() });
+        var owners = await userDirectory.UsersInRoleAsync(Actor.OrganizationId, Roles.Author, ct);
+        var queues = Enum.GetValues<ContractQueue>().Where(q => Actor.IsInRole(ContractQueues.RequiredRole(q))).ToList();
+        return View(new ContractListViewModel
+        {
+            Result = result,
+            Filter = filter,
+            UserNames = names,
+            Today = clock.Today(),
+            Owners = owners,
+            Queues = queues,
+        });
     }
 
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)

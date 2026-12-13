@@ -20,6 +20,14 @@ public sealed class UserDirectory(AppDbContext db) : IUserDirectory
         var ids = userIds.Distinct(StringComparer.Ordinal).ToList();
         return await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, StringComparer.Ordinal, ct);
     }
+
+    public async Task<IReadOnlyList<UserOption>> UsersInRoleAsync(Guid organizationId, string role, CancellationToken ct) =>
+        await (from u in db.Users
+               join ur in db.UserRoles on u.Id equals ur.UserId
+               join r in db.Roles on ur.RoleId equals r.Id
+               where u.OrganizationId == organizationId && r.Name == role
+               orderby u.DisplayName
+               select new UserOption(u.Id, u.DisplayName, u.IsActive)).ToListAsync(ct);
 }
 
 public sealed class UserAccountStore(AppDbContext db, UserManager<AppUser> users) : IUserAccountStore

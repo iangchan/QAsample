@@ -58,6 +58,11 @@ public sealed class InMemoryContractRepository : IContractRepository
             q = q.Where(c => c.IsExpiringSoon(today));
         }
 
+        if (query is { Queue: { } queue, QueueUserId: { } queueUser })
+        {
+            q = q.Where(ContractQueues.Predicate(queue, queueUser).Compile());
+        }
+
         var all = q.ToList();
         var page = all.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList();
         return Task.FromResult(new PagedResult<Contract>(page, all.Count, query.Page, query.PageSize));
@@ -121,6 +126,9 @@ public sealed class FakeUserDirectory : IUserDirectory
 
     public Task<IReadOnlyDictionary<string, string>> DisplayNamesAsync(IEnumerable<string> userIds, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(userIds.Distinct().ToDictionary(id => id, id => id));
+
+    public Task<IReadOnlyList<UserOption>> UsersInRoleAsync(Guid organizationId, string role, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<UserOption>>(UsersByRole.GetValueOrDefault(role, []).Select(id => new UserOption(id, id, true)).ToList());
 }
 
 public sealed class FakeUserAccountStore : IUserAccountStore

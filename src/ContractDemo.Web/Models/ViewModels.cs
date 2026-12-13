@@ -86,6 +86,12 @@ public sealed class ContractListViewModel
     public required IReadOnlyDictionary<string, string> UserNames { get; init; }
 
     public required DateOnly Today { get; init; }
+
+    /// <summary>Everyone who can own a contract (Authors), deactivated included, for the owner filter.</summary>
+    public required IReadOnlyList<UserOption> Owners { get; init; }
+
+    /// <summary>The queues the signed-in user has the role for, for the "Needs my action" filter.</summary>
+    public required IReadOnlyList<ContractQueue> Queues { get; init; }
 }
 
 /// <summary>Query-string filter for the contract list (spec §7).</summary>
@@ -102,6 +108,20 @@ public sealed class ContractFilter
     public decimal? ValueMin { get; set; }
 
     public decimal? ValueMax { get; set; }
+
+    public DateOnly? StartFrom { get; set; }
+
+    public DateOnly? StartTo { get; set; }
+
+    public DateOnly? EndFrom { get; set; }
+
+    public DateOnly? EndTo { get; set; }
+
+    /// <summary>Owner's user id. Overridden by <see cref="Mine"/>.</summary>
+    public string? Owner { get; set; }
+
+    /// <summary>Only contracts waiting on the signed-in user (UI-05).</summary>
+    public ContractQueue? Queue { get; set; }
 
     public bool ExpiringSoon { get; set; }
 
@@ -123,8 +143,13 @@ public sealed class ContractFilter
         Counterparty = Counterparty,
         ValueMin = ValueMin,
         ValueMax = ValueMax,
+        StartFrom = StartFrom,
+        StartTo = StartTo,
+        EndFrom = EndFrom,
+        EndTo = EndTo,
+        Queue = Queue,
         ExpiringSoon = ExpiringSoon,
-        OwnerId = Mine ? userId : null,
+        OwnerId = Mine ? userId : string.IsNullOrWhiteSpace(Owner) ? null : Owner,
         Sort = Sort,
         Descending = Desc,
         Page = Page,
@@ -141,6 +166,12 @@ public sealed class ContractFilter
             ["Counterparty"] = Counterparty,
             ["ValueMin"] = ValueMin?.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["ValueMax"] = ValueMax?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["StartFrom"] = StartFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["StartTo"] = StartTo?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["EndFrom"] = EndFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["EndTo"] = EndTo?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["Owner"] = string.IsNullOrWhiteSpace(Owner) ? null : Owner,
+            ["Queue"] = Queue?.ToString(),
             ["ExpiringSoon"] = ExpiringSoon ? "true" : null,
             ["Mine"] = Mine ? "true" : null,
             ["Sort"] = (sort ?? Sort).ToString(),
@@ -176,16 +207,26 @@ public sealed class DashboardViewModel
 {
     public required string DisplayName { get; init; }
 
-    public required IReadOnlyList<Contract> MyDrafts { get; init; }
+    /// <summary>Each queue's first page, or null when the user lacks the role for it.</summary>
+    public PagedResult<Contract>? MyDrafts { get; init; }
 
-    public IReadOnlyList<Contract>? AwaitingReview { get; init; }
+    public PagedResult<Contract>? AwaitingReview { get; init; }
 
-    public IReadOnlyList<Contract>? AwaitingApproval { get; init; }
+    public PagedResult<Contract>? AwaitingApproval { get; init; }
 
-    public required IReadOnlyList<Contract> ExpiringSoon { get; init; }
+    public required PagedResult<Contract> ExpiringSoon { get; init; }
 
     public required int UnreadNotifications { get; init; }
+
+    /// <summary>True when the user has a role with work queued for it (Author, Reviewer, Approver).</summary>
+    public bool HasQueues => MyDrafts is not null || AwaitingReview is not null || AwaitingApproval is not null;
+
+    /// <summary>UI-05: everything waiting on this user's action, across their queues.</summary>
+    public int WaitingOnMe => (MyDrafts?.TotalCount ?? 0) + (AwaitingReview?.TotalCount ?? 0) + (AwaitingApproval?.TotalCount ?? 0);
 }
+
+/// <summary>One dashboard list: its first rows, its total, and where to see all of it.</summary>
+public sealed record DashboardSectionModel(string Key, string Title, PagedResult<Contract> Result, string Empty, string ViewAllUrl);
 
 public sealed class UserFormModel
 {

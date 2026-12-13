@@ -72,6 +72,11 @@ public sealed class ContractRepository(AppDbContext db) : IContractRepository
             q = q.Where(c => c.OwnerId == query.OwnerId);
         }
 
+        if (query is { Queue: { } queue, QueueUserId: { } queueUser })
+        {
+            q = q.Where(ContractQueues.Predicate(queue, queueUser));
+        }
+
         if (query.ExpiringSoon)
         {
             // BR-08: today >= EndDate - RenewalNoticeDays

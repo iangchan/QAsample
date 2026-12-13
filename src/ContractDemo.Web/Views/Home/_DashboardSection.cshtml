@@ -1,0 +1,21 @@
+@model DashboardSectionModel
+@{
+    var total = Model.Result.TotalCount;
+}
+<section class="col-lg-6" aria-labelledby="@(Model.Key)-heading" data-testid="dashboard-@Model.Key">
+    <div class="d-flex justify-content-between align-items-baseline">
+        <h2 id="@(Model.Key)-heading" class="h5">
+            @Model.Title
+            <span class="badge rounded-pill text-bg-secondary ms-1" data-testid="dashboard-@(Model.Key)-count" aria-label="@total in total">@total</span>
+        </h2>
+        @if (total > 0)
+        {
+            <a href="@Model.ViewAllUrl" class="small" data-testid="dashboard-@(Model.Key)-all">View all @total</a>
+        }
+    </div>
+    <partial name="_ContractTable" model="Model.Result.Items" view-data='new ViewDataDictionary(ViewData) { ["TestId"] = Model.Key + "-table", ["Empty"] = Model.Empty }' />
+    @if (total > Model.Result.Items.Count)
+    {
+        <p class="small text-body-secondary mb-0" data-testid="dashboard-@(Model.Key)-more">Showing @Model.Result.Items.Count of @total.</p>
+    }
+</section>

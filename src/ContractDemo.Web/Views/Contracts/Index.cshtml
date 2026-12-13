@@ -36,6 +36,54 @@
             }
         </select>
     </div>
+    <div class="col-md-3">
+        <label for="counterparty" class="form-label small">Counterparty</label>
+        <input id="counterparty" name="Counterparty" value="@f.Counterparty" class="form-control" data-testid="filter-counterparty" />
+    </div>
+    <div class="col-md-3">
+        <label for="owner" class="form-label small">Owner</label>
+        <select id="owner" name="Owner" class="form-select" data-testid="filter-owner">
+            <option value="">Anyone</option>
+            @foreach (var o in Model.Owners)
+            {
+                <option value="@o.Id" selected="@(f.Owner == o.Id)">@o.DisplayName@(o.IsActive ? "" : " (deactivated)")</option>
+            }
+        </select>
+    </div>
+    @if (Model.Queues.Count > 0)
+    {
+        <div class="col-md-3">
+            <label for="queue" class="form-label small">Needs my action</label>
+            <select id="queue" name="Queue" class="form-select" data-testid="filter-queue">
+                <option value="">—</option>
+                @foreach (var q in Model.Queues)
+                {
+                    <option value="@q" selected="@(f.Queue == q)">@Fmt.Queue(q)</option>
+                }
+            </select>
+        </div>
+    }
+    <fieldset class="col-md-3">
+        <legend class="form-label small mb-2">Value ($)</legend>
+        <div class="input-group input-group-sm">
+            <input id="value-min" name="ValueMin" value="@f.ValueMin" type="number" min="0" step="0.01" class="form-control" aria-label="Minimum value" placeholder="Min" data-testid="filter-value-min" />
+            <input id="value-max" name="ValueMax" value="@f.ValueMax" type="number" min="0" step="0.01" class="form-control" aria-label="Maximum value" placeholder="Max" data-testid="filter-value-max" />
+        </div>
+    </fieldset>
+    <fieldset class="col-md-3">
+        <legend class="form-label small mb-2">Starts between</legend>
+        <div class="input-group input-group-sm">
+            <input id="start-from" name="StartFrom" value="@Fmt.Iso(f.StartFrom)" type="date" class="form-control" aria-label="Starts on or after" data-testid="filter-start-from" />
+            <input id="start-to" name="StartTo" value="@Fmt.Iso(f.StartTo)" type="date" class="form-control" aria-label="Starts on or before" data-testid="filter-start-to" />
+        </div>
+    </fieldset>
+    <fieldset class="col-md-3">
+        <legend class="form-label small mb-2">Ends between</legend>
+        <div class="input-group input-group-sm">
+            <input id="end-from" name="EndFrom" value="@Fmt.Iso(f.EndFrom)" type="date" class="form-control" aria-label="Ends on or after" data-testid="filter-end-from" />
+            <input id="end-to" name="EndTo" value="@Fmt.Iso(f.EndTo)" type="date" class="form-control" aria-label="Ends on or before" data-testid="filter-end-to" />
+        </div>
+    </fieldset>
     <div class="col-md-3 d-flex flex-column justify-content-end gap-1">
         <div class="form-check">
             <input class="form-check-input" type="checkbox" id="expiring" name="ExpiringSoon" value="true" checked="@f.ExpiringSoon" data-testid="filter-expiring" />
@@ -90,16 +138,16 @@ else
                         <td data-testid="contract-title">@c.Title</td>
                         <td>@c.CounterpartyName</td>
                         <td class="text-end" data-testid="contract-value">@Fmt.Money(c.Value)</td>
-                        <td>@Fmt.Date(c.StartDate)</td>
+                        <td data-testid="contract-start">@Fmt.Date(c.StartDate)</td>
                         <td>
-                            @Fmt.Date(c.EndDate)
+                            <span data-testid="contract-end">@Fmt.Date(c.EndDate)</span>
                             @if (c.IsExpiringSoon(Model.Today))
                             {
                                 <span class="badge text-bg-warning ms-1" data-testid="expiring-badge">Expiring soon</span>
                             }
                         </td>
                         <td><span class="badge @Fmt.StatusBadge(c.Status)" data-testid="contract-status">@Fmt.Words(c.Status)</span></td>
-                        <td>@Model.UserNames.GetValueOrDefault(c.OwnerId, "—")</td>
+                        <td data-testid="contract-owner">@Model.UserNames.GetValueOrDefault(c.OwnerId, "—")</td>
                     </tr>
                 }
             </tbody>
