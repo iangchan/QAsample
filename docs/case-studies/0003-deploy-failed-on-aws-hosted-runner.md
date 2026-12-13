@@ -1,6 +1,6 @@
 # Case study 0003: a deploy failed because GitHub ran it on AWS
 
-> **Date:** 2026-12-13 · **Status:** fix committed, awaiting a passing deploy (see [Resolution](#resolution))
+> **Date:** 2026-12-13 · **Status:** fixed 2026-12-13 in `313db69`; not yet seen passing on an AWS runner (see [Resolution](#resolution))
 > **Evidence:** [deploy run 49054892342](https://github.com/iangchan/QAsample/actions/runs/49054892342) (failed) · [failed log excerpt](evidence/0003/deploy-49054892342-failed.log) · [passing log excerpt](evidence/0003/deploy-49031668534-passed.log) from [run 49031668534](https://github.com/iangchan/QAsample/actions/runs/49031668534)
 >
 > Case study 0002 is reserved for the user-management bugs that the E2E tests found the same day ([evidence](evidence/0002/)); it will be written once they're fixed.
@@ -63,7 +63,7 @@ Options considered and rejected:
 - **Pin the job to an Azure-hosted runner.** The workflow's runner label (`ubuntu-latest`) names an OS image, not a cloud. Controlling the machine means larger or self-hosted runners, at a cost the project doesn't need, and the step would still depend on a guess about its machine.
 - **A SQL login with a password.** It would avoid Azure sign-in altogether, but adds a long-lived secret, against the pipeline's no-stored-credentials design (DEP-04 step 1).
 
-**Outcome:** pending the next deploy.
+**Outcome (2026-12-13):** [deploy run 49059724445](https://github.com/iangchan/QAsample/actions/runs/49059724445) for `313db69` passed every step and put 0.1.21 on dev ([log excerpt](evidence/0003/deploy-49059724445-fixed.log)). The migration step ran with `AZURE_TOKEN_CREDENTIALS: AzureCLICredential`. Attempt 1 hit the paused database (40613) and the new warning pointed at that error; attempt 2 applied the migrations. Verification confirmed revision `ca-contractdemo-dev--0000007` runs the deployed digest, and the record job committed `192548f`. This job ran on `Cloud: Azure, Region: eastus2`, so it proves the change works on Azure, not yet on AWS (see below). Time from failure to a fixed deploy: about an hour.
 
 ## What this demonstrates
 
@@ -74,6 +74,6 @@ Options considered and rejected:
 
 ## Gaps and follow-ups
 
-- **The AWS path isn't proven yet.** The next deploy will most likely run on Azure, which shows the change doesn't break anything but not that it fixes the AWS case. That's proven the first time a deploy job lands on AWS and passes; record the run here when it happens.
+- **The AWS path isn't proven yet.** The first deploy with the fix ran on Azure, which shows the change doesn't break anything but not that it fixes the AWS case. That's proven the first time a deploy job lands on AWS and passes; record the run here when it happens.
 - **Other Azure sign-ins in the workflow** (`az` commands) use the CLI login directly and weren't affected.
 - **GitHub deletes run logs after 90 days**, which is why the relevant excerpts are saved in [`evidence/0003/`](evidence/0003/).

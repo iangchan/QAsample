@@ -1,0 +1,18 @@
+Deploy / Deploy to dev	UNKNOWN STEP	﻿2026-12-13T03:05:47.4869083Z Current runner version: '2.338.2'
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4899702Z ##[group]Runner Image Provisioner
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4900911Z Hosted Compute Agent
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4901462Z Version: 20261111.635
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4902054Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4902914Z Build Date: 2026-11-11T01:49:01Z
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4903553Z Worker ID: {71782403-3f31-4e36-b417-b0a0733f44db}
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4904230Z Region: eastus2
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4904732Z Cloud: Azure
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:05:47.4905211Z ##[endgroup]
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:10.3429677Z   FIREWALL_RULE: github-run-49059724445-1
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:10.3429965Z   IMAGE: ghcr.io/iangchan/contractdemo@sha256:53b162d419055958351a8b3f5d26288897417a6b3f50b8ff9a8150a3addeec2b
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:10.3430473Z   AZURE_TOKEN_CREDENTIALS: AzureCLICredential
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:10.3430642Z ##[endgroup]
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:25.6393763Z mssql: Database 'sqldb-contractdemo-dev' on server 'sql-contractdemo-dev-centralus-6zkr.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{5E4749C7-7FE6-48BE-BA2E-F0FBAC6001A0}'. (40613)
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:25.6396898Z mssql: Database 'sqldb-contractdemo-dev' on server 'sql-contractdemo-dev-centralus-6zkr.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{5E4749C7-7FE6-48BE-BA2E-F0FBAC6001A0}'. (40613)
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:06:25.6426042Z ##[warning]Attempt 1 failed (see the error above: often the database resuming). Retrying in 30 seconds.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T03:07:07.1755602Z Migrations applied.
