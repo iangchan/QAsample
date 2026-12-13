@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect } from '@playwright/test';
+import { RATE_LIMIT_RETRY, RATE_LIMIT_WAIT } from '@pages/LoginPage';
 
 export type ContractType = 'Services' | 'Supply' | 'License' | 'Lease' | 'NDA';
 export type RenewalType = 'None' | 'Manual' | 'Auto';
@@ -28,10 +29,29 @@ export class ContractsApi {
     private readonly token: string,
   ) {}
 
+  /**
+   * Tokens already issued in this worker, by user. Sign-in is rate limited per IP (AUTH-06), and
+   * tests run in parallel from one machine, so each worker signs each user in once and reuses the
+   * token until it's close to expiring, rather than signing in for every test.
+   */
+  private static readonly tokens = new Map<string, { token: string; expiresAt: number }>();
+
   static async signIn(request: APIRequestContext, userName: string, password: string): Promise<ContractsApi> {
-    const response = await request.post('/api/v1/auth/token', { data: { userName, password } });
+    const cached = ContractsApi.tokens.get(userName);
+    if (cached && cached.expiresAt - Date.now() > 5 * 60_000) {
+      return new ContractsApi(request, cached.token);
+    }
+
+    // Rate limited per IP (AUTH-06): on 429, wait and retry within the limit's one-minute window.
+    const deadline = Date.now() + RATE_LIMIT_WAIT;
+    let response = await request.post('/api/v1/auth/token', { data: { userName, password } });
+    while (response.status() === 429 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_RETRY));
+      response = await request.post('/api/v1/auth/token', { data: { userName, password } });
+    }
     await expect(response, `sign in to the API as ${userName}`).toBeOK();
-    const { accessToken } = (await response.json()) as { accessToken: string };
+    const { accessToken, expiresAt } = (await response.json()) as { accessToken: string; expiresAt: string };
+    ContractsApi.tokens.set(userName, { token: accessToken, expiresAt: Date.parse(expiresAt) });
     return new ContractsApi(request, accessToken);
   }
 
@@ -57,8 +77,28 @@ export class ContractsApi {
     return this.transition(contract, 'approve');
   }
 
-  private async transition(contract: Contract, action: string): Promise<Contract> {
-    const response = await this.request.post(`/api/v1/contracts/${contract.id}/${action}`, { headers: this.headers, data: {} });
+  async returnForChanges(contract: Contract, comment: string): Promise<Contract> {
+    return this.transition(contract, 'return', { comment });
+  }
+
+  async reject(contract: Contract, comment: string): Promise<Contract> {
+    return this.transition(contract, 'reject', { comment });
+  }
+
+  async terminate(contract: Contract, reason: string): Promise<Contract> {
+    return this.transition(contract, 'terminate', { reason });
+  }
+
+  /** Creates a contract and takes it to Active (or Approved, if it starts later): submit as this user, forward and approve as the others. */
+  async createActive(input: ContractInput, reviewer: ContractsApi, approver: ContractsApi): Promise<Contract> {
+    let contract = await this.create(input);
+    contract = await this.submit(contract);
+    contract = await reviewer.forward(contract);
+    return approver.approve(contract);
+  }
+
+  private async transition(contract: Contract, action: string, body: object = {}): Promise<Contract> {
+    const response = await this.request.post(`/api/v1/contracts/${contract.id}/${action}`, { headers: this.headers, data: body });
     await expect(response, `POST ${action} ${contract.referenceNumber}`).toBeOK();
     return (await response.json()) as Contract;
   }

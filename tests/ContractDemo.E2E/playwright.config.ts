@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { environment } from './data/environment';
+import { baseURL } from './data/environment';
 
 /**
  * Runner settings only. Page objects, fixtures and helpers are found through imports
@@ -10,15 +10,13 @@ import { environment } from './data/environment';
  * environments/<TEST_ENV>.json; secrets come from .env locally or GitHub secrets in CI.
  */
 
-// Load secrets from .env if it exists (local runs). Built into Node 20.12+, so no dotenv package.
-try {
-  process.loadEnvFile('.env');
-} catch {
-  // No .env file: rely on the real environment (CI).
-}
+// Secrets come from .env locally, loaded by data/environment.ts as it's imported above.
 
 export default defineConfig({
   testDir: './tests',
+  /* Longer than the default 30s: a test that signs in may wait out the per-IP sign-in limit
+     (AUTH-06, one-minute window) when the whole suite signs in from one machine at once. */
+  timeout: 120_000,
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -31,9 +29,9 @@ export default defineConfig({
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
-    /* page.goto('/Contracts') and the `request` fixture resolve against this.
-       BASE_URL overrides the environment file, e.g. to test a revision URL directly. */
-    baseURL: process.env.BASE_URL ?? environment.baseURL,
+    /* page.goto('/Contracts') and the `request` fixture resolve against this
+       (data/environment.ts: BASE_URL, else the environment file). */
+    baseURL,
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',

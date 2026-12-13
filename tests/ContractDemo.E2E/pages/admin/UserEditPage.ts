@@ -39,4 +39,16 @@ export class UserEditPage extends Layout {
     }
     await this.saveRoles.click();
   }
+
+  /** Saves the roles with an extra value the form doesn't offer, as a crafted request would. */
+  async saveWithExtraRole(role: string): Promise<void> {
+    await this.page.getByTestId('roles-form').evaluate((form, value) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'roles';
+      input.value = value;
+      form.appendChild(input);
+    }, role);
+    await this.saveRoles.click();
+  }
 }

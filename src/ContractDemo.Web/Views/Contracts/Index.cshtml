@@ -3,6 +3,11 @@
     ViewData["Title"] = "Contracts";
     var f = Model.Filter;
     var r = Model.Result;
+
+    // A value that couldn't be read (a date not in YYYY-MM-DD, a value that isn't a number) is shown
+    // as typed, beside its error, so the user can correct it rather than retype it.
+    string? Typed(string key, string? value) =>
+        ViewData.ModelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0 && entry.AttemptedValue is not null ? entry.AttemptedValue : value;
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <h1 class="h3 mb-0">Contracts</h1>
@@ -60,22 +65,22 @@
     <fieldset class="col-md-3">
         <legend class="form-label small mb-2">Value ($)</legend>
         <div class="input-group">
-            <input id="value-min" name="ValueMin" value="@f.ValueMin" type="number" min="0" step="0.01" class="form-control" aria-label="Minimum value" placeholder="Min" data-testid="filter-value-min" />
-            <input id="value-max" name="ValueMax" value="@f.ValueMax" type="number" min="0" step="0.01" class="form-control" aria-label="Maximum value" placeholder="Max" data-testid="filter-value-max" />
+            <input id="value-min" name="ValueMin" value="@Typed("ValueMin", f.ValueMin?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" class="form-control" aria-label="Minimum value" placeholder="Min" data-testid="filter-value-min" />
+            <input id="value-max" name="ValueMax" value="@Typed("ValueMax", f.ValueMax?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" class="form-control" aria-label="Maximum value" placeholder="Max" data-testid="filter-value-max" />
         </div>
     </fieldset>
     <fieldset class="col-md-3">
         <legend class="form-label small mb-2">Starts between</legend>
         <div class="input-group">
-            <input id="start-from" name="StartFrom" value="@Fmt.Iso(f.StartFrom)" class="form-control" aria-label="Starts on or after (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-from" />
-            <input id="start-to" name="StartTo" value="@Fmt.Iso(f.StartTo)" class="form-control" aria-label="Starts on or before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-to" />
+            <input id="start-from" name="StartFrom" value="@Typed("StartFrom", Fmt.Iso(f.StartFrom))" class="form-control" aria-label="Starts on or after (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-from" />
+            <input id="start-to" name="StartTo" value="@Typed("StartTo", Fmt.Iso(f.StartTo))" class="form-control" aria-label="Starts on or before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-to" />
         </div>
     </fieldset>
     <fieldset class="col-md-3">
         <legend class="form-label small mb-2">Ends between</legend>
         <div class="input-group">
-            <input id="end-from" name="EndFrom" value="@Fmt.Iso(f.EndFrom)" class="form-control" aria-label="Ends on or after (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-from" />
-            <input id="end-to" name="EndTo" value="@Fmt.Iso(f.EndTo)" class="form-control" aria-label="Ends on or before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-to" />
+            <input id="end-from" name="EndFrom" value="@Typed("EndFrom", Fmt.Iso(f.EndFrom))" class="form-control" aria-label="Ends on or after (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-from" />
+            <input id="end-to" name="EndTo" value="@Typed("EndTo", Fmt.Iso(f.EndTo))" class="form-control" aria-label="Ends on or before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-to" />
         </div>
     </fieldset>
 

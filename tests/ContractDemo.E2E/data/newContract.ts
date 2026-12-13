@@ -8,6 +8,13 @@ export function isoDate(days = 0): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** The yyyy-MM-dd date `days` after another yyyy-MM-dd date. */
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /**
  * A valid contract that doesn't exist yet: a one-year, $1,000 services contract starting
  * today (one approval, BR-03). The title is unique per call, so tests can find their own.

@@ -4,6 +4,7 @@ using ContractDemo.Web.Infrastructure;
 using ContractDemo.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace ContractDemo.Web.Controllers;
 
@@ -23,12 +24,28 @@ public sealed class AdminUsersController(UserAdminService admin) : WebController
     {
         if (!ModelState.IsValid)
         {
+            // CT-06: also show the service's rules, for the fields whose own checks passed.
+            try
+            {
+                UserAdminService.Validate(ToNewUser(model));
+            }
+            catch (ValidationException ex)
+            {
+                foreach (var (field, messages) in ex.Errors.Where(e => ModelState.GetFieldValidationState(e.Key) != ModelValidationState.Invalid))
+                {
+                    foreach (var message in messages)
+                    {
+                        ModelState.AddModelError(field, message);
+                    }
+                }
+            }
+
             return View(model);
         }
 
         try
         {
-            await admin.CreateAsync(Actor, new NewUser(model.UserName, model.DisplayName, model.Email, model.Password, model.Roles), ct);
+            await admin.CreateAsync(Actor, ToNewUser(model), ct);
             FlashSuccess($"User {model.UserName} created.");
             return RedirectToAction(nameof(Index));
         }
@@ -38,6 +55,9 @@ public sealed class AdminUsersController(UserAdminService admin) : WebController
             return View(model);
         }
     }
+
+    private static NewUser ToNewUser(UserFormModel model) =>
+        new(model.UserName ?? string.Empty, model.DisplayName ?? string.Empty, model.Email ?? string.Empty, model.Password ?? string.Empty, model.Roles ?? []);
 
     [HttpGet("{id}")]
     public async Task<IActionResult> Edit(string id, CancellationToken ct)

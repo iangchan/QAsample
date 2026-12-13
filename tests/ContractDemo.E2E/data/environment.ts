@@ -33,6 +33,15 @@ export type TestEnvironment = {
   deployment: Deployment | null;
 };
 
+// Load secrets (and any TEST_ENV / BASE_URL) from .env if it exists: local runs. Here rather than
+// in playwright.config.ts, because imports run first and this module reads them as it loads.
+// Values already set in the environment win. Built into Node 20.12+, so no dotenv package.
+try {
+  process.loadEnvFile(path.resolve(__dirname, '..', '.env'));
+} catch {
+  // No .env file: rely on the real environment (CI).
+}
+
 export const testEnvName = process.env.TEST_ENV ?? 'local';
 
 export function loadEnvironment(name: string = testEnvName): TestEnvironment {
@@ -45,6 +54,9 @@ export function loadEnvironment(name: string = testEnvName): TestEnvironment {
 }
 
 export const environment = loadEnvironment();
+
+/** The app under test. BASE_URL overrides the environment file, e.g. to test a revision URL directly. */
+export const baseURL = process.env.BASE_URL ?? environment.baseURL;
 
 /**
  * The footer the app should show for a deployment (WebContext.FooterText, spec UI-04):

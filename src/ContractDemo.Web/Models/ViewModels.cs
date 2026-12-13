@@ -17,7 +17,10 @@ public sealed class LoginViewModel
     public string? ReturnUrl { get; set; }
 }
 
-/// <summary>Create/edit form. Client-side hints only; the Domain layer is the source of truth for validation.</summary>
+/// <summary>
+/// Create/edit form. The Domain layer is the source of truth for validation; these attributes give the
+/// browser the same limits, with the Domain's wording so a rule reads the same wherever it's caught.
+/// </summary>
 public sealed class ContractFormModel
 {
     public Guid? Id { get; set; }
@@ -26,22 +29,22 @@ public sealed class ContractFormModel
     public string? RowVersion { get; set; }
 
     [Required]
-    [StringLength(ContractDetails.TitleMax, MinimumLength = ContractDetails.TitleMin)]
+    [StringLength(ContractDetails.TitleMax, MinimumLength = ContractDetails.TitleMin, ErrorMessage = "Title must be 3–200 characters.")]
     public string Title { get; set; } = string.Empty;
 
-    [StringLength(ContractDetails.DescriptionMax)]
+    [StringLength(ContractDetails.DescriptionMax, ErrorMessage = "Description must be at most 5000 characters.")]
     public string? Description { get; set; }
 
     [Required]
     [Display(Name = "Counterparty")]
-    [StringLength(ContractDetails.CounterpartyMax, MinimumLength = ContractDetails.CounterpartyMin)]
+    [StringLength(ContractDetails.CounterpartyMax, MinimumLength = ContractDetails.CounterpartyMin, ErrorMessage = "Counterparty name must be 2–200 characters.")]
     public string CounterpartyName { get; set; } = string.Empty;
 
     [Display(Name = "Type")]
     public ContractType ContractType { get; set; } = ContractType.Services;
 
     [Display(Name = "Value (USD)")]
-    [Range(0, 10_000_000)]
+    [Range(typeof(decimal), "0", "10000000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true, ErrorMessage = "Value must be between 0.00 and 10,000,000.00.")]
     public decimal Value { get; set; }
 
     [Display(Name = "Start date")]
@@ -56,7 +59,7 @@ public sealed class ContractFormModel
     public RenewalType RenewalType { get; set; } = RenewalType.None;
 
     [Display(Name = "Renewal notice (days)")]
-    [Range(0, ContractDetails.RenewalNoticeMax)]
+    [Range(0, ContractDetails.RenewalNoticeMax, ErrorMessage = "Renewal notice must be 0–180 days.")]
     public int RenewalNoticeDays { get; set; } = ContractDetails.DefaultRenewalNoticeDays;
 
     public ContractDetails ToDetails() => new(Title, Description, CounterpartyName, ContractType, Value, StartDate, EndDate, RenewalType, RenewalNoticeDays);
@@ -255,23 +258,25 @@ public sealed record DashboardSectionModel(string Key, string Title, PagedResult
 
 public sealed class UserFormModel
 {
+    // Messages match the service's, so a rule reads the same wherever it's caught.
     [Required]
     [Display(Name = "User name")]
-    [StringLength(100, MinimumLength = 3)]
+    [StringLength(100, MinimumLength = 3, ErrorMessage = "User name must be 3–100 characters.")]
+    [RegularExpression(@"^[A-Za-z0-9._@-]*$", ErrorMessage = "User name can only contain letters, digits, and . _ @ -")]
     public string UserName { get; set; } = string.Empty;
 
     [Required]
     [Display(Name = "Display name")]
-    [StringLength(100)]
+    [StringLength(100, ErrorMessage = "Display name is required (at most 100 characters).")]
     public string DisplayName { get; set; } = string.Empty;
 
     [Required]
-    [EmailAddress]
+    [EmailAddress(ErrorMessage = "Enter an email address on a full domain, like name@example.com.")]
     public string Email { get; set; } = string.Empty;
 
     [Required]
     [DataType(DataType.Password)]
-    [StringLength(200, MinimumLength = 12)]
+    [StringLength(200, MinimumLength = 12, ErrorMessage = "Password must be 12–200 characters.")]
     public string Password { get; set; } = string.Empty;
 
     public List<string> Roles { get; set; } = [];

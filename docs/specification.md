@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.22 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.23 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -31,10 +31,11 @@ Every requirement has an ID (e.g. `LC-03`). Tests reference these IDs so coverag
 - Contract versions and amendments, with version diff
 - Document attachments (Azure Blob Storage)
 - Full-text search
+- Email notifications: each in-app notification (§9.3 Notifications) also sent by email, through a sender behind an interface so only configuration changes per environment. Mailpit catches the mail locally and in dev/QA, where the E2E tests read it through Mailpit's API; prod uses a real provider (e.g. Azure Communication Services Email). Until then, notifications are in-app only
 
 ### 1.3 Out of scope
 
-Payments, e-signatures, email/SMS delivery, rich-text editing, real-time updates, multiple currencies, localisation, self-service registration, SSO / external identity providers.
+Payments, e-signatures, SMS delivery, rich-text editing, real-time updates, multiple currencies, localisation, self-service registration, SSO / external identity providers.
 
 ---
 
@@ -153,7 +154,7 @@ Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 - **ReviewComment:** ContractId, AuthorId, Kind, Text (1–2,000 chars), CreatedAt. A Reviewer's comment, required when returning a contract (LC-03). Approver comments, including the required rejection comment (LC-05), are stored on the Approval.
 - **AuditEntry:** see §8.
 - **Notification:** UserId, ContractId, Type, Message, CreatedAt, ReadAt.
-- **User:** ASP.NET Core Identity user, plus DisplayName, IsActive, OrganizationId. Roles via Identity roles.
+- **User:** ASP.NET Core Identity user, plus DisplayName, IsActive, OrganizationId. Roles via Identity roles. UserName: required, 3–100 characters of letters, digits and `. _ @ -`, unique. DisplayName: required, ≤ 100 chars, trimmed. Email: required, unique, on a dotted domain (AUTH-08). Password: 12–200 characters (AUTH-04). At least one role (RB-01). As with contracts (CT-06), every failing field is reported at once.
 - **Organization:** Id, Name. One seeded organization in MVP.
 
 ---
@@ -511,6 +512,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 - **UI-04** Every page shows a footer with environment name and version (e.g. `QA · 1.4.0 · a1b2c3d`), except that prod shows the version only.
 - **UI-05** **Waiting on me.** A contract waits on a user when they can act on it now: their own drafts (Author); contracts in review that they don't own (Reviewer, BR-01); contracts pending approval that they don't own, didn't forward, and haven't decided this round (Approver, BR-01, BR-02, BR-04). The dashboard shows the total across the user's roles, and each list shows its first 5 with its total and a "View all" link to the contract list filtered to that list (the "Needs my action" filter). A list never hides work silently: when it shows fewer than its total, it says so.
 - **UI-06** Every date is shown and entered as `YYYY-MM-DD` (ISO 8601). Date inputs are text fields with that pattern and placeholder, not the browser's native date picker, whose format follows the browser's locale.
+- **UI-07** After a lifecycle action, the user goes back to the contract's page. If the action took the contract out of their sight (a Reviewer returning it, or an Approver rejecting it, makes it a Draft that only its owner can see, RB-04), they go to their dashboard instead, with a message naming the contract and saying why it's no longer visible, never to a "Not found" page.
 
 ---
 
@@ -665,3 +667,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.20 | 2026-12-13 | AUTH-08 (new): email addresses must be on a dotted domain. DM-02: every seeded account is a demo account. Both fix bugs the E2E tests found (case study 0002) |
 | 0.21 | 2026-12-13 | UI-05 (new): the dashboard counts the contracts waiting on the user, and each list shows its total and a "View all" link instead of silently showing only 5; the dashboard links to all and to past contracts. SR-01: the web contract list gets counterparty, value, date range, owner and "Needs my action" filters, for finding old contracts in an audit |
 | 0.22 | 2026-12-13 | SR-01: the web status filter becomes a dropdown with + and a list of selected statuses, replacing a multi-select box that hid its selections and needed Ctrl/Shift (case study 0005). UI-06 (new): every date is shown and entered as YYYY-MM-DD |
+| 0.23 | 2026-12-13 | §1: email notifications move from out of scope to Phase 2 (Mailpit in dev/QA, a real provider in prod); notifications stay in-app only for now. UI-07 (new): after returning or rejecting a contract, the Reviewer or Approver goes to their dashboard instead of a "Not found" page, a bug the lifecycle E2E tests found. Found by the form validation E2E tests: forms now reject dates not in YYYY-MM-DD (UI-06; "01/02/2027" was silently saved as 2 January), and report every broken field at once, including the CT-02/CT-03 rules (CT-06; they used to appear only after the first round of errors was fixed), in the same wording whether the browser or the server catches them. §4.2 User: the field rules written down; the new-user form also reports every broken field at once. Renewing with a date not in YYYY-MM-DD says so, instead of "must be after the current end date". A contract search filter that can't be read is named in the error and kept as typed. Case study 0006 |

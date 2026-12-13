@@ -1,9 +1,12 @@
 import { test as base, expect } from '@playwright/test';
 import { requireEnv } from '@helpers/env';
 import { TestHooks } from '@helpers/testHooks';
+import { ContractDetailsPage } from '@pages/ContractDetailsPage';
+import { ContractFormPage } from '@pages/ContractFormPage';
 import { ContractListPage } from '@pages/ContractListPage';
 import { DashboardPage } from '@pages/DashboardPage';
 import { LoginPage } from '@pages/LoginPage';
+import { NotificationsPage } from '@pages/NotificationsPage';
 import { NewUserPage } from '@pages/admin/NewUserPage';
 import { UserEditPage } from '@pages/admin/UserEditPage';
 import { UserListPage } from '@pages/admin/UserListPage';
@@ -18,6 +21,9 @@ type Fixtures = {
   loginPage: LoginPage;
   dashboardPage: DashboardPage;
   contractListPage: ContractListPage;
+  contractFormPage: ContractFormPage;
+  contractDetailsPage: ContractDetailsPage;
+  notificationsPage: NotificationsPage;
   userListPage: UserListPage;
   newUserPage: NewUserPage;
   userEditPage: UserEditPage;
@@ -34,6 +40,15 @@ export const test = base.extend<Fixtures>({
   },
   contractListPage: async ({ page }, use) => {
     await use(new ContractListPage(page));
+  },
+  contractFormPage: async ({ page }, use) => {
+    await use(new ContractFormPage(page));
+  },
+  contractDetailsPage: async ({ page }, use) => {
+    await use(new ContractDetailsPage(page));
+  },
+  notificationsPage: async ({ page }, use) => {
+    await use(new NotificationsPage(page));
   },
   userListPage: async ({ page }, use) => {
     await use(new UserListPage(page));

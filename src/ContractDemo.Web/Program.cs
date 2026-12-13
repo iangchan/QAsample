@@ -58,7 +58,12 @@ builder.Services.ConfigureApplicationCookie(cookie =>
 builder.Services.AddAuthorization();
 
 builder.Services
-    .AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
+    .AddControllersWithViews(options =>
+    {
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+        // Dates in forms and query strings are yyyy-MM-dd only (UI-06).
+        options.ModelBinderProviders.Insert(0, new IsoDateModelBinderProvider());
+    })
     .AddJsonOptions(json =>
     {
         json.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());

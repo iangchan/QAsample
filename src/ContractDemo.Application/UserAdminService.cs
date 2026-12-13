@@ -49,8 +49,24 @@ public sealed class UserAdminService(IUserAccountStore store, IAuditRepository a
     public async Task<string> CreateAsync(Actor actor, NewUser user, CancellationToken ct)
     {
         RequireAdmin(actor);
+        Validate(user);
+
+        var id = await store.CreateAsync(actor.OrganizationId, user with { DisplayName = user.DisplayName.Trim() }, ct);
+        audit.Record(actor, AuditActions.UserCreated, AuditEntityTypes.User, id, new { user.UserName, user.DisplayName, roles = user.Roles });
+        await unitOfWork.SaveChangesAsync(ct);
+        return id;
+    }
+
+    /// <summary>
+    /// The new user's field rules that Identity doesn't check (RB-01, AUTH-04, AUTH-08), all reported
+    /// together. Public so the web form can show them alongside its own checks (CT-06). Identity checks
+    /// the rest when the user is created: password length, user name characters, and that the user
+    /// name and email aren't taken.
+    /// </summary>
+    public static void Validate(NewUser user)
+    {
         var errors = new ValidationErrors();
-        ValidateRoles(user.Roles, errors);
+        ValidateRoles(user.Roles ?? [], errors);
         if (string.IsNullOrWhiteSpace(user.DisplayName) || user.DisplayName.Trim().Length > 100)
         {
             errors.Add(nameof(NewUser.DisplayName), "Display name is required (at most 100 characters).");
@@ -62,17 +78,12 @@ public sealed class UserAdminService(IUserAccountStore store, IAuditRepository a
         }
 
         // AUTH-04: at least 12 characters (enforced by Identity) and must not contain the user name.
-        if (!string.IsNullOrEmpty(user.UserName) && user.Password.Contains(user.UserName, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(user.UserName) && (user.Password ?? string.Empty).Contains(user.UserName, StringComparison.OrdinalIgnoreCase))
         {
             errors.Add(nameof(NewUser.Password), "The password can't contain the user name.");
         }
 
         errors.ThrowIfAny();
-
-        var id = await store.CreateAsync(actor.OrganizationId, user with { DisplayName = user.DisplayName.Trim() }, ct);
-        audit.Record(actor, AuditActions.UserCreated, AuditEntityTypes.User, id, new { user.UserName, user.DisplayName, roles = user.Roles });
-        await unitOfWork.SaveChangesAsync(ct);
-        return id;
     }
 
     public async Task SetRolesAsync(Actor actor, string userId, IReadOnlyCollection<string> roles, CancellationToken ct)

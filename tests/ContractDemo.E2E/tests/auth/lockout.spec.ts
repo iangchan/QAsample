@@ -31,7 +31,7 @@ test.describe('Account lockout (AUTH-05)', () => {
     await login.signIn(user.userName, user.password);
 
     // AUTH-07: a locked account gets the same message as a wrong password.
-    await expect(login.error).toBeVisible();
+    await expect(login.error).toHaveText('Invalid user name or password.');
     await expect(login.heading).toBeVisible();
     await context.close();
   });

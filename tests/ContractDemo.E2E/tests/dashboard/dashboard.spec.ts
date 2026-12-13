@@ -2,7 +2,7 @@ import { type Browser } from '@playwright/test';
 import { test, expect } from '@fixtures/test';
 import { isoDate, newContract } from '@data/newContract';
 import { newUser, type NewUserData } from '@data/newUser';
-import { authFile, displayNames, roles, users, type Role } from '@data/users';
+import { authFile, displayNames, roles, users, type Role, type SavedSession } from '@data/users';
 import { ContractsApi } from '@helpers/contractsApi';
 import { requireEnv } from '@helpers/env';
 import { ContractListPage } from '@pages/ContractListPage';
@@ -18,8 +18,13 @@ import { NewUserPage } from '@pages/admin/NewUserPage';
  * - completeness: every role sees exactly the sections its work needs, and no list hides
  *   work without saying so;
  * - transitions: a contract the test creates moves between the lists and counts as it's worked.
- * Contracts are arranged through the API; what's asserted is what the dashboard shows. This is
- * the only spec that creates contracts, so the counts it compares before and after are stable.
+ * Contracts are arranged through the API; what's asserted is what the dashboard shows.
+ *
+ * Other specs create and move contracts in parallel, and the review and approval lists are shared
+ * by every Reviewer and Approver. So a shared list's count is never compared with an earlier
+ * reading: it's checked against the contract list it links to, read at the same time (retried
+ * if a parallel test moved a contract in between), and this test's own contract is checked by
+ * reference. Counts are compared exactly only for a user this test created.
  */
 
 /** The sections each role's dashboard shows. Everyone sees what's expiring soon. */
@@ -49,7 +54,7 @@ async function signInElsewhere(browser: Browser, baseURL: string | undefined, us
 }
 
 /** Opens a browser context signed in as one of the seeded roles, on the dashboard. */
-async function dashboardAs(browser: Browser, baseURL: string | undefined, role: Role) {
+async function dashboardAs(browser: Browser, baseURL: string | undefined, role: SavedSession) {
   const context = await browser.newContext({ baseURL, storageState: authFile(role) });
   const page = await context.newPage();
   const dashboard = new DashboardPage(page);
@@ -65,6 +70,19 @@ async function createUser(browser: Browser, baseURL: string | undefined, user: N
   await newUserPage.create(user);
   await expect(newUserPage.flashSuccess).toHaveText(`User ${user.userName} created.`);
   await context.close();
+}
+
+/**
+ * A section's count matches its "View all" list, read straight after; retried in case another
+ * test moved a contract in between the two readings.
+ */
+async function expectCountMatchesList(dashboard: DashboardPage, list: ContractListPage, section: DashboardSection) {
+  await expect(async () => {
+    await dashboard.goto();
+    const total = await dashboard.total(section);
+    await dashboard.viewAll(section).click();
+    await expect(list.resultCount).toHaveText(`${total} contract${total === 1 ? '' : 's'}`, { timeout: 1_000 });
+  }, `${section}: count matches its View all list`).toPass({ timeout: 20_000 });
 }
 
 /** Each visible section's rows, total and "showing" note agree; hidden sections are absent. */
@@ -108,7 +126,7 @@ test.describe('Dashboard sections', () => {
   }
 
   test('a user with two roles sees the sections of both (Author + Approver)', async ({ browser, baseURL }) => {
-    const { context, dashboard } = await signInElsewhere(browser, baseURL, 'author.approver', requireEnv('SEED_PASSWORD'));
+    const { context, dashboard } = await dashboardAs(browser, baseURL, 'authorApprover');
 
     await expect(dashboard.displayName).toHaveText('Dana Dual-Role');
     await expectSections(dashboard, ['drafts', 'approval', 'expiring']);
@@ -146,12 +164,7 @@ test.describe('Expiring soon (BR-08)', () => {
   });
 
   test('View all opens every expiring contract in the contract list', async ({ dashboardPage, contractListPage }) => {
-    await dashboardPage.goto();
-    const total = await dashboardPage.total('expiring');
-
-    await dashboardPage.viewAll('expiring').click();
-
-    await expect(contractListPage.resultCount).toHaveText(`${total} contract${total === 1 ? '' : 's'}`);
+    await expectCountMatchesList(dashboardPage, contractListPage, 'expiring');
     for (const status of await contractListPage.column('contract-status')) {
       expect.soft(status).toBe('Active');
     }
@@ -176,9 +189,6 @@ test.describe('Dashboard follows a contract through review and approval (UI-05)'
     const asReviewer = await ContractsApi.signIn(request, users.reviewer, password);
     const asApprover = await ContractsApi.signIn(request, users.approver, password);
 
-    const reviewBefore = await reviewer.dashboard.total('review');
-    const approvalBefore = await approver.dashboard.total('approval');
-
     // Ends in 5 days with 30 days' notice, so once Active it's expiring soon.
     let contract = await asOwner.create(newContract({ endDate: isoDate(5) }));
     const ref = contract.referenceNumber;
@@ -198,32 +208,29 @@ test.describe('Dashboard follows a contract through review and approval (UI-05)'
       await expect(owner.dashboard.row('drafts', ref)).toHaveCount(0);
       await expect(owner.dashboard.waiting).toHaveText('0 contracts are waiting on you.');
 
-      await reviewer.dashboard.goto();
-      await expect(reviewer.dashboard.count('review')).toHaveText(String(reviewBefore + 1));
-      await reviewer.dashboard.viewAll('review').click();
       const list = new ContractListPage(reviewer.page);
+      await expectCountMatchesList(reviewer.dashboard, list, 'review');
       await expect(list.queueFilter).toHaveValue('Review');
       await expect(list.row(ref).getByTestId('contract-status')).toHaveText('In review');
     });
 
     contract = await asReviewer.forward(contract);
     await test.step('Pending approval: off the Reviewer\'s list, onto the Approver\'s', async () => {
-      await reviewer.dashboard.goto();
-      await expect(reviewer.dashboard.count('review')).toHaveText(String(reviewBefore));
-      await expect(reviewer.dashboard.row('review', ref)).toHaveCount(0);
+      const reviewList = new ContractListPage(reviewer.page);
+      await expectCountMatchesList(reviewer.dashboard, reviewList, 'review');
+      await expect(reviewList.row(ref)).toHaveCount(0);
 
-      await approver.dashboard.goto();
-      await expect(approver.dashboard.count('approval')).toHaveText(String(approvalBefore + 1));
-      await approver.dashboard.viewAll('approval').click();
       const list = new ContractListPage(approver.page);
+      await expectCountMatchesList(approver.dashboard, list, 'approval');
       await expect(list.queueFilter).toHaveValue('Approval');
       await expect(list.row(ref).getByTestId('contract-status')).toHaveText('Pending approval');
     });
 
     contract = await asApprover.approve(contract);
     await test.step('Active: off the Approver\'s list, the owner is told, and it shows as expiring soon', async () => {
-      await approver.dashboard.goto();
-      await expect(approver.dashboard.count('approval')).toHaveText(String(approvalBefore));
+      const approvalList = new ContractListPage(approver.page);
+      await expectCountMatchesList(approver.dashboard, approvalList, 'approval');
+      await expect(approvalList.row(ref)).toHaveCount(0);
       await owner.dashboard.goto();
       await expect(owner.dashboard.unread).toContainText('1 unread notification');
       await viewer.dashboard.goto();

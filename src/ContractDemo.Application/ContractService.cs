@@ -226,7 +226,7 @@ public sealed class ContractService(
     public static string FormatReference(int year, int number) => $"CTR-{year}-{number:D4}";
 
     /// <summary>RB-04: drafts are visible only to their owner and to Admins.</summary>
-    internal static bool CanView(Actor actor, Contract contract) =>
+    public static bool CanView(Actor actor, Contract contract) =>
         contract.Status != ContractStatus.Draft
         || actor.IsInRole(Roles.Admin)
         || string.Equals(actor.UserId, contract.OwnerId, StringComparison.Ordinal);

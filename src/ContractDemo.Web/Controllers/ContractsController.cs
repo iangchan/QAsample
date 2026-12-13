@@ -9,8 +9,33 @@ namespace ContractDemo.Web.Controllers;
 /// <summary>Contract screens. Every action calls the same <see cref="ContractService"/> use cases as the API (ARCH-01).</summary>
 public sealed class ContractsController(ContractService contracts, IUserDirectory userDirectory, IClock clock) : WebControllerBase
 {
+    /// <summary>The search form's labels, to say which filter a value couldn't be read for.</summary>
+    private static readonly Dictionary<string, string> FilterLabels = new(StringComparer.Ordinal)
+    {
+        [nameof(ContractFilter.ValueMin)] = "Minimum value",
+        [nameof(ContractFilter.ValueMax)] = "Maximum value",
+        [nameof(ContractFilter.StartFrom)] = "Starts on or after",
+        [nameof(ContractFilter.StartTo)] = "Starts on or before",
+        [nameof(ContractFilter.EndFrom)] = "Ends on or after",
+        [nameof(ContractFilter.EndTo)] = "Ends on or before",
+        [nameof(ContractFilter.Page)] = "Page",
+        [nameof(ContractFilter.PageSize)] = "Page size",
+    };
+
     public async Task<IActionResult> Index([FromQuery] ContractFilter filter, CancellationToken ct)
     {
+        // A filter value that couldn't be read is left out of the search. Its error goes in the box above
+        // the list, so name the filter: "Ends on or before: Enter the date as YYYY-MM-DD, ...".
+        foreach (var (key, label) in FilterLabels)
+        {
+            if (ModelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0)
+            {
+                var message = entry.Errors[0].ErrorMessage is { Length: > 0 } m && m.StartsWith("Enter the date", StringComparison.Ordinal) ? m : "Enter a number.";
+                entry.Errors.Clear();
+                entry.Errors.Add($"{label}: {message}");
+            }
+        }
+
         filter.ApplyStatusChanges();
         PagedResult<Contract> result;
         try
@@ -79,6 +104,7 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
     {
         if (!ModelState.IsValid)
         {
+            AddFieldRuleErrors(model);
             return View(model);
         }
 
@@ -112,6 +138,7 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
     {
         if (!ModelState.IsValid)
         {
+            AddFieldRuleErrors(model);
             return View(model);
         }
 
@@ -131,6 +158,38 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
             ModelState.AddModelError(string.Empty, ex.Message);
             return View(model);
         }
+    }
+
+    /// <summary>
+    /// CT-06: every broken field is reported at once. When the form's own checks (required, lengths,
+    /// date format) already failed, the contract rules (CT-02, CT-03) are still run, and their errors
+    /// added for the fields that don't have one yet, so the user doesn't fix the form in rounds.
+    /// A rule that compares the two dates is skipped if either date didn't bind.
+    /// </summary>
+    private void AddFieldRuleErrors(ContractFormModel model)
+    {
+        try
+        {
+            model.ToDetails().Normalized().Validate();
+        }
+        catch (ValidationException ex)
+        {
+            var datesBound = !HasError(nameof(model.StartDate)) && !HasError(nameof(model.EndDate));
+            foreach (var (field, messages) in ex.Errors)
+            {
+                if (HasError(field) || (field == nameof(model.EndDate) && !datesBound))
+                {
+                    continue;
+                }
+
+                foreach (var message in messages)
+                {
+                    ModelState.AddModelError(field, message);
+                }
+            }
+        }
+
+        bool HasError(string field) => ModelState.TryGetValue(field, out var entry) && entry.Errors.Count > 0;
     }
 
     [HttpPost]
@@ -166,15 +225,35 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
         Act(id, "Contract terminated.", () => contracts.TerminateAsync(Actor, id, reason ?? string.Empty, Version(rowVersion), ct));
 
     [HttpPost]
-    public Task<IActionResult> Renew(Guid id, DateOnly newEndDate, string? rowVersion, CancellationToken ct) =>
-        Act(id, "Contract renewed.", () => contracts.RenewAsync(Actor, id, newEndDate, Version(rowVersion), ct));
+    public async Task<IActionResult> Renew(Guid id, DateOnly? newEndDate, string? rowVersion, CancellationToken ct)
+    {
+        // A date not in YYYY-MM-DD (UI-06) or no date at all: say so, rather than renewing to a date
+        // the user didn't mean or blaming the date for not being after the current end date.
+        if (newEndDate is not { } date)
+        {
+            TempData[MvcExceptionFilter.FlashError] = "Enter the new end date as YYYY-MM-DD, for example 2027-12-31.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
 
-    /// <summary>Lifecycle buttons: run the use case, then back to the contract. Failures become a flash message (MvcExceptionFilter).</summary>
+        return await Act(id, "Contract renewed.", () => contracts.RenewAsync(Actor, id, date, Version(rowVersion), ct));
+    }
+
+    /// <summary>
+    /// Lifecycle buttons: run the use case, then back to the contract. Failures become a flash message (MvcExceptionFilter).
+    /// Returning or rejecting a contract makes it a Draft again, which only its owner can see (RB-04), so the
+    /// Reviewer or Approver goes to their dashboard instead of a "Not found" page (UI-07).
+    /// </summary>
     private async Task<IActionResult> Act(Guid id, string success, Func<Task<Contract>> action)
     {
-        await action();
-        FlashSuccess(success);
-        return RedirectToAction(nameof(Details), new { id });
+        var contract = await action();
+        if (ContractService.CanView(Actor, contract))
+        {
+            FlashSuccess(success);
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        FlashSuccess($"{contract.ReferenceNumber}: {success} It's a draft with its owner again, so it's no longer visible to you.");
+        return RedirectToAction(nameof(HomeController.Index), "Home");
     }
 
     private static byte[]? Version(string? rowVersion) => Api.ApiMapping.ParseIfMatch(rowVersion);

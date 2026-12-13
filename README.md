@@ -192,9 +192,11 @@ npm run test:chromium
 npm run test:dev
 ```
 
-The setup step resets the test data and signs in once per role; tests reuse those sessions.
+The setup step resets the test data and signs in once per role (plus a second Approver and the Author + Approver); tests reuse those sessions. Sign-in is rate limited per IP, and a full run from one machine can reach the limit, so the sign-in helpers wait out a 429 and retry.
 
-Tests named `*.isolated.spec.ts` disturb anything else running against the same environment (the sign-in rate-limit test uses up this machine's allowance for a minute), so normal runs skip them. Run them on their own:
+What the suite covers: sign-in and lockout, user administration, the dashboard, contract search, the whole contract lifecycle through the UI (every transition, separation of duties, approval thresholds, renewals), who is notified of what, and every form's validation. Each field rule is checked as a user meets it and again on the server with the browser's checks bypassed, and the limits themselves are accepted.
+
+Tests named `*.isolated.spec.ts` disturb anything else running against the same environment, so normal runs skip them: the sign-in rate-limit test uses up this machine's allowance for a minute, and the daily-job tests move the app's shared clock to check activation, expiring-soon notices, expiry and auto-renewal. Run them on their own:
 
 ```bash
 TEST_ENV=dev npm run test:isolated
@@ -203,6 +205,8 @@ TEST_ENV=dev npm run test:isolated
 > **In practice:** the user-management tests were written by an AI assistant and passed, but review found they checked the seed data instead of the app, and covered one example instead of every role and status combination. See [case study 0004](docs/case-studies/0004-reviewing-ai-written-tests.md).
 >
 > Using the contract list by hand after its tests passed showed the status filter hid its selections and needed Ctrl/Shift, and date filters used a different format from the table. Both are now spec rules with tests. See [case study 0005](docs/case-studies/0005-status-filter-redesign-from-exploratory-testing.md).
+>
+> The AI-written lifecycle and notification tests passed, but had no form validation tests. A review asking "where's the test that the title is required?" led to validation tests for every form, which found five problems, including dates silently reinterpreted and errors reported in rounds. See [case study 0006](docs/case-studies/0006-ai-missed-form-validation-tests.md).
 
 ## Repository layout
 
