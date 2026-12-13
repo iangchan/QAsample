@@ -45,9 +45,11 @@ FROM ${RUNTIME_IMAGE} AS runtime
 ARG APP_VERSION=0.1.0-local
 ARG GIT_SHA=unknown
 ARG BUILD_TIME=""
+ARG CI_RUN_NUMBER=""
 ENV App__Version=${APP_VERSION} \
     App__CommitSha=${GIT_SHA} \
     App__BuildTime=${BUILD_TIME} \
+    App__CiRunNumber=${CI_RUN_NUMBER} \
     ASPNETCORE_HTTP_PORTS=8080
 
 LABEL org.opencontainers.image.title="ContractDemo" \

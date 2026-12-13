@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Smoke check a freshly built ContractDemo image, without a database.
 #
-# Usage: scripts/ci/smoke-check-image.sh <image> <expected-commit-sha> <expected-version>
+# Usage: scripts/ci/smoke-check-image.sh <image> <expected-commit-sha> <expected-version> [<expected-ci-run>]
 #
 # Starts the container as Production with an unreachable database, then checks:
 #   - GET /health/live is 200 (OPS-01): the process starts in the distroless image
 #   - GET /health/ready is 503 (OPS-02): readiness really depends on the database
-#   - GET /version reports the expected commit and version (OPS-03)
+#   - GET /version reports the expected commit, version and, if given, CI run number (OPS-03)
 #   - every test-hook route is 404 (TH-01, TH-02)
 #
 # Uses docker if available, otherwise podman. All configuration values are throwaway
@@ -16,6 +16,7 @@ set -euo pipefail
 IMAGE="${1:?usage: smoke-check-image.sh <image> <commit-sha> <version>}"
 EXPECTED_SHA="${2:?missing expected commit sha}"
 EXPECTED_VERSION="${3:?missing expected version}"
+EXPECTED_CI_RUN="${4:-}"
 PORT="${SMOKE_PORT:-18080}"
 NAME="contractdemo-smoke-$$"
 BASE="http://127.0.0.1:${PORT}"
@@ -74,6 +75,13 @@ if printf '%s' "$version_json" | grep -q "\"version\":\"${EXPECTED_VERSION}\""; 
   pass "/version reports version $EXPECTED_VERSION"
 else
   fail "/version reports version $EXPECTED_VERSION"
+fi
+if [ -n "$EXPECTED_CI_RUN" ]; then
+  if printf '%s' "$version_json" | grep -q "\"ciRunNumber\":\"${EXPECTED_CI_RUN}\""; then
+    pass "/version reports CI run $EXPECTED_CI_RUN"
+  else
+    fail "/version reports CI run $EXPECTED_CI_RUN"
+  fi
 fi
 
 # TH-01/TH-02: in Production the test hooks don't exist, even with TestHooks__Enabled=true.

@@ -154,6 +154,7 @@ app.MapGet("/version", (VersionInfo v) => Results.Ok(new
     environment = v.Environment,
     revision = v.Revision,
     buildTime = v.BuildTime,
+    ciRunNumber = v.CiRunNumber,
 })).AllowAnonymous();
 
 if (!env.IsProduction())

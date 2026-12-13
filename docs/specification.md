@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.16 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.17 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -528,7 +528,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 
 - **OPS-01** `GET /health/live`: process is up. No dependencies checked.
 - **OPS-02** `GET /health/ready`: database reachable and migrations current. Returns 503 otherwise.
-- **OPS-03** `GET /version`: `{ version, commitSha, environment, revision, buildTime }`. `version`, `commitSha` and `buildTime` are baked into the image at build; `revision` is the Container Apps revision serving the request (null outside Azure). It doesn't report the image digest: an image can't contain its own digest, so the app could only repeat a value it was given. The pipeline reads the digest from Azure instead (DEP-04).
+- **OPS-03** `GET /version`: `{ version, commitSha, environment, revision, buildTime, ciRunNumber }`. `version`, `commitSha`, `buildTime` and `ciRunNumber` (the CI run that built the image, null for local builds) are baked into the image at build; `revision` is the Container Apps revision serving the request (null outside Azure). It doesn't report the image digest: an image can't contain its own digest, so the app could only repeat a value it was given. The pipeline reads the digest from Azure instead (DEP-04).
 - **OPS-04** `GET /metrics`: Prometheus format, protected by a bearer token. Includes HTTP request rate/latency/errors and business metrics: contracts by status, transitions per type, approvals/rejections, failed sign-ins, lockouts, job run duration and items changed.
 - **OPS-05** Structured JSON logs with trace ID. Logs never contain passwords, tokens or full request bodies.
 - **OPS-06** Startup retries the database connection with backoff for up to 90 seconds (the Azure SQL free tier may be resuming from auto-pause). Until then `/health/ready` returns 503.
@@ -570,7 +570,8 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-04** **Publish:** on `main` only, the image is pushed to GHCR tagged with the full commit SHA, with an SBOM and provenance attestation. The job outputs the image digest for the dev deployment (§10.6).
 - **CI-05** **Static analysis:** CodeQL analyses the C# source on every PR and push. Code scanning is free only for public repositories, so the job is skipped while the repo is private.
 - **CI-06** **Dependencies:** actions are pinned to commit SHAs and base images by digest. Dependabot proposes weekly updates for NuGet packages, base images and actions ([ADR 0015](adr/0015-pin-ci-dependencies.md)).
-- **CI-07** **App changes only:** CI-01 runs on every change. The image (CI-02 to CI-04), and with it a new version and a dev deploy, is built only when the change touches something outside `docs/`, `tests/ContractDemo.E2E/`, Markdown files and `LICENSE`. Anything else, including workflows and infrastructure, counts as an app change, and so does a run with no base commit to compare (manual runs, new branches). The version is `0.1.<CI run number>`, so it stays unique and increasing, but skips the numbers of runs that built no image.
+- **CI-07** **Images only for image changes:** CI-01 runs on every change. The image (CI-02 to CI-04), and with it a dev deploy, is built only when the change touches an **image input**: `src/`, the `Dockerfile`, `.dockerignore`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig` or `dotnet-tools.json` (the `IMAGE_INPUTS` list in `ci.yml`, kept in step with the Dockerfile's `COPY` lines). Changes to docs, tests, workflows or infrastructure alone build no image. A run with no base commit to compare (a manual run, a new branch) always builds, which is how to rebuild a commit on purpose.
+- **CI-08** **Version:** `0.2.<N>`, where N is the number of commits in `main`'s first-parent history that changed an image input. It goes up exactly when the app changes, and is reproducible from git alone. (Before 2026-12-13 the version was `0.1.<CI run number>`, up to 0.1.21; the new minor keeps versions increasing.) Rebuilding the same commit gives the same version and a new digest; `/version`'s `ciRunNumber` tells the two builds apart (OPS-03).
 
 Integration tests (§2) are not in CI yet.
 
@@ -655,3 +656,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.14 | 2026-12-12 | OPS-03: `/version` drops `imageDigest` (never populated: an image can't contain its own digest) and adds `revision`. DEP-04 step 4 now checks the digest at the source: Azure must report that the revision answering `/version` runs the deployed digest |
 | 0.15 | 2026-12-13 | DEP-04 step 2: migrations sign in with the Azure CLI login only, after a deploy failed on an AWS-hosted runner ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)) |
 | 0.16 | 2026-12-13 | New CI-07: changes to docs, Markdown or E2E tests still run build and unit tests, but build no image, so they get no new version or dev deploy. DEP-01: dev deploys only commits CI published an image for |
+| 0.17 | 2026-12-13 | CI-07 now builds an image only when an image input changes (an allowlist matching the Dockerfile), not for any non-docs change. New CI-08: the version is `0.2.<commits that changed an image input>` instead of `0.1.<CI run number>`. OPS-03: `/version` adds `ciRunNumber` |

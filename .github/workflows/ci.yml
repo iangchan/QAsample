@@ -1,10 +1,14 @@
 # Continuous integration: build, unit test, build the container image, smoke-check it,
 # scan it, and (on main only) publish it to GHCR.
 #
-# Build and unit tests run on every change. The image job, which gives a build its version
-# and publishes it, runs only when something that goes into the app changed (CI-07): a
-# commit that touches only docs, Markdown or the E2E tests gets no new image, version or
-# deploy. Path filters on the trigger would skip the tests too, so this is a job condition.
+# Build and unit tests run on every change. The image job runs only when something that
+# goes into the image changed (IMAGE_INPUTS below, CI-07), so a commit that touches only
+# docs, tests, workflows or infrastructure gets no new image, version or deploy. Path
+# filters on the trigger would skip the tests too, so this is a job condition.
+#
+# The version is VERSION_PREFIX plus the number of commits on main that changed the image
+# inputs (CI-08): it goes up exactly when the app does. The CI run number is baked in
+# separately, so a rebuild of the same commit can still be told apart (OPS-03).
 #
 # Integration tests (spec §2, Testcontainers + SQL Server) are not part of this pipeline yet.
 #
@@ -35,16 +39,24 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
   # GHCR repository names must be lowercase.
   IMAGE_NAME: ghcr.io/iangchan/contractdemo
-  VERSION_PREFIX: "0.1"
+  # 0.1.x counted CI runs (up to 0.1.21). 0.2.x counts image changes; the new minor keeps
+  # versions increasing across the switch.
+  VERSION_PREFIX: "0.2"
+  # Everything the Dockerfile copies, plus the Dockerfile and .dockerignore themselves. Keep
+  # in step with the Dockerfile's COPY lines: a missing path means changes to it are neither
+  # built nor counted.
+  IMAGE_INPUTS: >-
+    Dockerfile .dockerignore global.json Directory.Build.props Directory.Packages.props
+    .editorconfig dotnet-tools.json src
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
 jobs:
   changes:
-    name: Detect app changes
+    name: Detect image changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      app: ${{ steps.diff.outputs.app }}
+      image: ${{ steps.diff.outputs.image }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,9 +64,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # Compares with the previous tip of main (push) or the PR's base. Anything outside the
-      # excluded paths counts as an app change, including workflows and infrastructure, so
-      # a new kind of file is built by default rather than silently skipped.
+      # Compares with the previous tip of main (push) or the PR's base. A run with nothing to
+      # compare (manual run, new branch) builds: that's how to rebuild a commit on purpose.
       - name: Compare with the base
         id: diff
         env:
@@ -69,23 +80,21 @@ jobs:
           esac
 
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "No base commit to compare with ($EVENT): treating it as an app change."
-            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "No base commit to compare with ($EVENT): building the image."
+            echo "image=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          changed=$(git diff --name-only "$base" "$GITHUB_SHA" -- . \
-            ':(exclude)docs' \
-            ':(exclude)tests/ContractDemo.E2E' \
-            ':(glob,exclude)**/*.md' \
-            ':(exclude)LICENSE')
+          # IMAGE_INPUTS is a space-separated list of paths without spaces: split on purpose.
+          # shellcheck disable=SC2086
+          changed=$(git diff --name-only "$base" "$GITHUB_SHA" -- $IMAGE_INPUTS)
           if [ -n "$changed" ]; then
-            echo "App changes since $base:"
+            echo "Image inputs changed since $base:"
             echo "$changed"
-            echo "app=true" >> "$GITHUB_OUTPUT"
+            echo "image=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Only docs, Markdown or E2E tests changed since $base: no image, version or deploy."
-            echo "app=false" >> "$GITHUB_OUTPUT"
+            echo "No image inputs changed since $base: no image, version or deploy."
+            echo "image=false" >> "$GITHUB_OUTPUT"
           fi
 
   build-test:
@@ -154,7 +163,7 @@ jobs:
     name: Image (build, smoke check, scan, publish)
     needs: [changes, build-test]
     # Skipped jobs count as passed for required status checks, so docs-only PRs can merge.
-    if: ${{ needs.changes.outputs.app == 'true' }}
+    if: ${{ needs.changes.outputs.image == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -170,11 +179,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the version counts commits in main's history
 
+      # CI-08: the version counts the commits on main (first parent only, so a merged PR
+      # counts once) that changed what goes into the image.
       - name: Build metadata
         id: meta
         run: |
-          echo "version=${VERSION_PREFIX}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2086
+          changes=$(git rev-list --count --first-parent HEAD -- $IMAGE_INPUTS)
+          echo "version=${VERSION_PREFIX}.${changes}" >> "$GITHUB_OUTPUT"
           echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
@@ -190,6 +204,7 @@ jobs:
             APP_VERSION=${{ steps.meta.outputs.version }}
             GIT_SHA=${{ github.sha }}
             BUILD_TIME=${{ steps.meta.outputs.build_time }}
+            CI_RUN_NUMBER=${{ github.run_number }}
           labels: &labels |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.created=${{ steps.meta.outputs.build_time }}
@@ -199,7 +214,7 @@ jobs:
       # Starts the image the way production would (no database, no test hooks) and checks
       # what can be checked without one. Every value below is a throwaway CI placeholder.
       - name: Smoke check the image
-        run: scripts/ci/smoke-check-image.sh "$LOCAL_TAG" "$GITHUB_SHA" "${{ steps.meta.outputs.version }}"
+        run: scripts/ci/smoke-check-image.sh "$LOCAL_TAG" "$GITHUB_SHA" "${{ steps.meta.outputs.version }}" "$GITHUB_RUN_NUMBER"
 
       # NFR-03: fail on any high or critical vulnerability. The full report (all
       # severities) is kept as an artifact.
@@ -261,6 +276,7 @@ jobs:
             echo "| | |"
             echo "|---|---|"
             echo "| Version | \`$VERSION\` |"
+            echo "| CI run | \`$GITHUB_RUN_NUMBER\` |"
             echo "| Commit | \`$GITHUB_SHA\` |"
             if [ "$PUBLISH" = "true" ]; then
               echo "| Image | \`$IMAGE_NAME:$GITHUB_SHA\` |"

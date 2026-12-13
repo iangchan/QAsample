@@ -65,6 +65,12 @@ public sealed class VersionInfo
 
     public string? BuildTime { get; init; }
 
+    /// <summary>
+    /// The CI run that built the image; null for local builds. The version only changes when
+    /// the app does, so this tells apart two builds of the same version (CI-08).
+    /// </summary>
+    public string? CiRunNumber { get; init; }
+
     public string Environment { get; init; } = "Local";
 
     public bool IsProduction { get; init; }
@@ -80,6 +86,7 @@ public sealed class VersionInfo
         CommitSha = config["App:CommitSha"] is { Length: > 0 } sha ? sha : "unknown",
         Revision = config["CONTAINER_APP_REVISION"] is { Length: > 0 } rev ? rev : null,
         BuildTime = config["App:BuildTime"],
+        CiRunNumber = config["App:CiRunNumber"] is { Length: > 0 } run ? run : null,
         Environment = config["App:EnvironmentName"] is { Length: > 0 } name ? name : env.EnvironmentName,
         IsProduction = env.IsProduction(),
     };
