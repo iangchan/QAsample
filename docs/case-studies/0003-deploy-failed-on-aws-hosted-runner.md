@@ -3,7 +3,7 @@
 > **Date:** 2026-12-13 · **Status:** fixed 2026-12-13 in `313db69`; not yet seen passing on an AWS runner (see [Resolution](#resolution))
 > **Evidence:** [deploy run 49054892342](https://github.com/iangchan/QAsample/actions/runs/49054892342) (failed) · [failed log excerpt](evidence/0003/deploy-49054892342-failed.log) · [passing log excerpt](evidence/0003/deploy-49031668534-passed.log) from [run 49031668534](https://github.com/iangchan/QAsample/actions/runs/49031668534)
 >
-> Case study 0002 is reserved for the user-management bugs that the E2E tests found the same day ([evidence](evidence/0002/)); it will be written once they're fixed.
+> The user-management bugs that the E2E tests found the same day are [case study 0002](0002-user-management-bugs-found-by-e2e-tests.md).
 
 ## Summary
 

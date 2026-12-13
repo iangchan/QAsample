@@ -86,6 +86,31 @@ public sealed class UserAdminServiceTests
         Assert.Contains("Password", ex.Errors.Keys);
     }
 
+    [Theory]
+    [Trait("Requirement", "AUTH-08")]
+    [InlineData("new@localhost")]
+    [InlineData("new@example")]
+    [InlineData("new@.example")]
+    [InlineData("new@example.")]
+    [InlineData("new@example..test")]
+    [InlineData("new@")]
+    public async Task Email_OnADotlessOrMalformedDomain_IsRejected(string email)
+    {
+        var ex = await Assert.ThrowsAsync<ValidationException>(() =>
+            _service.CreateAsync(_admin, new NewUser("newuser", "New User", email, "correct-horse-battery", [Roles.Viewer]), Ct));
+        Assert.Contains("Email", ex.Errors.Keys);
+    }
+
+    [Theory]
+    [Trait("Requirement", "AUTH-08")]
+    [InlineData("new@example.test")]
+    [InlineData("first.last@mail.example.co.uk")]
+    public async Task Email_OnADottedDomain_IsAccepted(string email)
+    {
+        await _service.CreateAsync(_admin, new NewUser("newuser", "New User", email, "correct-horse-battery", [Roles.Viewer]), Ct);
+        Assert.Single(_audit.Entries);
+    }
+
     [Fact]
     [Trait("Requirement", "AU-04")]
     public async Task CreatedUser_AuditEntry_NeverContainsThePassword()

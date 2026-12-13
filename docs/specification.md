@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.19 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.20 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -449,6 +449,7 @@ stateDiagram-v2
 - **AUTH-05** Lockout (per account): 5 consecutive failed sign-ins lock the account for 15 minutes. Demo accounts (DM-01) are exempt: their passwords are public, so lockout protects nothing and would let any visitor lock every other visitor out.
 - **AUTH-06** Rate limit (per client IP): sign-in endpoints accept 60 requests per minute per client IP by default, configurable per environment (`RateLimits__SignInPerMinute`). Excess requests return **429**. It slows one source trying many accounts; several people on one network still fit under it.
 - **AUTH-07** Sign-in failure messages are identical for "unknown user", "wrong password" and "locked out", so they don't reveal which accounts exist.
+- **AUTH-08** A user's email address must be on a dotted domain (`name@example.com`). Users are people, and a dotless domain (`localhost`, `intranet`) names a single machine or a local network.
 
 ### 9.2 REST API (`/api/v1`)
 
@@ -552,7 +553,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 ### 10.4 Production demo mode
 
 - **DM-01** Prod contains realistic, entirely fictional demo data, plus one demo account per role. The sign-in page lists the credentials.
-- **DM-02** Demo accounts cannot change their password or roles.
+- **DM-02** Demo accounts cannot change their password or roles. Every seeded account (SD-01) is a demo account, since they all share the seed password.
 - **DM-03** A nightly scheduled job restores prod demo data to its baseline, so visitors can't leave it broken. This is part of the product, not a test hook.
 
 ### 10.5 Continuous integration
@@ -659,3 +660,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.17 | 2026-12-13 | CI-07 now builds an image only when an image input changes (an allowlist matching the Dockerfile), not for any non-docs change. New CI-08: the version is `0.2.<commits that changed an image input>` instead of `0.1.<CI run number>`. OPS-03: `/version` adds `ciRunNumber` |
 | 0.18 | 2026-12-13 | AUTH-05: demo accounts are exempt from lockout. AUTH-06: the per-IP sign-in limit goes from 10 to 60 per minute and becomes a per-environment setting, so several people on one network (or a test suite) aren't blocked |
 | 0.19 | 2026-12-13 | SD-01: an active and a deactivated seeded user for every role and for Author + Approver. New deactivated `viewer3`, `author3`, `approver3` and `author.approver2`; `reviewer2` and `admin2` are now deactivated; `inactive.user` is gone |
+| 0.20 | 2026-12-13 | AUTH-08 (new): email addresses must be on a dotted domain. DM-02: every seeded account is a demo account. Both fix bugs the E2E tests found (case study 0002) |

@@ -56,6 +56,11 @@ public sealed class UserAdminService(IUserAccountStore store, IAuditRepository a
             errors.Add(nameof(NewUser.DisplayName), "Display name is required (at most 100 characters).");
         }
 
+        if (!IsPersonalEmail(user.Email))
+        {
+            errors.Add(nameof(NewUser.Email), "Enter an email address on a full domain, like name@example.com.");
+        }
+
         // AUTH-04: at least 12 characters (enforced by Identity) and must not contain the user name.
         if (!string.IsNullOrEmpty(user.UserName) && user.Password.Contains(user.UserName, StringComparison.OrdinalIgnoreCase))
         {
@@ -153,6 +158,23 @@ public sealed class UserAdminService(IUserAccountStore store, IAuditRepository a
         {
             errors.Add("Roles", $"Unknown role '{role}'.");
         }
+    }
+
+    /// <summary>
+    /// AUTH-08: users are people, so their address is on a dotted domain ("example.com"). A dotless
+    /// domain ("localhost", "intranet") names one machine or a local network. The format itself
+    /// is checked by the form; this checks the domain has two or more non-empty labels.
+    /// </summary>
+    internal static bool IsPersonalEmail(string? email)
+    {
+        var at = email?.LastIndexOf('@') ?? -1;
+        if (at <= 0)
+        {
+            return false;
+        }
+
+        var labels = email![(at + 1)..].Trim().Split('.');
+        return labels.Length >= 2 && labels.All(l => l.Length > 0);
     }
 
     private static void RequireAdmin(Actor actor)

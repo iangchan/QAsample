@@ -127,6 +127,9 @@ public sealed class DataSeeder(
                 DisplayName = displayName,
                 OrganizationId = Organization.DefaultId,
                 IsActive = active,
+                // DM-02: every seeded account shares the seed password, which is public on the
+                // demo site, so all of them are demo accounts: unchangeable and never locked out.
+                IsDemoAccount = true,
                 LockoutEnabled = true,
             };
 
