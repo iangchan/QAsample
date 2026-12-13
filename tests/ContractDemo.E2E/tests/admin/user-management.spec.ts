@@ -10,8 +10,10 @@ import { type UserListPage } from '@pages/admin/UserListPage';
 /**
  * Admin › Users (spec §3, RB-01, RB-05, RB-07, DM-02, AUTH-04).
  *
- * Seeded accounts are shared by every test, so these tests only read them. Anything that
- * changes a user works on a fresh one from newUser(), which also keeps the tests parallel-safe.
+ * The tests check what the app does, not what the seed data happens to contain: every user
+ * a test asserts on is one it created with newUser(), which also keeps the tests
+ * parallel-safe and repeatable. Seeded accounts appear only as the actors (admin1 signed
+ * in, a non-admin for access checks), and in DM-02, which is about seeded demo accounts.
  */
 test.use({ storageState: authFile('admin') });
 
@@ -33,14 +35,20 @@ async function signInElsewhere(browser: Browser, baseURL: string | undefined, us
 }
 
 test.describe('User list', () => {
-  test('lists the seeded accounts with their roles and status', async ({ userListPage }) => {
-    await userListPage.goto();
+  test("shows each user's roles and status as they change", async ({ newUserPage, userListPage, userEditPage }) => {
+    const user = newUser(['Author', 'Approver']);
+    await createUser(newUserPage, userListPage, user);
 
     await expect(userListPage.heading).toBeVisible();
-    await expect(userListPage.roles(users.admin)).toHaveText('Admin');
-    await expect(userListPage.status(users.admin)).toHaveText('Active');
-    await expect(userListPage.roles('author.approver')).toHaveText('Approver, Author');
-    await expect(userListPage.status('inactive.user')).toHaveText('Deactivated');
+    await expect(userListPage.roles(user.userName)).toHaveText('Approver, Author');
+    await expect(userListPage.status(user.userName)).toHaveText('Active');
+
+    await userListPage.open(user.userName);
+    await userEditPage.toggleActive.click();
+    await expect(userEditPage.flashSuccess).toHaveText('User deactivated.');
+
+    await userListPage.goto();
+    await expect(userListPage.status(user.userName)).toHaveText('Deactivated');
   });
 
   test('is closed to anyone who is not an Admin (RB-03)', async ({ browser, baseURL }) => {
@@ -102,11 +110,14 @@ test.describe('Create user', () => {
     });
   }
 
-  test('rejects a user name that is already taken', async ({ newUserPage }) => {
-    await newUserPage.goto();
-    await newUserPage.create(newUser(['Viewer'], { userName: users.author }));
+  test('rejects a user name that is already taken', async ({ newUserPage, userListPage }) => {
+    const existing = newUser(['Viewer']);
+    await createUser(newUserPage, userListPage, existing);
 
-    await expect(newUserPage.userNameError).toContainText(users.author);
+    await newUserPage.goto();
+    await newUserPage.create(newUser(['Viewer'], { userName: existing.userName }));
+
+    await expect(newUserPage.userNameError).toContainText(existing.userName);
     await expect(newUserPage.heading).toBeVisible();
   });
 });
@@ -194,6 +205,23 @@ test.describe('Deactivate user (RB-07)', () => {
     const allowed = await signInElsewhere(browser, baseURL, user);
     await expect(allowed.dashboard.nav.currentUser).toHaveText(user.displayName);
     await allowed.context.close();
+  });
+
+  test('an Admin account can be deactivated while another Admin is active (RB-06)', async ({ newUserPage, userListPage, userEditPage, browser, baseURL }) => {
+    // The signed-in admin stays active, so this user is never the last active Admin.
+    const admin = newUser(['Admin']);
+    await createUser(newUserPage, userListPage, admin);
+    await userListPage.open(admin.userName);
+
+    await userEditPage.toggleActive.click();
+
+    await expect(userEditPage.flashSuccess).toHaveText('User deactivated.');
+    await expect(userEditPage.status).toHaveText('Deactivated');
+    await expect(userEditPage.role('Admin')).toBeChecked();
+
+    const blocked = await signInElsewhere(browser, baseURL, admin);
+    await expect(blocked.login.error).toBeVisible();
+    await blocked.context.close();
   });
 
   test('deactivating a user ends their open session within a minute', async ({ newUserPage, userListPage, userEditPage, browser, baseURL }) => {
