@@ -135,6 +135,12 @@ jobs:
       # The script is idempotent: migrations already applied are skipped. The free-tier
       # database may be paused, and the first connection wakes it, so retry (OPS-06).
       - name: Apply database migrations
+        env:
+          # Sign in with the Azure CLI login from the OIDC step above, and nothing else.
+          # ActiveDirectoryDefault otherwise tries managed identity first by calling
+          # 169.254.169.254. On an AWS-hosted GitHub runner that's AWS's metadata service,
+          # whose 401 stops the chain before it reaches the CLI login (case study 0003).
+          AZURE_TOKEN_CREDENTIALS: AzureCLICredential
         run: |
           for attempt in 1 2 3 4; do
             if sqlcmd -S "tcp:$SQL_SERVER.database.windows.net,1433" -d "$SQL_DATABASE" \
@@ -143,7 +149,7 @@ jobs:
               echo "Migrations applied."
               exit 0
             fi
-            echo "::warning::Attempt $attempt failed (the database may be resuming). Retrying in 30 seconds."
+            echo "::warning::Attempt $attempt failed (see the error above: often the database resuming). Retrying in 30 seconds."
             sleep 30
           done
           echo "::error::Migrations failed after 4 attempts."

@@ -1,0 +1,16 @@
+Deploy / Deploy to dev	UNKNOWN STEP	﻿2026-12-12T22:00:36.2221991Z Current runner version: '2.338.2'
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2244793Z ##[group]Runner Image Provisioner
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2245606Z Hosted Compute Agent
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2246215Z Version: 20261111.635
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2246919Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2247647Z Build Date: 2026-11-11T01:49:01Z
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2248326Z Worker ID: {c50b9ea8-38bc-40b0-aa8a-bef8d28303ea}
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2249005Z Region: centralus
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2249498Z Cloud: Azure
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:36.2250061Z ##[endgroup]
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:58.1688224Z   IMAGE: ghcr.io/iangchan/contractdemo@sha256:9c62691428f2229e3fe45d019c296eaa0c8b6fae23daf4f6632c16024fb22b28
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:00:58.1688852Z ##[endgroup]
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:01:13.3103819Z mssql: Database 'sqldb-contractdemo-dev' on server 'sql-contractdemo-dev-centralus-6zkr.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{3A34E4DE-10C2-4308-854C-A2D3AA8D9CDD}'. (40613)
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:01:13.3106735Z mssql: Database 'sqldb-contractdemo-dev' on server 'sql-contractdemo-dev-centralus-6zkr.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{3A34E4DE-10C2-4308-854C-A2D3AA8D9CDD}'. (40613)
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:01:13.3141793Z ##[warning]Attempt 1 failed (the database may be resuming). Retrying in 30 seconds.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-12T22:01:49.1747955Z Migrations applied.

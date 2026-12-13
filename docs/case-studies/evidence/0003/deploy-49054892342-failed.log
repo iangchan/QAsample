@@ -1,0 +1,90 @@
+Deploy / Deploy to dev	UNKNOWN STEP	﻿2026-12-13T02:10:13.2814105Z Current runner version: '2.338.2'
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2834304Z ##[group]Runner Image Provisioner
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2835033Z Hosted Compute Agent
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2835526Z Version: 20261111.635
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2835980Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2836501Z Build Date: 2026-11-11T01:49:01Z
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2837012Z Worker ID: {db8b5214-463c-4c40-a270-ca57b1d431dd}
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2837525Z Region: us-west-2
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2837932Z Cloud: AWS
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:13.2838347Z ##[endgroup]
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:57.4688986Z mssql: Database 'sqldb-contractdemo-dev' on server 'sql-contractdemo-dev-centralus-6zkr.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{B843A6A5-FCED-49A8-9467-0531A2DB7A2C}'. (40613)
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:57.4706598Z mssql: Database 'sqldb-contractdemo-dev' on server 'sql-contractdemo-dev-centralus-6zkr.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{B843A6A5-FCED-49A8-9467-0531A2DB7A2C}'. (40613)
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:10:57.4729861Z ##[warning]Attempt 1 failed (the database may be resuming). Retrying in 30 seconds.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8963368Z DefaultAzureCredential: failed to acquire a token.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8964379Z Attempted credentials:
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8965424Z 	EnvironmentCredential: missing environment variable AZURE_TENANT_ID
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8976252Z 	WorkloadIdentityCredential: no client ID specified. Check pod configuration or set ClientID in the options
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8977287Z 	ManagedIdentityCredential authentication failed. 
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8993556Z 		GET http://169.254.169.254/metadata/identity/oauth2/token
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.8999168Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9003379Z 		RESPONSE 401: 401 Unauthorized
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9023501Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9024867Z 		Response contained no body
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9025375Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9025978Z 		To troubleshoot, visit https://aka.ms/azsdk/go/identity/troubleshoot#managed-id
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9026663Z DefaultAzureCredential: failed to acquire a token.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9027076Z Attempted credentials:
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9028074Z 	EnvironmentCredential: missing environment variable AZURE_TENANT_ID
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9028807Z 	WorkloadIdentityCredential: no client ID specified. Check pod configuration or set ClientID in the options
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9029544Z 	ManagedIdentityCredential authentication failed. 
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9030027Z 		GET http://169.254.169.254/metadata/identity/oauth2/token
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9030527Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9031039Z 		RESPONSE 401: 401 Unauthorized
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9031638Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9043442Z 		Response contained no body
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9044175Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9045001Z 		To troubleshoot, visit https://aka.ms/azsdk/go/identity/troubleshoot#managed-id
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:27.9047763Z ##[warning]Attempt 2 failed (the database may be resuming). Retrying in 30 seconds.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3245986Z DefaultAzureCredential: failed to acquire a token.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3253350Z Attempted credentials:
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3254034Z 	EnvironmentCredential: missing environment variable AZURE_TENANT_ID
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3254969Z 	WorkloadIdentityCredential: no client ID specified. Check pod configuration or set ClientID in the options
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3255665Z 	ManagedIdentityCredential authentication failed. 
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3256343Z 		GET http://169.254.169.254/metadata/identity/oauth2/token
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3256971Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3257533Z 		RESPONSE 401: 401 Unauthorized
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3258081Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3258666Z 		Response contained no body
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3259266Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3259908Z 		To troubleshoot, visit https://aka.ms/azsdk/go/identity/troubleshoot#managed-id
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3261114Z DefaultAzureCredential: failed to acquire a token.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3261665Z Attempted credentials:
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3262532Z 	EnvironmentCredential: missing environment variable AZURE_TENANT_ID
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3263332Z 	WorkloadIdentityCredential: no client ID specified. Check pod configuration or set ClientID in the options
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3264044Z 	ManagedIdentityCredential authentication failed. 
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3264562Z 		GET http://169.254.169.254/metadata/identity/oauth2/token
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3265117Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3265733Z 		RESPONSE 401: 401 Unauthorized
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3266269Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3266856Z 		Response contained no body
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3267365Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3268045Z 		To troubleshoot, visit https://aka.ms/azsdk/go/identity/troubleshoot#managed-id
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:11:58.3269879Z ##[warning]Attempt 3 failed (the database may be resuming). Retrying in 30 seconds.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6757023Z DefaultAzureCredential: failed to acquire a token.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6759354Z Attempted credentials:
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6760111Z 	EnvironmentCredential: missing environment variable AZURE_TENANT_ID
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6760971Z 	WorkloadIdentityCredential: no client ID specified. Check pod configuration or set ClientID in the options
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6761694Z 	ManagedIdentityCredential authentication failed. 
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6762481Z 		GET http://169.254.169.254/metadata/identity/oauth2/token
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6763053Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6764092Z 		RESPONSE 401: 401 Unauthorized
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6764644Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6765125Z 		Response contained no body
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6765600Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6766232Z 		To troubleshoot, visit https://aka.ms/azsdk/go/identity/troubleshoot#managed-id
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6766898Z DefaultAzureCredential: failed to acquire a token.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6767362Z Attempted credentials:
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6767905Z 	EnvironmentCredential: missing environment variable AZURE_TENANT_ID
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6768683Z 	WorkloadIdentityCredential: no client ID specified. Check pod configuration or set ClientID in the options
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6769335Z 	ManagedIdentityCredential authentication failed. 
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6769844Z 		GET http://169.254.169.254/metadata/identity/oauth2/token
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6770427Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6770885Z 		RESPONSE 401: 401 Unauthorized
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6771354Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6771914Z 		Response contained no body
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6772760Z 		--------------------------------------------------------------------------------
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6773380Z 		To troubleshoot, visit https://aka.ms/azsdk/go/identity/troubleshoot#managed-id
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:28.6794922Z ##[warning]Attempt 4 failed (the database may be resuming). Retrying in 30 seconds.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:58.6808587Z ##[error]Migrations failed after 4 attempts.
+Deploy / Deploy to dev	UNKNOWN STEP	2026-12-13T02:12:58.6811947Z ##[error]Process completed with exit code 1.

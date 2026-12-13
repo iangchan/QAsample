@@ -147,6 +147,8 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 [`codeql.yml`](.github/workflows/codeql.yml) adds CodeQL analysis once the repo is public, and [Dependabot](.github/dependabot.yml) proposes weekly dependency updates. Actions are pinned to commit SHAs ([ADR 0015](docs/adr/0015-pin-ci-dependencies.md)).
 
 > **In practice:** on 2026-12-10 the Trivy gate blocked an image that built and passed every test, because a HIGH glibc vulnerability in the .NET base image had been published since the same image last passed, three days earlier. See [case study 0001](docs/case-studies/0001-trivy-blocked-vulnerable-base-image.md).
+>
+> On 2026-12-13 a dev deploy failed at its migration step because GitHub ran the job on an AWS-hosted runner, where the Azure SDK's default sign-in chain stops at AWS's metadata service. Dev stayed on the last good version, and the step now names the identity it signs in with. See [case study 0003](docs/case-studies/0003-deploy-failed-on-aws-hosted-runner.md).
 
 The smoke check also runs locally. Build an image, then pass it the commit and version you built it with:
 

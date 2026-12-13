@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.14 · **Last updated:** 2026-12-12
+> **Status:** Draft v0.15 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -591,7 +591,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   Rollback (DEP-06) doesn't need the override: its digest has already run in prod.
 - **DEP-04** **Deploy steps**, the same for every environment:
   1. sign in to Azure with OIDC (no stored Azure credentials)
-  2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). GitHub's runners are outside Azure, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
+  2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). The migration tool signs in with that identity's Azure CLI login only, never an implicit credential chain, because a hosted runner may run in any cloud ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)). GitHub's runners are outside the app's network, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
   3. point the Container App at the digest
   4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. Azure must also report that the revision named in `/version` runs exactly the deployed digest, so a rebuilt image with the same commit can't pass
   5. record the deployment in the E2E tests' environment file (DEP-08)
@@ -652,3 +652,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.12 | 2026-12-11 | UI end-to-end tests move from Playwright C# to **Playwright TypeScript** in `tests/e2e/` ([ADR 0018](adr/0018-playwright-typescript.md)), for general SDET roles. No requirement changes |
 | 0.13 | 2026-12-12 | New DEP-08 ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): the deploy workflow records each deployment in a committed environment file, which the E2E tests use as the expected build; DEP-04 gains step 5. The E2E project's path is `tests/ContractDemo.E2E/` (was written as `tests/e2e/`) |
 | 0.14 | 2026-12-12 | OPS-03: `/version` drops `imageDigest` (never populated: an image can't contain its own digest) and adds `revision`. DEP-04 step 4 now checks the digest at the source: Azure must report that the revision answering `/version` runs the deployed digest |
+| 0.15 | 2026-12-13 | DEP-04 step 2: migrations sign in with the Azure CLI login only, after a deploy failed on an AWS-hosted runner ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)) |
