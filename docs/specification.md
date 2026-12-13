@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.15 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.16 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -570,6 +570,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-04** **Publish:** on `main` only, the image is pushed to GHCR tagged with the full commit SHA, with an SBOM and provenance attestation. The job outputs the image digest for the dev deployment (§10.6).
 - **CI-05** **Static analysis:** CodeQL analyses the C# source on every PR and push. Code scanning is free only for public repositories, so the job is skipped while the repo is private.
 - **CI-06** **Dependencies:** actions are pinned to commit SHAs and base images by digest. Dependabot proposes weekly updates for NuGet packages, base images and actions ([ADR 0015](adr/0015-pin-ci-dependencies.md)).
+- **CI-07** **App changes only:** CI-01 runs on every change. The image (CI-02 to CI-04), and with it a new version and a dev deploy, is built only when the change touches something outside `docs/`, `tests/ContractDemo.E2E/`, Markdown files and `LICENSE`. Anything else, including workflows and infrastructure, counts as an app change, and so does a run with no base commit to compare (manual runs, new branches). The version is `0.1.<CI run number>`, so it stays unique and increasing, but skips the numbers of runs that built no image.
 
 Integration tests (§2) are not in CI yet.
 
@@ -578,7 +579,7 @@ Integration tests (§2) are not in CI yet.
 Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-separate-promotion-workflows.md)). The image is never rebuilt after CI; environments receive the same digest ([ADR 0004](adr/0004-promote-one-image-digest.md)).
 
 - **DEP-01** **Workflows:**
-  - `deploy-dev.yml` runs automatically when CI succeeds on `main`, and deploys the digest CI published (CI-04).
+  - `deploy-dev.yml` runs automatically when CI succeeds on `main`, and deploys the digest CI published (CI-04). When CI published no image (CI-07), it deploys nothing and dev keeps its current build.
   - `promote-qa.yml` is started manually and deploys the digest **dev is running**.
   - `promote-prod.yml` is started manually and deploys the digest **QA is running**.
 - **DEP-02** **What gets promoted:** the deploy workflow reads the running digest from the source environment's Container App. A digest can also be passed explicitly (to deploy from a known build, or to roll back). Images are only ever deployed by `sha256` digest, never by tag.
@@ -653,3 +654,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.13 | 2026-12-12 | New DEP-08 ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): the deploy workflow records each deployment in a committed environment file, which the E2E tests use as the expected build; DEP-04 gains step 5. The E2E project's path is `tests/ContractDemo.E2E/` (was written as `tests/e2e/`) |
 | 0.14 | 2026-12-12 | OPS-03: `/version` drops `imageDigest` (never populated: an image can't contain its own digest) and adds `revision`. DEP-04 step 4 now checks the digest at the source: Azure must report that the revision answering `/version` runs the deployed digest |
 | 0.15 | 2026-12-13 | DEP-04 step 2: migrations sign in with the Azure CLI login only, after a deploy failed on an AWS-hosted runner ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)) |
+| 0.16 | 2026-12-13 | New CI-07: changes to docs, Markdown or E2E tests still run build and unit tests, but build no image, so they get no new version or dev deploy. DEP-01: dev deploys only commits CI published an image for |

@@ -1,6 +1,11 @@
 # Continuous integration: build, unit test, build the container image, smoke-check it,
 # scan it, and (on main only) publish it to GHCR.
 #
+# Build and unit tests run on every change. The image job, which gives a build its version
+# and publishes it, runs only when something that goes into the app changed (CI-07): a
+# commit that touches only docs, Markdown or the E2E tests gets no new image, version or
+# deploy. Path filters on the trigger would skip the tests too, so this is a job condition.
+#
 # Integration tests (spec §2, Testcontainers + SQL Server) are not part of this pipeline yet.
 #
 # Third-party actions are pinned to full commit SHAs, with the release tag in a comment.
@@ -34,6 +39,55 @@ env:
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
 jobs:
+  changes:
+    name: Detect app changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Compares with the previous tip of main (push) or the PR's base. Anything outside the
+      # excluded paths counts as an app change, including workflows and infrastructure, so
+      # a new kind of file is built by default rather than silently skipped.
+      - name: Compare with the base
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$EVENT" in
+            push) base="$PUSH_BEFORE" ;;
+            pull_request) base="$PR_BASE" ;;
+            *) base="" ;;
+          esac
+
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "No base commit to compare with ($EVENT): treating it as an app change."
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed=$(git diff --name-only "$base" "$GITHUB_SHA" -- . \
+            ':(exclude)docs' \
+            ':(exclude)tests/ContractDemo.E2E' \
+            ':(glob,exclude)**/*.md' \
+            ':(exclude)LICENSE')
+          if [ -n "$changed" ]; then
+            echo "App changes since $base:"
+            echo "$changed"
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only docs, Markdown or E2E tests changed since $base: no image, version or deploy."
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-test:
     name: Build and unit test
     runs-on: ubuntu-24.04
@@ -98,7 +152,9 @@ jobs:
 
   image:
     name: Image (build, smoke check, scan, publish)
-    needs: build-test
+    needs: [changes, build-test]
+    # Skipped jobs count as passed for required status checks, so docs-only PRs can merge.
+    if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

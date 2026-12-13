@@ -44,7 +44,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # CI tags each image with its commit SHA. Resolve that tag to its immutable digest
-      # here, once, and deploy by digest from then on.
+      # here, once, and deploy by digest from then on. A commit that changed only docs or
+      # E2E tests has no image (CI-07), so there's nothing to deploy and the deploy is skipped.
       - name: Resolve the digest
         id: digest
         env:
@@ -56,16 +57,23 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "digest=$INPUT_DIGEST" >> "$GITHUB_OUTPUT"
             echo "reason=Manual deploy" >> "$GITHUB_OUTPUT"
-          else
-            digest=$(docker buildx imagetools inspect "ghcr.io/iangchan/contractdemo:$HEAD_SHA" \
-              --format '{{ json .Manifest }}' | jq -r '.digest')
-            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif manifest=$(docker buildx imagetools inspect "ghcr.io/iangchan/contractdemo:$HEAD_SHA" \
+                 --format '{{ json .Manifest }}' 2> "$RUNNER_TEMP/inspect.err"); then
+            echo "digest=$(jq -r '.digest' <<< "$manifest")" >> "$GITHUB_OUTPUT"
             echo "reason=CI passed on main: $CI_RUN_URL" >> "$GITHUB_OUTPUT"
+          elif grep -qi 'not found' "$RUNNER_TEMP/inspect.err"; then
+            echo "::notice::CI published no image for $HEAD_SHA (only docs or E2E tests changed), so dev keeps its current build."
+            echo "digest=" >> "$GITHUB_OUTPUT"
+          else
+            # Any other failure (registry down, auth) must fail loudly, not skip the deploy.
+            cat "$RUNNER_TEMP/inspect.err" >&2
+            exit 1
           fi
 
   deploy:
     name: Deploy
     needs: resolve
+    if: ${{ needs.resolve.outputs.digest != '' }}
     # The ceiling for the called workflow's jobs. Only its record job uses contents: write,
     # to commit the deployment record (DEP-08); the deploy job itself stays read-only.
     permissions:
