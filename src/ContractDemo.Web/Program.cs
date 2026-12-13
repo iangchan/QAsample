@@ -85,13 +85,22 @@ builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Convert
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
     context.ProblemDetails.Extensions["traceId"] = ActorFactory.CorrelationId(context.HttpContext));
 
-// AUTH-06: 10 sign-in attempts per minute per client IP.
+// AUTH-06: sign-in attempts per minute per client IP (the forwarded client address, see
+// below). Generous on purpose: it slows one source trying many accounts, while several
+// people on one network can still sign in. Guessing one account's password is stopped by
+// lockout (AUTH-05), not here.
+var signInPerMinute = builder.Configuration.GetValue("RateLimits:SignInPerMinute", 60);
+if (signInPerMinute < 1)
+{
+    throw new InvalidOperationException("RateLimits:SignInPerMinute must be 1 or more.");
+}
+
 builder.Services.AddRateLimiter(limiter =>
 {
     limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     limiter.AddPolicy(RateLimitPolicies.SignIn, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = signInPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     limiter.OnRejected = async (context, ct) =>
     {
         var problem = ApiExceptionFilter.Problem(context.HttpContext, StatusCodes.Status429TooManyRequests, "rate_limited", "Too many sign-in attempts. Try again in a minute.");

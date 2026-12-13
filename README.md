@@ -193,6 +193,12 @@ npm run test:dev
 
 The setup step resets the test data and signs in once per role; tests reuse those sessions.
 
+Tests named `*.isolated.spec.ts` disturb anything else running against the same environment (the sign-in rate-limit test uses up this machine's allowance for a minute), so normal runs skip them. Run them on their own:
+
+```bash
+TEST_ENV=dev npm run test:isolated
+```
+
 ## Repository layout
 
 ```text

@@ -40,23 +40,32 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
 
-  projects: [
-    /* Resets data and saves one signed-in session per role (tests/auth.setup.ts). */
-    { name: 'setup', testMatch: /.*\.setup\.ts/ },
+  /* *.isolated.spec.ts tests disturb everything else running against the environment (for
+     example by using up the sign-in rate limit), so normal runs skip them. */
+  testIgnore: process.env.ISOLATED ? undefined : /.*\.isolated\.spec\.ts/,
 
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-      dependencies: ['setup'],
-    },
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-      dependencies: ['setup'],
-    },
-    /* WebKit has no Fedora build, so it runs only in CI (Ubuntu). */
-    ...(process.env.CI
-      ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, dependencies: ['setup'] }]
-      : []),
-  ],
+  projects: process.env.ISOLATED
+    ? [
+        /* npm run test:isolated: one browser, one worker, no setup step. */
+        { name: 'isolated', testMatch: /.*\.isolated\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+      ]
+    : [
+        /* Resets data and saves one signed-in session per role (tests/auth.setup.ts). */
+        { name: 'setup', testMatch: /.*\.setup\.ts/ },
+
+        {
+          name: 'chromium',
+          use: { ...devices['Desktop Chrome'] },
+          dependencies: ['setup'],
+        },
+        {
+          name: 'firefox',
+          use: { ...devices['Desktop Firefox'] },
+          dependencies: ['setup'],
+        },
+        /* WebKit has no Fedora build, so it runs only in CI (Ubuntu). */
+        ...(process.env.CI
+          ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, dependencies: ['setup'] }]
+          : []),
+      ],
 });

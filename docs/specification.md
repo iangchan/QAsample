@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.17 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.18 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -446,8 +446,8 @@ stateDiagram-v2
 - **AUTH-02** Web UI uses cookie authentication with an anti-forgery token on every form.
 - **AUTH-03** API uses JWT bearer tokens from `POST /api/v1/auth/token` (username + password), valid for 60 minutes.
 - **AUTH-04** Password policy: minimum 12 characters, can't contain the username.
-- **AUTH-05** Lockout: 5 consecutive failed sign-ins lock the account for 15 minutes.
-- **AUTH-06** Sign-in endpoints are rate-limited to 10 requests per minute per IP. Excess requests return **429**.
+- **AUTH-05** Lockout (per account): 5 consecutive failed sign-ins lock the account for 15 minutes. Demo accounts (DM-01) are exempt: their passwords are public, so lockout protects nothing and would let any visitor lock every other visitor out.
+- **AUTH-06** Rate limit (per client IP): sign-in endpoints accept 60 requests per minute per client IP by default, configurable per environment (`RateLimits__SignInPerMinute`). Excess requests return **429**. It slows one source trying many accounts; several people on one network still fit under it.
 - **AUTH-07** Sign-in failure messages are identical for "unknown user", "wrong password" and "locked out", so they don't reveal which accounts exist.
 
 ### 9.2 REST API (`/api/v1`)
@@ -657,3 +657,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.15 | 2026-12-13 | DEP-04 step 2: migrations sign in with the Azure CLI login only, after a deploy failed on an AWS-hosted runner ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)) |
 | 0.16 | 2026-12-13 | New CI-07: changes to docs, Markdown or E2E tests still run build and unit tests, but build no image, so they get no new version or dev deploy. DEP-01: dev deploys only commits CI published an image for |
 | 0.17 | 2026-12-13 | CI-07 now builds an image only when an image input changes (an allowlist matching the Dockerfile), not for any non-docs change. New CI-08: the version is `0.2.<commits that changed an image input>` instead of `0.1.<CI run number>`. OPS-03: `/version` adds `ciRunNumber` |
+| 0.18 | 2026-12-13 | AUTH-05: demo accounts are exempt from lockout. AUTH-06: the per-IP sign-in limit goes from 10 to 60 per minute and becomes a per-environment setting, so several people on one network (or a test suite) aren't blocked |
