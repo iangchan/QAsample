@@ -200,6 +200,8 @@ Tests named `*.isolated.spec.ts` disturb anything else running against the same 
 TEST_ENV=dev npm run test:isolated
 ```
 
+> **In practice:** the user-management tests were written by an AI assistant and passed, but review found they checked the seed data instead of the app, and covered one example instead of every role and status combination. See [case study 0004](docs/case-studies/0004-reviewing-ai-written-tests.md).
+
 ## Repository layout
 
 ```text
