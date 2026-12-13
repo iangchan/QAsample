@@ -96,18 +96,25 @@ public sealed class DataSeeder(
 
         (string UserName, string DisplayName, string[] Roles, bool Active)[] seed =
         [
+            // SD-01: an active and a deactivated account for every role and for the dual role,
+            // so every combination the user list can show exists. Viewer, Author and Approver
+            // keep two active accounts (the seeded contracts use author2 and approver2) and
+            // add a deactivated "3"; for the others the "2" account is the deactivated one.
             ("viewer1", "Vera Viewer", [Roles.Viewer], true),
             ("viewer2", "Victor Viewer", [Roles.Viewer], true),
+            ("viewer3", "Vince Viewer", [Roles.Viewer], false),
             ("author1", "Ada Author", [Roles.Author], true),
             ("author2", "Arlo Author", [Roles.Author], true),
+            ("author3", "Abby Author", [Roles.Author], false),
             ("reviewer1", "Rosa Reviewer", [Roles.Reviewer], true),
-            ("reviewer2", "Reed Reviewer", [Roles.Reviewer], true),
+            ("reviewer2", "Reed Reviewer", [Roles.Reviewer], false),
             ("approver1", "Amara Approver", [Roles.Approver], true),
             ("approver2", "Abel Approver", [Roles.Approver], true),
+            ("approver3", "Alma Approver", [Roles.Approver], false),
             ("admin1", "Iris Admin", [Roles.Admin], true),
-            ("admin2", "Ivan Admin", [Roles.Admin], true),
+            ("admin2", "Ivan Admin", [Roles.Admin], false),
             ("author.approver", "Dana Dual-Role", [Roles.Author, Roles.Approver], true), // separation-of-duties tests
-            ("inactive.user", "Ina Inactive", [Roles.Author], false),
+            ("author.approver2", "Drew Dual-Role", [Roles.Author, Roles.Approver], false),
         ];
 
         foreach (var (userName, displayName, roles, active) in seed)

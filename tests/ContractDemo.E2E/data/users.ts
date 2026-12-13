@@ -4,9 +4,8 @@ import path from 'node:path';
 export type Role = 'viewer' | 'author' | 'reviewer' | 'approver' | 'admin';
 
 /**
- * One seeded account per role. All seeded accounts share the password in SEED_PASSWORD.
- * Other seeded accounts: viewer2, author2, reviewer2, approver2, admin2,
- * author.approver (two roles) and inactive.user (deactivated).
+ * The active seeded account for each role, which tests sign in as. All seeded accounts share
+ * the password in SEED_PASSWORD. Every seeded account is listed in seededAccounts below.
  */
 export const users: Record<Role, string> = {
   viewer: 'viewer1',
@@ -26,6 +25,29 @@ export const displayNames: Record<Role, string> = {
   approver: 'Amara Approver',
   admin: 'Iris Admin',
 };
+
+/**
+ * Every account the seed creates (DataSeeder.SeedUsersAsync, spec SD-01): an active and a
+ * deactivated account for each role and for Author + Approver. Roles are as the user list
+ * shows them, sorted and comma-separated.
+ */
+export const seededAccounts: { userName: string; roles: string; status: 'Active' | 'Deactivated' }[] = [
+  { userName: 'viewer1', roles: 'Viewer', status: 'Active' },
+  { userName: 'viewer2', roles: 'Viewer', status: 'Active' },
+  { userName: 'viewer3', roles: 'Viewer', status: 'Deactivated' },
+  { userName: 'author1', roles: 'Author', status: 'Active' },
+  { userName: 'author2', roles: 'Author', status: 'Active' },
+  { userName: 'author3', roles: 'Author', status: 'Deactivated' },
+  { userName: 'reviewer1', roles: 'Reviewer', status: 'Active' },
+  { userName: 'reviewer2', roles: 'Reviewer', status: 'Deactivated' },
+  { userName: 'approver1', roles: 'Approver', status: 'Active' },
+  { userName: 'approver2', roles: 'Approver', status: 'Active' },
+  { userName: 'approver3', roles: 'Approver', status: 'Deactivated' },
+  { userName: 'admin1', roles: 'Admin', status: 'Active' },
+  { userName: 'admin2', roles: 'Admin', status: 'Deactivated' },
+  { userName: 'author.approver', roles: 'Approver, Author', status: 'Active' },
+  { userName: 'author.approver2', roles: 'Approver, Author', status: 'Deactivated' },
+];
 
 /** Where the setup step saves each role's signed-in session (gitignored). */
 export function authFile(role: Role): string {

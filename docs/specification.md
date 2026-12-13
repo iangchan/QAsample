@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.18 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.19 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -620,7 +620,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 
 ## 12. Seed data
 
-- **SD-01** Baseline: one organization, two users per role, plus one user holding Author + Approver (for separation-of-duties tests), one deactivated user, and ~30 contracts covering every status and type, including values just below, at and above $50,000.
+- **SD-01** Baseline: one organization; for each role, and for Author + Approver (separation-of-duties tests), at least one active and one deactivated user, so every role and status combination exists. Viewer, Author and Approver have two active users and a deactivated "3" (`viewer3`, `author3`, `approver3`); Reviewer, Admin and Author + Approver have one active user and a deactivated "2" (`reviewer2`, `admin2`, `author.approver2`); and ~30 contracts covering every status and type, including values just below, at and above $50,000.
 - **SD-02** Named scenarios: `expiring-contracts` (contracts at each BR-08 boundary relative to the current clock), `large-dataset` (5,000 contracts for load and pagination tests).
 - **SD-03** Seed passwords for dev/QA live in the repo's example config, never real credentials. Prod demo credentials are set from Key Vault.
 
@@ -658,3 +658,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.16 | 2026-12-13 | New CI-07: changes to docs, Markdown or E2E tests still run build and unit tests, but build no image, so they get no new version or dev deploy. DEP-01: dev deploys only commits CI published an image for |
 | 0.17 | 2026-12-13 | CI-07 now builds an image only when an image input changes (an allowlist matching the Dockerfile), not for any non-docs change. New CI-08: the version is `0.2.<commits that changed an image input>` instead of `0.1.<CI run number>`. OPS-03: `/version` adds `ciRunNumber` |
 | 0.18 | 2026-12-13 | AUTH-05: demo accounts are exempt from lockout. AUTH-06: the per-IP sign-in limit goes from 10 to 60 per minute and becomes a per-environment setting, so several people on one network (or a test suite) aren't blocked |
+| 0.19 | 2026-12-13 | SD-01: an active and a deactivated seeded user for every role and for Author + Approver. New deactivated `viewer3`, `author3`, `approver3` and `author.approver2`; `reviewer2` and `admin2` are now deactivated; `inactive.user` is gone |

@@ -37,7 +37,8 @@ test.describe('Account lockout (AUTH-05)', () => {
   });
 
   test('never locks a demo account, whose password is public', async ({ browser, baseURL }) => {
-    // viewer2 is a seeded demo account (DM-01) that no other test signs in as.
+    // viewer2 is a seeded demo account (DM-01) that no other test signs in as, so locking it
+    // (until the demo exemption works) disturbs nothing; the setup step's reset clears it.
     const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     const login = new LoginPage(page);

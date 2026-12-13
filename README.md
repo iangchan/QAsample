@@ -73,15 +73,16 @@ Then open http://localhost:8080. The database is migrated and seeded on first st
 
 All seeded users share the local password `LocalOnly-Pa55phrase!`. It's defined in [compose.yaml](compose.yaml) and is local-only.
 
-| User | Roles |
-|---|---|
-| `viewer1`, `viewer2` | Viewer |
-| `author1`, `author2` | Author |
-| `reviewer1`, `reviewer2` | Reviewer |
-| `approver1`, `approver2` | Approver |
-| `admin1`, `admin2` | Admin |
-| `author.approver` | Author + Approver (for separation-of-duties tests) |
-| `inactive.user` | Author, deactivated |
+Each role has an active account you can sign in as, and a deactivated one (it can't sign in), so every role and status combination exists.
+
+| Roles | Active | Deactivated |
+|---|---|---|
+| Viewer | `viewer1`, `viewer2` | `viewer3` |
+| Author | `author1`, `author2` | `author3` |
+| Reviewer | `reviewer1` | `reviewer2` |
+| Approver | `approver1`, `approver2` | `approver3` |
+| Admin | `admin1` | `admin2` |
+| Author + Approver (for separation-of-duties tests) | `author.approver` | `author.approver2` |
 
 ### API quick start
 

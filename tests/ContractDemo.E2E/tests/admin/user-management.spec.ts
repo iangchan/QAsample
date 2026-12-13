@@ -1,7 +1,7 @@
 import { type Browser } from '@playwright/test';
 import { test, expect } from '@fixtures/test';
 import { newUser, type NewUserData } from '@data/newUser';
-import { authFile, users } from '@data/users';
+import { authFile, seededAccounts, users } from '@data/users';
 import { DashboardPage } from '@pages/DashboardPage';
 import { LoginPage } from '@pages/LoginPage';
 import { type NewUserPage } from '@pages/admin/NewUserPage';
@@ -10,10 +10,10 @@ import { type UserListPage } from '@pages/admin/UserListPage';
 /**
  * Admin › Users (spec §3, RB-01, RB-05, RB-07, DM-02, AUTH-04).
  *
- * The tests check what the app does, not what the seed data happens to contain: every user
- * a test asserts on is one it created with newUser(), which also keeps the tests
- * parallel-safe and repeatable. Seeded accounts appear only as the actors (admin1 signed
- * in, a non-admin for access checks), and in DM-02, which is about seeded demo accounts.
+ * Tests that change users work on ones they create with newUser(), which keeps them
+ * parallel-safe and repeatable; seeded accounts are never changed. The seed is read where
+ * it's the point: the list test uses its matrix of every role and status (SD-01), and DM-02
+ * is about the seeded demo accounts.
  */
 test.use({ storageState: authFile('admin') });
 
@@ -35,20 +35,17 @@ async function signInElsewhere(browser: Browser, baseURL: string | undefined, us
 }
 
 test.describe('User list', () => {
-  test("shows each user's roles and status as they change", async ({ newUserPage, userListPage, userEditPage }) => {
-    const user = newUser(['Author', 'Approver']);
-    await createUser(newUserPage, userListPage, user);
-
-    await expect(userListPage.heading).toBeVisible();
-    await expect(userListPage.roles(user.userName)).toHaveText('Approver, Author');
-    await expect(userListPage.status(user.userName)).toHaveText('Active');
-
-    await userListPage.open(user.userName);
-    await userEditPage.toggleActive.click();
-    await expect(userEditPage.flashSuccess).toHaveText('User deactivated.');
-
+  // Every role and status combination is displayed correctly. The seed holds an active and
+  // a deactivated account for each role and for Author + Approver (SD-01). How the list
+  // follows a change of status is the RB-07 test's job.
+  test('shows every role and status combination', async ({ userListPage }) => {
     await userListPage.goto();
-    await expect(userListPage.status(user.userName)).toHaveText('Deactivated');
+    await expect(userListPage.heading).toBeVisible();
+
+    for (const account of seededAccounts) {
+      await expect.soft(userListPage.roles(account.userName), `${account.userName} roles`).toHaveText(account.roles);
+      await expect.soft(userListPage.status(account.userName), `${account.userName} status`).toHaveText(account.status);
+    }
   });
 
   test('is closed to anyone who is not an Admin (RB-03)', async ({ browser, baseURL }) => {
@@ -174,7 +171,7 @@ test.describe('Edit user', () => {
   });
 
   test("demo accounts can't be changed (DM-02)", async ({ userListPage, userEditPage }) => {
-    // Read-only check: viewer2 is a seeded demo account that no other test signs in as.
+    // Read-only check on a seeded demo account (DM-01).
     await userListPage.goto();
     await userListPage.open('viewer2');
 
@@ -188,19 +185,29 @@ test.describe('Deactivate user (RB-07)', () => {
   test("a deactivated user can't sign in, and can again once reactivated", async ({ newUserPage, userListPage, userEditPage, browser, baseURL }) => {
     const user = newUser(['Viewer']);
     await createUser(newUserPage, userListPage, user);
-    await userListPage.open(user.userName);
+    await expect(userListPage.status(user.userName)).toHaveText('Active');
 
+    // Deactivate: the user page and the user list both show it, and sign-in is refused.
+    await userListPage.open(user.userName);
     await userEditPage.toggleActive.click();
     await expect(userEditPage.flashSuccess).toHaveText('User deactivated.');
     await expect(userEditPage.status).toHaveText('Deactivated');
+
+    await userListPage.goto();
+    await expect(userListPage.status(user.userName)).toHaveText('Deactivated');
 
     const blocked = await signInElsewhere(browser, baseURL, user);
     await expect(blocked.login.error).toBeVisible();
     await blocked.context.close();
 
+    // Reactivate: both pages show Active again, and sign-in works.
+    await userListPage.open(user.userName);
     await userEditPage.toggleActive.click();
     await expect(userEditPage.flashSuccess).toHaveText('User reactivated.');
     await expect(userEditPage.status).toHaveText('Active');
+
+    await userListPage.goto();
+    await expect(userListPage.status(user.userName)).toHaveText('Active');
 
     const allowed = await signInElsewhere(browser, baseURL, user);
     await expect(allowed.dashboard.nav.currentUser).toHaveText(user.displayName);
