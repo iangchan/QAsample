@@ -173,8 +173,8 @@
             {
                 <form method="post" asp-action="Renew" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="renew-date" class="form-label small">New end date</label>
-                    <input id="renew-date" name="newEndDate" type="date" class="form-control mb-2" value="@Fmt.Date(c.EndDate.AddYears(1))" data-testid="renew-date" />
+                    <label for="renew-date" class="form-label small">New end date (YYYY-MM-DD)</label>
+                    <input id="renew-date" name="newEndDate" class="form-control mb-2" value="@Fmt.Date(c.EndDate.AddYears(1))" @Fmt.DateInputAttributes data-testid="renew-date" />
                     <button type="submit" class="btn btn-primary w-100" data-testid="action-renew">Renew</button>
                 </form>
             }

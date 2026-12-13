@@ -11,6 +11,7 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
 {
     public async Task<IActionResult> Index([FromQuery] ContractFilter filter, CancellationToken ct)
     {
+        filter.ApplyStatusChanges();
         PagedResult<Contract> result;
         try
         {

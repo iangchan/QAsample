@@ -9,7 +9,11 @@ export class ContractListPage extends Layout {
   readonly heading: Locator;
   readonly newContractButton: Locator;
   readonly search: Locator;
-  readonly statusFilter: Locator;
+  /** "Add a status…" dropdown, its + button, and the selected statuses listed beside it. */
+  readonly statusPicker: Locator;
+  readonly addStatusButton: Locator;
+  readonly selectedStatuses: Locator;
+  readonly anyStatus: Locator;
   readonly counterpartyFilter: Locator;
   readonly ownerFilter: Locator;
   readonly queueFilter: Locator;
@@ -31,7 +35,10 @@ export class ContractListPage extends Layout {
     this.heading = page.getByRole('heading', { name: 'Contracts' });
     this.newContractButton = page.getByTestId('new-contract');
     this.search = page.getByTestId('filter-q');
-    this.statusFilter = page.getByTestId('filter-status');
+    this.statusPicker = page.getByTestId('filter-status-add');
+    this.addStatusButton = page.getByTestId('filter-status-add-button');
+    this.selectedStatuses = page.getByTestId('filter-status-chip');
+    this.anyStatus = page.getByTestId('filter-status-any');
     this.counterpartyFilter = page.getByTestId('filter-counterparty');
     this.ownerFilter = page.getByTestId('filter-owner');
     this.queueFilter = page.getByTestId('filter-queue');
@@ -57,6 +64,27 @@ export class ContractListPage extends Layout {
   /** One column's text in every listed row, e.g. 'contract-status' or 'contract-end'. */
   async column(testId: string): Promise<string[]> {
     return this.rows.getByTestId(testId).allTextContents().then((texts) => texts.map((t) => t.trim()));
+  }
+
+  /** Picks a status (by its label, e.g. 'Pending approval') and presses +. */
+  async addStatus(label: string): Promise<void> {
+    await this.statusPicker.selectOption({ label });
+    await this.addStatusButton.click();
+  }
+
+  /** A selected status's entry beside the picker. */
+  selectedStatus(label: string): Locator {
+    return this.selectedStatuses.filter({ hasText: label });
+  }
+
+  /** Presses × on a selected status. */
+  async removeStatus(label: string): Promise<void> {
+    await this.selectedStatus(label).getByRole('button', { name: `Remove ${label}` }).click();
+  }
+
+  /** Every date input on the page. */
+  get dateInputs(): Locator[] {
+    return [this.startFrom, this.startTo, this.endFrom, this.endTo];
   }
 
   async searchFor(text: string): Promise<void> {

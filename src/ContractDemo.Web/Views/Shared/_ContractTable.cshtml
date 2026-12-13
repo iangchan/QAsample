@@ -29,7 +29,7 @@ else
                         <td>@c.Title</td>
                         <td>@c.CounterpartyName</td>
                         <td class="text-end">@Fmt.Money(c.Value)</td>
-                        <td>@Fmt.Date(c.EndDate)</td>
+                        <td class="text-nowrap">@Fmt.Date(c.EndDate)</td>
                         <td><span class="badge @Fmt.StatusBadge(c.Status)" data-testid="contract-status">@Fmt.Words(c.Status)</span></td>
                     </tr>
                 }

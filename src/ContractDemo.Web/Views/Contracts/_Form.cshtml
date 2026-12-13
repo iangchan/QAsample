@@ -30,12 +30,12 @@
     </div>
     <div class="col-md-3">
         <label asp-for="StartDate" class="form-label"></label>
-        <input asp-for="StartDate" class="form-control" type="date" data-testid="field-start-date" />
+        <input asp-for="StartDate" asp-format="{0:yyyy-MM-dd}" class="form-control" type="text" inputmode="numeric" pattern="@Fmt.DatePattern" placeholder="YYYY-MM-DD" maxlength="10" autocomplete="off" title="@Fmt.DateTitle" data-testid="field-start-date" />
         <span asp-validation-for="StartDate" class="small" data-testid="error-start-date"></span>
     </div>
     <div class="col-md-3">
         <label asp-for="EndDate" class="form-label"></label>
-        <input asp-for="EndDate" class="form-control" type="date" data-testid="field-end-date" />
+        <input asp-for="EndDate" asp-format="{0:yyyy-MM-dd}" class="form-control" type="text" inputmode="numeric" pattern="@Fmt.DatePattern" placeholder="YYYY-MM-DD" maxlength="10" autocomplete="off" title="@Fmt.DateTitle" data-testid="field-end-date" />
         <span asp-validation-for="EndDate" class="small" data-testid="error-end-date"></span>
     </div>
     <div class="col-md-3">

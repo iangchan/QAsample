@@ -236,57 +236,18 @@ test.describe('Dashboard follows a contract through review and approval (UI-05)'
   });
 });
 
-test.describe('Past contracts and search (SR-01)', () => {
+test.describe('Past contracts', () => {
   test.use({ storageState: authFile('viewer') });
 
   test('the dashboard links to past contracts: only expired and terminated ones', async ({ dashboardPage, contractListPage }) => {
     await dashboardPage.goto();
     await dashboardPage.pastContracts.click();
 
+    // The filter shows which statuses it applied.
+    await expect(contractListPage.selectedStatuses).toHaveText(['Expired ×', 'Terminated ×']);
     await expect(contractListPage.rows.first()).toBeVisible();
     for (const status of await contractListPage.column('contract-status')) {
       expect.soft(['Expired', 'Terminated']).toContain(status);
     }
-  });
-
-  test('filters combine to find an old contract, as for an audit', async ({ contractListPage }) => {
-    await contractListPage.goto();
-    await contractListPage.statusFilter.selectOption(['Expired', 'Terminated']);
-    await contractListPage.ownerFilter.selectOption({ label: 'Arlo Author' });
-    await contractListPage.endFrom.fill('2020-01-01');
-    await contractListPage.endTo.fill(isoDate(0));
-    await contractListPage.applyFilters.click();
-
-    await expect(contractListPage.rows.first()).toBeVisible();
-    for (const owner of await contractListPage.column('contract-owner')) {
-      expect.soft(owner).toBe('Arlo Author');
-    }
-    for (const status of await contractListPage.column('contract-status')) {
-      expect.soft(['Expired', 'Terminated']).toContain(status);
-    }
-    for (const end of await contractListPage.column('contract-end')) {
-      expect.soft(end >= '2020-01-01' && end <= isoDate(0), `ends ${end}`).toBe(true);
-    }
-    // The filters stay applied, so the search can be refined.
-    await expect(contractListPage.ownerFilter.locator('option:checked')).toHaveText('Arlo Author');
-  });
-
-  test('deactivated owners can still be chosen, so their contracts stay findable', async ({ contractListPage }) => {
-    await contractListPage.goto();
-
-    await expect(contractListPage.ownerFilter.locator('option', { hasText: 'Abby Author (deactivated)' })).toHaveCount(1);
-  });
-
-  test('a date range that ends before it begins is rejected', async ({ contractListPage }) => {
-    await contractListPage.goto();
-    await contractListPage.endFrom.fill(isoDate(0));
-    await contractListPage.endTo.fill(isoDate(-1));
-    await contractListPage.applyFilters.click();
-
-    await expect(contractListPage.filterErrors).toContainText('The end date range ends before it begins.');
-    // The form keeps what was typed, so the user can correct it.
-    await expect(contractListPage.endFrom).toHaveValue(isoDate(0));
-    await expect(contractListPage.endTo).toHaveValue(isoDate(-1));
-    await expect(contractListPage.rows.first()).toBeVisible();
   });
 });

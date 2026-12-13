@@ -16,8 +16,20 @@ public static partial class Fmt
 
     public static string Date(DateOnly? date) => date is { } d ? Date(d) : "—";
 
-    /// <summary>The value for an &lt;input type="date"&gt;: yyyy-MM-dd, or empty.</summary>
+    /// <summary>The value for a date input: yyyy-MM-dd, or empty.</summary>
     public static string Iso(DateOnly? date) => date is { } d ? Date(d) : string.Empty;
+
+    /// <summary>
+    /// Pattern and hint for date inputs (UI-06). Dates are typed as YYYY-MM-DD, the same as
+    /// they're displayed, instead of a native date picker that shows the browser's locale format.
+    /// </summary>
+    public const string DatePattern = @"\d{4}-\d{2}-\d{2}";
+
+    public const string DateTitle = "Use YYYY-MM-DD, for example 2026-12-13";
+
+    /// <summary>The attributes of a plain (non tag-helper) date input, for views.</summary>
+    public static readonly Microsoft.AspNetCore.Html.HtmlString DateInputAttributes = new(
+        $"type=\"text\" inputmode=\"numeric\" pattern=\"{DatePattern}\" placeholder=\"YYYY-MM-DD\" maxlength=\"10\" autocomplete=\"off\" title=\"{DateTitle}\"");
 
     public static string Time(DateTimeOffset time) => time.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
 

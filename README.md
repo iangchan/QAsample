@@ -201,6 +201,8 @@ TEST_ENV=dev npm run test:isolated
 ```
 
 > **In practice:** the user-management tests were written by an AI assistant and passed, but review found they checked the seed data instead of the app, and covered one example instead of every role and status combination. See [case study 0004](docs/case-studies/0004-reviewing-ai-written-tests.md).
+>
+> Using the contract list by hand after its tests passed showed the status filter hid its selections and needed Ctrl/Shift, and date filters used a different format from the table. Both are now spec rules with tests. See [case study 0005](docs/case-studies/0005-status-filter-redesign-from-exploratory-testing.md).
 
 ## Repository layout
 

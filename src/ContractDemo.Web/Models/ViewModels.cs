@@ -99,6 +99,31 @@ public sealed class ContractFilter
 {
     public List<ContractStatus> Status { get; set; } = [];
 
+    /// <summary>The status picked in the "Add a status" dropdown, added when the form is submitted (the + button).</summary>
+    public ContractStatus? AddStatus { get; set; }
+
+    /// <summary>A selected status's × button: removes it.</summary>
+    public ContractStatus? RemoveStatus { get; set; }
+
+    /// <summary>Applies the + and × buttons to <see cref="Status"/>. Changing the statuses goes back to page 1.</summary>
+    public void ApplyStatusChanges()
+    {
+        Status = Status.Distinct().ToList();
+        if (AddStatus is { } add && !Status.Contains(add))
+        {
+            Status.Add(add);
+            Page = 1;
+        }
+
+        if (RemoveStatus is { } remove && Status.Remove(remove))
+        {
+            Page = 1;
+        }
+
+        AddStatus = null;
+        RemoveStatus = null;
+    }
+
     public ContractType? Type { get; set; }
 
     public string? Q { get; set; }

@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.21 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.22 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -421,7 +421,7 @@ stateDiagram-v2
 
 ## 7. Search and listing
 
-- **SR-01** The contract list supports filters: status (multi-select), contract type, counterparty (contains, case-insensitive), value range, start/end date ranges, owner (deactivated owners included, so past contracts stay findable for audits), expiring soon, and in the web UI "Needs my action" (UI-05). A range whose start is after its end is rejected.
+- **SR-01** The contract list supports filters: status (multi-select), contract type, counterparty (contains, case-insensitive), value range, start/end date ranges, owner (deactivated owners included, so past contracts stay findable for audits), expiring soon, and in the web UI "Needs my action" (UI-05). A range whose start is after its end is rejected. In the web UI, statuses are added one at a time from a dropdown with a + button, and the selected ones are listed beside it, each with × to remove it, so it's always visible which are selected and no modifier keys are needed.
 - **SR-02** Free-text search `q` matches reference number (exact or prefix) and title/counterparty (contains).
 - **SR-03** Sort by reference number, title, counterparty, value, start date, end date, status. Default sort is `UpdatedAt` descending.
 - **SR-04** Pagination: `page` (≥ 1, default 1) and `pageSize` (1–100, default 20). Out-of-range values return **400**. Responses include `totalCount`, `page`, `pageSize`, `totalPages`.
@@ -510,6 +510,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 - **UI-03** Responsive down to 375 px width.
 - **UI-04** Every page shows a footer with environment name and version (e.g. `QA · 1.4.0 · a1b2c3d`), except that prod shows the version only.
 - **UI-05** **Waiting on me.** A contract waits on a user when they can act on it now: their own drafts (Author); contracts in review that they don't own (Reviewer, BR-01); contracts pending approval that they don't own, didn't forward, and haven't decided this round (Approver, BR-01, BR-02, BR-04). The dashboard shows the total across the user's roles, and each list shows its first 5 with its total and a "View all" link to the contract list filtered to that list (the "Needs my action" filter). A list never hides work silently: when it shows fewer than its total, it says so.
+- **UI-06** Every date is shown and entered as `YYYY-MM-DD` (ISO 8601). Date inputs are text fields with that pattern and placeholder, not the browser's native date picker, whose format follows the browser's locale.
 
 ---
 
@@ -663,3 +664,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.19 | 2026-12-13 | SD-01: an active and a deactivated seeded user for every role and for Author + Approver. New deactivated `viewer3`, `author3`, `approver3` and `author.approver2`; `reviewer2` and `admin2` are now deactivated; `inactive.user` is gone |
 | 0.20 | 2026-12-13 | AUTH-08 (new): email addresses must be on a dotted domain. DM-02: every seeded account is a demo account. Both fix bugs the E2E tests found (case study 0002) |
 | 0.21 | 2026-12-13 | UI-05 (new): the dashboard counts the contracts waiting on the user, and each list shows its total and a "View all" link instead of silently showing only 5; the dashboard links to all and to past contracts. SR-01: the web contract list gets counterparty, value, date range, owner and "Needs my action" filters, for finding old contracts in an audit |
+| 0.22 | 2026-12-13 | SR-01: the web status filter becomes a dropdown with + and a list of selected statuses, replacing a multi-select box that hid its selections and needed Ctrl/Shift (case study 0005). UI-06 (new): every date is shown and entered as YYYY-MM-DD |
