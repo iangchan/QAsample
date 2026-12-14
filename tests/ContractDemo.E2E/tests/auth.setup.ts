@@ -1,6 +1,6 @@
 import { test as setup, expect } from '@fixtures/test';
-import { authFile, extraSessions, roles, userNameOf, type SavedSession } from '@data/users';
-import { requireEnv } from '@helpers/env';
+import { savedSessions } from '@data/users';
+import { saveSession } from '@helpers/sessions';
 
 /**
  * Runs once before the browser projects (see `dependencies` in playwright.config.ts).
@@ -22,12 +22,8 @@ setup('reset test data', async ({ request, testHooks }) => {
   await testHooks.reset();
 });
 
-for (const session of [...roles, ...(Object.keys(extraSessions) as SavedSession[])]) {
-  setup(`sign in as ${session}`, async ({ page, loginPage }) => {
-    await loginPage.goto();
-    await loginPage.signIn(userNameOf(session), requireEnv('SEED_PASSWORD'));
-    await expect(loginPage.nav.currentUser).toBeVisible();
-
-    await page.context().storageState({ path: authFile(session) });
+for (const session of savedSessions) {
+  setup(`sign in as ${session}`, async ({ browser, baseURL }) => {
+    await saveSession(browser, baseURL, session);
   });
 }

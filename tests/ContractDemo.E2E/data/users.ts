@@ -62,6 +62,9 @@ export const extraSessions = {
 
 export type SavedSession = Role | keyof typeof extraSessions;
 
+/** Every session the setup step saves: one per role, plus the extras above. */
+export const savedSessions: SavedSession[] = [...roles, ...(Object.keys(extraSessions) as SavedSession[])];
+
 /** The user name behind a saved session. */
 export function userNameOf(session: SavedSession): string {
   return session in extraSessions ? extraSessions[session as keyof typeof extraSessions] : users[session as Role];

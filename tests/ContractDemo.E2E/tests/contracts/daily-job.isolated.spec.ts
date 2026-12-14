@@ -1,11 +1,11 @@
 import { type APIRequestContext } from '@playwright/test';
 import { test, expect } from '@fixtures/test';
 import { addDays, isoDate, newContract } from '@data/newContract';
-import { environment } from '@data/environment';
-import { users } from '@data/users';
+import { baseURL } from '@data/environment';
+import { savedSessions, users } from '@data/users';
 import { type Contract, ContractsApi, type ContractInput } from '@helpers/contractsApi';
 import { requireEnv } from '@helpers/env';
-import { closeAll, signInAs, type Session } from '@helpers/sessions';
+import { closeAll, saveSession, signInAs, type Session } from '@helpers/sessions';
 import { TestHooks } from '@helpers/testHooks';
 import { ContractDetailsPage } from '@pages/ContractDetailsPage';
 import { NotificationsPage } from '@pages/NotificationsPage';
@@ -22,7 +22,6 @@ import { NotificationsPage } from '@pages/NotificationsPage';
 
 test.describe.configure({ mode: 'serial' });
 
-const baseURL = process.env.BASE_URL ?? environment.baseURL;
 const password = () => requireEnv('SEED_PASSWORD');
 
 let request: APIRequestContext;
@@ -43,6 +42,12 @@ test.beforeAll(async ({ playwright, browser }, testInfo) => {
 
   await hooks.resetClock();
   await hooks.reset();
+
+  // The reset re-created every user, which signed out the sessions auth.setup.ts saved. Save
+  // them again, so specs run afterwards without setup (UI mode, a single spec) still work.
+  for (const session of savedSessions) {
+    await saveSession(browser, baseURL, session);
+  }
 
   // Signed in once for the whole file, to stay well inside the sign-in limit.
   api = {

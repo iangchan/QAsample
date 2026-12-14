@@ -1,7 +1,7 @@
 # Case study 0006: the validation tests an AI didn't write
 
-> **Date:** 2026-12-13 · **Status:** tests and fixes committed and passing locally; not yet run against dev
-> **Evidence:** the specs named below, under [tests/ContractDemo.E2E/tests](../../tests/ContractDemo.E2E/tests)
+> **Date:** 2026-12-13 · **Status:** fixed in `e2f2c1d`, deployed to dev as 0.2.14; full suite passing on dev
+> **Evidence:** the tests and fixes, [`e2f2c1d`](https://github.com/iangchan/QAsample/commit/e2f2c1d) · the deploy, [run 49179439537](https://github.com/iangchan/QAsample/actions/runs/49179439537) · the specs named below, under [tests/ContractDemo.E2E/tests](../../tests/ContractDemo.E2E/tests)
 
 ## Summary
 
@@ -66,6 +66,11 @@ The sign-in tests also compare the wrong-password message with the unknown-user 
 ## Outcome
 
 The full suite runs in Chromium and Firefox against the local stack: **346 passed, 2 skipped** (both skips are unrelated and expected). That's up from 154 passed before validation was covered. The 185 unit tests pass. The spec is at v0.23, with the user field rules written down in §4.2.
+
+`e2f2c1d` passed CI and was deployed to dev as 0.2.14 by [deploy run 49179439537](https://github.com/iangchan/QAsample/actions/runs/49179439537). Against dev:
+
+- **Full suite, Chromium and Firefox: 348 passed, none skipped.** The deployed-footer check, skipped locally, runs there.
+- **Isolated suite: 6 passed.** This includes the daily-job tests (activation, expiring soon, expiry, auto-renewal and the 10-year cap), their first run on dev.
 
 ## What this demonstrates
 

@@ -1,6 +1,7 @@
 import { type Browser, type BrowserContext, type Page, expect } from '@playwright/test';
 import { type NewUserData } from '@data/newUser';
-import { authFile, type SavedSession } from '@data/users';
+import { authFile, type SavedSession, userNameOf } from '@data/users';
+import { requireEnv } from '@helpers/env';
 import { NewUserPage } from '@pages/admin/NewUserPage';
 import { LoginPage } from '@pages/LoginPage';
 
@@ -26,6 +27,17 @@ export async function signInAs(browser: Browser, baseURL: string | undefined, us
   await login.signIn(userName, password);
   await expect(login.nav.currentUser, `signed in as ${userName}`).toBeVisible();
   return { context, page };
+}
+
+/**
+ * Signs a seeded account in through the UI and saves the session for the other tests to reuse
+ * (sessionAs). Used by the setup step, and again by anything that resets the data afterwards:
+ * a reset re-creates every user with a new security stamp, which signs out every saved session.
+ */
+export async function saveSession(browser: Browser, baseURL: string | undefined, saved: SavedSession): Promise<void> {
+  const { context } = await signInAs(browser, baseURL, userNameOf(saved), requireEnv('SEED_PASSWORD'));
+  await context.storageState({ path: authFile(saved) });
+  await context.close();
 }
 
 /** Creates a user through the admin UI, in a throwaway admin context. */
