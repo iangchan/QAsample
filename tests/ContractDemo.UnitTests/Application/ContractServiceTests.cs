@@ -71,6 +71,18 @@ public sealed class ContractServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "AU-02")]
+    public async Task AuditEntries_NameStatusesAndTypes_RatherThanNumberThem()
+    {
+        var contract = await _service.CreateAsync(Actors.Author(), Details(), Ct);
+        await _service.SubmitAsync(Actors.Author(), contract.Id, null, Ct);
+
+        Assert.Contains("\"Status\":\"Draft\"", _audit.Entries[0].Changes, StringComparison.Ordinal);
+        Assert.Contains("\"ContractType\":\"Services\"", _audit.Entries[0].Changes, StringComparison.Ordinal);
+        Assert.Equal("{\"from\":\"Draft\",\"to\":\"InReview\"}", _audit.Entries[1].Changes);
+    }
+
+    [Fact]
     [Trait("Requirement", "AU-01")]
     public async Task Update_AuditsOnlyTheFieldsThatChanged()
     {

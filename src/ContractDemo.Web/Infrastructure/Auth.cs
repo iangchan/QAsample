@@ -100,19 +100,33 @@ public sealed class TokenService(JwtOptions options, UserManager<AppUser> users)
     }
 }
 
-/// <summary>Records sign-in attempts in the audit trail (AU-01) without ever logging the password (AU-04).</summary>
-public sealed class SignInAuditor(AuditWriter audit, IUnitOfWork unitOfWork)
+/// <summary>
+/// Records sign-in attempts on real accounts in the audit trail (AU-01) without ever logging the
+/// password (AU-04). What was typed in the user name box is never stored: someone who types their
+/// password there by mistake would otherwise leave it in the log for every Admin to read. An entry
+/// records the matched account's own user name.
+///
+/// An attempt that matches no account isn't about anyone, so it goes to the application logs
+/// (without the typed text), not the audit trail.
+/// </summary>
+public sealed class SignInAuditor(AuditWriter audit, IUnitOfWork unitOfWork, ILogger<SignInAuditor> logger)
 {
-    public async Task RecordAsync(HttpContext context, string attemptedUserName, AppUser? user, SignInResult result)
+    public async Task RecordAsync(HttpContext context, AppUser? user, SignInResult result)
     {
+        if (user is null)
+        {
+            logger.LogInformation("Sign-in failed: the user name matches no account");
+            return;
+        }
+
         var actor = new Actor(
-            user?.Id,
-            user?.DisplayName ?? "Anonymous",
-            user?.OrganizationId ?? Organization.DefaultId,
+            user.Id,
+            user.DisplayName,
+            user.OrganizationId,
             new HashSet<string>(StringComparer.Ordinal),
             ActorFactory.CorrelationId(context));
-        var entityId = user?.Id ?? "unknown";
-        var details = new { userName = attemptedUserName.Length > 100 ? attemptedUserName[..100] : attemptedUserName };
+        var entityId = user.Id;
+        var details = new { userName = user.UserName };
 
         if (result.Succeeded)
         {

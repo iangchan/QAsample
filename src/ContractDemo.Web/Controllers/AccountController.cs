@@ -39,7 +39,7 @@ public sealed class AccountController(SignInManager<AppUser> signIn, UserManager
         var result = user is null
             ? Microsoft.AspNetCore.Identity.SignInResult.Failed
             : await signIn.PasswordSignInAsync(user, model.Password, isPersistent: false, lockoutOnFailure: !user.IsDemoAccount); // AUTH-05
-        await auditor.RecordAsync(HttpContext, model.UserName, user, result);
+        await auditor.RecordAsync(HttpContext, user, result);
 
         if (!result.Succeeded)
         {

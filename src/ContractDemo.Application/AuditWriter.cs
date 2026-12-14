@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ContractDemo.Domain;
 
 namespace ContractDemo.Application;
@@ -7,7 +8,11 @@ namespace ContractDemo.Application;
 /// <summary>Builds audit entries (spec §8). Entries are saved in the same unit of work as the change they describe.</summary>
 public sealed class AuditWriter(IAuditRepository audit, IClock clock)
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
+    /// <summary>
+    /// Statuses, contract types and other enums are written by name (AU-02): readable to an
+    /// Admin, and still right if the enum is ever reordered, which numbers wouldn't be.
+    /// </summary>
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false, Converters = { new JsonStringEnumConverter() } };
 
     public void Record(Actor actor, string action, string entityType, string entityId, object? changes = null)
     {

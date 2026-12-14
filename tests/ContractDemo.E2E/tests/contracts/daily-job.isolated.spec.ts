@@ -153,7 +153,12 @@ test('a contract with no renewal expires the day after its end date, and the own
   await expect((await details(ui.owner, contract)).status, 'on its end date').toHaveText('Active');
 
   await runJobOn(addDays(day0, 6));
-  await expect((await details(ui.owner, contract)).status, 'the day after').toHaveText('Expired');
+  const page = await details(ui.owner, contract);
+  await expect(page.status, 'the day after').toHaveText('Expired');
+  // Recorded by the job itself, with no user as the actor (JOB-04, AU-01).
+  const expired = (await api.owner.history(contract)).find((e) => e.action === 'contract.expired');
+  expect(expired?.actorUserId).toBeNull();
+  expect(expired?.changes ? JSON.parse(expired.changes) : null).toEqual({ from: 'Active', to: 'Expired' });
   await expect((await inbox(ui.owner)).about(contract.referenceNumber, 'contract.expired')).toHaveText(new RegExp(`${contract.referenceNumber} has expired\\.`));
   // Expired is final (LC-13).
   await expect((await details(ui.approver, contract)).noActions).toBeVisible();

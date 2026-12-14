@@ -18,6 +18,20 @@ export type ContractInput = {
 
 export type Contract = { id: string; referenceNumber: string; status: string };
 
+/** One entry of a contract's history (GET /api/v1/contracts/{id}/audit), oldest first. */
+export type AuditEntry = {
+  id: number;
+  timestamp: string;
+  actorUserId: string | null;
+  actorDisplayName: string;
+  action: string;
+  /** JSON text, as stored (AU-02). */
+  changes: string | null;
+  correlationId: string;
+};
+
+export type Page<T> = { items: T[]; totalCount: number; page: number; pageSize: number; totalPages: number };
+
 /**
  * Arranges contract data through the REST API (spec §9.2), signed in as one user.
  * UI tests use it to get a contract into the state they need without driving every form;
@@ -87,6 +101,35 @@ export class ContractsApi {
 
   async terminate(contract: Contract, reason: string): Promise<Contract> {
     return this.transition(contract, 'terminate', { reason });
+  }
+
+  /** Replaces a draft's details (PUT, with the If-Match its GET returns, CT-05). */
+  async update(contract: Contract, input: ContractInput): Promise<Contract> {
+    const current = await this.request.get(`/api/v1/contracts/${contract.id}`, { headers: this.headers });
+    await expect(current, `GET ${contract.referenceNumber}`).toBeOK();
+    const response = await this.request.put(`/api/v1/contracts/${contract.id}`, {
+      headers: { ...this.headers, 'If-Match': current.headers()['etag'] },
+      data: input,
+    });
+    await expect(response, `PUT ${contract.referenceNumber}`).toBeOK();
+    return (await response.json()) as Contract;
+  }
+
+  async delete(contract: Contract): Promise<void> {
+    const response = await this.request.delete(`/api/v1/contracts/${contract.id}`, { headers: this.headers });
+    await expect(response, `DELETE ${contract.referenceNumber}`).toBeOK();
+  }
+
+  /** The contract's history, oldest first. */
+  async history(contract: Contract): Promise<AuditEntry[]> {
+    const response = await this.send('GET', `/api/v1/contracts/${contract.id}/audit`);
+    await expect(response, `GET history of ${contract.referenceNumber}`).toBeOK();
+    return ((await response.json()) as Page<AuditEntry>).items;
+  }
+
+  /** Any request as this user, for tests that check the status code. */
+  async send(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, data?: object) {
+    return this.request.fetch(path, { method, headers: this.headers, data });
   }
 
   /** Creates a contract and takes it to Active (or Approved, if it starts later): submit as this user, forward and approve as the others. */

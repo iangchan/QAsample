@@ -42,7 +42,7 @@ public sealed class AuthApiController(UserManager<AppUser> users, SignInManager<
         var result = user is null
             ? Microsoft.AspNetCore.Identity.SignInResult.Failed
             : await signIn.CheckPasswordSignInAsync(user, request.Password ?? string.Empty, lockoutOnFailure: !user.IsDemoAccount); // AUTH-05
-        await auditor.RecordAsync(HttpContext, request.UserName ?? string.Empty, user, result);
+        await auditor.RecordAsync(HttpContext, user, result);
 
         if (!result.Succeeded)
         {

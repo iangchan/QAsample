@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.23 · **Last updated:** 2026-12-13
+> **Status:** Draft v0.24 · **Last updated:** 2026-12-13
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -432,10 +432,10 @@ stateDiagram-v2
 
 ## 8. Audit trail
 
-- **AU-01** The following are audited: contract create, update (with field-level before/after values), delete, every lifecycle transition, approvals and rejections, renewals, user create/update/deactivate, role changes, sign-in success and failure, account lockout.
-- **AU-02** Audit entry fields: Id, Timestamp (UTC, from `IClock`), ActorUserId (null for system), ActorDisplayName, Action, EntityType, EntityId, Changes (JSON before/after), CorrelationId (the request's trace ID).
+- **AU-01** The following are audited: contract create, update (with field-level before/after values), delete, every lifecycle transition, approvals and rejections, renewals, user create/update/deactivate, role changes, sign-in success and failure on an account, account lockout. A sign-in whose user name matches no account isn't about anyone, so it goes to the application logs instead (without the typed user name, per AU-04).
+- **AU-02** Audit entry fields: Id, Timestamp (UTC, from `IClock`), ActorUserId (null for system), ActorDisplayName, Action, EntityType, EntityId, Changes (JSON before/after), CorrelationId (the request's trace ID). Changes names statuses, contract types and other enumerated values (`"from":"Draft"`), never their numbers, so entries stay readable and stay right if the list of values ever changes order.
 - **AU-03** The audit log is append-only. No API or UI updates or deletes entries, and in production the application's database user has no `UPDATE`/`DELETE` permission on the audit table (DB-05).
-- **AU-04** Audit entries never contain passwords, password hashes or tokens.
+- **AU-04** Audit entries never contain passwords, password hashes or tokens. A sign-in entry never records the text typed as the user name, since that may be a password typed in the wrong box: it records the matched account's own user name.
 
 ---
 
@@ -668,3 +668,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.21 | 2026-12-13 | UI-05 (new): the dashboard counts the contracts waiting on the user, and each list shows its total and a "View all" link instead of silently showing only 5; the dashboard links to all and to past contracts. SR-01: the web contract list gets counterparty, value, date range, owner and "Needs my action" filters, for finding old contracts in an audit |
 | 0.22 | 2026-12-13 | SR-01: the web status filter becomes a dropdown with + and a list of selected statuses, replacing a multi-select box that hid its selections and needed Ctrl/Shift (case study 0005). UI-06 (new): every date is shown and entered as YYYY-MM-DD |
 | 0.23 | 2026-12-13 | §1: email notifications move from out of scope to Phase 2 (Mailpit in dev/QA, a real provider in prod); notifications stay in-app only for now. UI-07 (new): after returning or rejecting a contract, the Reviewer or Approver goes to their dashboard instead of a "Not found" page, a bug the lifecycle E2E tests found. Found by the form validation E2E tests: forms now reject dates not in YYYY-MM-DD (UI-06; "01/02/2027" was silently saved as 2 January), and report every broken field at once, including the CT-02/CT-03 rules (CT-06; they used to appear only after the first round of errors was fixed), in the same wording whether the browser or the server catches them. §4.2 User: the field rules written down; the new-user form also reports every broken field at once. Renewing with a date not in YYYY-MM-DD says so, instead of "must be after the current end date". A contract search filter that can't be read is named in the error and kept as typed. Case study 0006 |
+| 0.24 | 2026-12-13 | AU-04: a sign-in entry no longer records the text typed as the user name, which could be a password typed in the wrong box and was readable by every Admin. It records the matched account's own user name. Found in a review of the audit-log test coverage. AU-01: only sign-ins on a real account are audited; one whose user name matches no account goes to the application logs. AU-02: Changes names statuses and contract types instead of storing their numbers ("from":2 meant nothing to an Admin, and would point to the wrong status if the list were reordered), a bug the audit-log E2E tests found. Entries written before this keep their numbers |
