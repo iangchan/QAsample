@@ -21,7 +21,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
-| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are created (one shared Terraform module). Still to come: the promotion workflows, the scheduled daily job, and prod's demo data with its nightly restore |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are created (one shared Terraform module), and builds are promoted dev → QA → prod by hand, with prod gated on QA's tests. Still to come: the QA test workflow the gate checks, the scheduled daily job, and prod's demo data with its nightly restore |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite is written and passes against local and dev. Still to come: Bruno API tests, and running the suites in the pipeline |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy and CodeQL scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
@@ -150,6 +150,8 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 > **In practice:** on 2026-12-10 the Trivy gate blocked an image that built and passed every test, because a HIGH glibc vulnerability in the .NET base image had been published since the same image last passed, three days earlier. See [case study 0001](docs/case-studies/0001-trivy-blocked-vulnerable-base-image.md).
 >
 > On 2026-12-13 a dev deploy failed at its migration step because GitHub ran the job on an AWS-hosted runner, where the Azure SDK's default sign-in chain stops at AWS's metadata service. Dev stayed on the last good version, and the step now names the identity it signs in with. See [case study 0003](docs/case-studies/0003-deploy-failed-on-aws-hosted-runner.md).
+>
+> On 2026-12-15 the first promotion to prod tested the pipeline's own guardrail: the build had deployed cleanly to QA but had no QA test run, and the gate refused it as specified, before any Azure sign-in. Prod takes only builds with a passing QA test run for their exact digest, or an override with a written, recorded reason. See [case study 0007](docs/case-studies/0007-prod-gate-blocked-untested-build.md).
 
 The smoke check also runs locally. Build an image, then pass it the commit and version you built it with:
 

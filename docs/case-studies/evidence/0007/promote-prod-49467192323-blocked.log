@@ -1,0 +1,17 @@
+# Excerpt from https://github.com/iangchan/QAsample/actions/runs/49467192323 (Promote to prod,
+# 2026-12-15), job "Find the digest and check the gate". Step setup and long script echoes
+# removed; every line below is verbatim.
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:10.6117504Z Current runner version: '2.338.2'
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:10.6150221Z Region: centralus
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:10.6150709Z Cloud: Azure
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:12.9455693Z ##[group]Run if [ -n "$INPUT_DIGEST" ]; then
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:12.9535634Z   INPUT_DIGEST:
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0218131Z ##[group]Run if [ "$MODE" = rollback ]; then
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0382493Z   MODE: promotion
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0383456Z   SOURCE: what QA is running (commit cde5c78)
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0385126Z   DIGEST: sha256:0b5f8d019ed281baee7c224f0230563220c80178b072d2902e0560547266b774
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0386348Z   OVERRIDE: false
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0387135Z   OVERRIDE_REASON:
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.0387698Z ##[endgroup]
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.5021571Z ##[error]QA's tests: never run against this digest. Prod only receives builds that passed QA's tests (DEP-03). To deploy anyway, rerun with override_test_gate and a reason.
+Find the digest and check the gate	UNKNOWN STEP	2026-12-15T04:58:13.5029664Z ##[error]Process completed with exit code 1.
