@@ -3,6 +3,9 @@ import { Layout } from './Layout';
 
 export type ContractStatusName = 'Draft' | 'InReview' | 'PendingApproval' | 'Approved' | 'Active' | 'Expired' | 'Terminated';
 
+/** The columns the list can be sorted by (SR-03), as their header links name them (data-testid="sort-…"). */
+export type SortColumn = 'referencenumber' | 'title' | 'counterpartyname' | 'value' | 'startdate' | 'enddate' | 'status';
+
 export class ContractListPage extends Layout {
   protected readonly path = '/Contracts';
 
@@ -29,6 +32,8 @@ export class ContractListPage extends Layout {
   readonly resultCount: Locator;
   readonly rows: Locator;
   readonly emptyMessage: Locator;
+  readonly currentPage: Locator;
+  readonly nextPage: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -54,6 +59,23 @@ export class ContractListPage extends Layout {
     this.resultCount = page.getByTestId('result-count');
     this.rows = page.getByTestId('contract-row');
     this.emptyMessage = page.getByTestId('contract-list-empty');
+    this.currentPage = page.getByTestId('page-current');
+    this.nextPage = page.getByTestId('page-next');
+  }
+
+  /** A column's header link: the first click sorts ascending, the next descending. */
+  sortLink(column: SortColumn): Locator {
+    return this.page.getByTestId(`sort-${column}`);
+  }
+
+  /** The header cell around a sort link, whose aria-sort says how the list is sorted. */
+  sortHeader(column: SortColumn): Locator {
+    return this.page.getByRole('columnheader').filter({ has: this.sortLink(column) });
+  }
+
+  /** The reference numbers of the listed rows, in the order shown. */
+  async references(): Promise<string[]> {
+    return this.rows.evaluateAll((rows) => rows.map((r) => r.getAttribute('data-reference') ?? ''));
   }
 
   /** The table row for one contract, found by its reference number. */

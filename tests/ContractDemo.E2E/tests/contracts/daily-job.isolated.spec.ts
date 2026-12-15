@@ -183,6 +183,63 @@ test('auto-renewal extends the term by its original length instead of expiring (
   await expect((await inbox(ui.owner)).about(contract.referenceNumber, 'contract.expired')).toHaveCount(0);
 });
 
+test('once its end date has passed, a contract can\'t be forwarded or approved, only returned to Draft (BR-11)', async () => {
+  const day0 = isoDate(600);
+  await today(day0);
+  const end = addDays(day0, 5);
+  const toForward = await api.owner.submit(await api.owner.create(newContract({ startDate: day0, endDate: end })));
+  const toApprove = await api.owner.submit(await api.owner.create(newContract({ startDate: day0, endDate: end })));
+
+  const refusal = 'The contract\'s end date has passed. Return it to Draft and correct the dates.';
+
+  // On the end date itself both steps are still allowed. The pages stay open overnight.
+  await today(end);
+  const forwarding = await details(ui.reviewer, toForward);
+  await expect(forwarding.action('forward'), 'Forward, on the end date').toBeVisible();
+  await api.reviewer.forward(toApprove);
+  const approving = new ContractDetailsPage(ui.approver.page);
+  await approving.gotoContract(toApprove.id);
+  await expect(approving.action('approve'), 'Approve, on the end date').toBeVisible();
+
+  await today(addDays(end, 1));
+
+  await test.step('the day after, a Reviewer\'s page opened earlier can\'t forward it', async () => {
+    await forwarding.forward();
+    await expect(forwarding.flashError).toHaveText(refusal);
+    await expect(forwarding.status).toHaveText('In review');
+    await expect(forwarding.history('contract.forwarded')).toHaveCount(0);
+  });
+
+  await test.step('nor can an Approver\'s page approve one already forwarded', async () => {
+    await approving.approve();
+    await expect(approving.flashError).toHaveText(refusal);
+    await expect(approving.status).toHaveText('Pending approval');
+    await expect(approving.approvalDecisions).toHaveCount(0);
+  });
+
+  await test.step('pages opened now no longer offer Forward or Approve: only the way back to Draft', async () => {
+    await expect.poll(async () => (await details(ui.reviewer, toForward)).offeredActions(), { message: 'Reviewer' }).toEqual(['return']);
+    await expect.poll(async () => (await details(ui.approver, toApprove)).offeredActions(), { message: 'Approver' }).toEqual(['reject']);
+  });
+
+  await test.step('the API refuses both with 409', async () => {
+    for (const [who, contract, action] of [[api.reviewer, toForward, 'forward'], [api.approver, toApprove, 'approve']] as const) {
+      const response = await who.send('POST', `/api/v1/contracts/${contract.id}/${action}`, {});
+      expect.soft(response.status(), action).toBe(409);
+      expect.soft(await response.json(), action).toMatchObject({ code: 'contract.end_date_passed' });
+    }
+  });
+
+  await test.step('returned to Draft, the owner can correct the dates', async () => {
+    const page = await details(ui.reviewer, toForward);
+    await page.returnForChanges('The end date has passed; please correct the dates.');
+    await expect(page.flashSuccess).toBeVisible();
+    const owner = await details(ui.owner, toForward);
+    await expect(owner.status).toHaveText('Draft');
+    await expect(owner.action('edit')).toBeVisible();
+  });
+});
+
 test('auto-renewal stops at the 10-year limit: the contract expires instead (BR-06)', async () => {
   const day0 = isoDate(500);
   await today(day0);

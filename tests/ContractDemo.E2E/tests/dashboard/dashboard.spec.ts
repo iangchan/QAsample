@@ -85,6 +85,23 @@ async function expectCountMatchesList(dashboard: DashboardPage, list: ContractLi
   }, `${section}: count matches its View all list`).toPass({ timeout: 20_000 });
 }
 
+/*
+ * Whether a contract is in the queue a "View all" list shows. The queues list the oldest first, a
+ * page at a time, so a new contract can be on a later page of a busy queue: search the queue for
+ * its reference rather than read the first page. The queue filter stays applied.
+ */
+async function expectInQueue(list: ContractListPage, ref: string, status: string) {
+  await list.searchFor(ref);
+  await expect(list.queueFilter).not.toHaveValue('');
+  await expect(list.row(ref).getByTestId('contract-status')).toHaveText(status);
+}
+
+async function expectNotInQueue(list: ContractListPage, ref: string) {
+  await list.searchFor(ref);
+  await expect(list.queueFilter).not.toHaveValue('');
+  await expect(list.emptyMessage).toBeVisible();
+}
+
 /** Each visible section's rows, total and "showing" note agree; hidden sections are absent. */
 async function expectSections(dashboard: DashboardPage, visible: DashboardSection[]) {
   for (const section of dashboardSections) {
@@ -211,26 +228,26 @@ test.describe('Dashboard follows a contract through review and approval (UI-05)'
       const list = new ContractListPage(reviewer.page);
       await expectCountMatchesList(reviewer.dashboard, list, 'review');
       await expect(list.queueFilter).toHaveValue('Review');
-      await expect(list.row(ref).getByTestId('contract-status')).toHaveText('In review');
+      await expectInQueue(list, ref, 'In review');
     });
 
     contract = await asReviewer.forward(contract);
     await test.step('Pending approval: off the Reviewer\'s list, onto the Approver\'s', async () => {
       const reviewList = new ContractListPage(reviewer.page);
       await expectCountMatchesList(reviewer.dashboard, reviewList, 'review');
-      await expect(reviewList.row(ref)).toHaveCount(0);
+      await expectNotInQueue(reviewList, ref);
 
       const list = new ContractListPage(approver.page);
       await expectCountMatchesList(approver.dashboard, list, 'approval');
       await expect(list.queueFilter).toHaveValue('Approval');
-      await expect(list.row(ref).getByTestId('contract-status')).toHaveText('Pending approval');
+      await expectInQueue(list, ref, 'Pending approval');
     });
 
     contract = await asApprover.approve(contract);
     await test.step('Active: off the Approver\'s list, the owner is told, and it shows as expiring soon', async () => {
       const approvalList = new ContractListPage(approver.page);
       await expectCountMatchesList(approver.dashboard, approvalList, 'approval');
-      await expect(approvalList.row(ref)).toHaveCount(0);
+      await expectNotInQueue(approvalList, ref);
       await owner.dashboard.goto();
       await expect(owner.dashboard.unread).toContainText('1 unread notification');
       await viewer.dashboard.goto();
