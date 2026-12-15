@@ -1,0 +1,6 @@
+{
+  "name": "prod",
+  "baseURL": "",
+  "appEnvironment": "prod",
+  "deployment": null
+}

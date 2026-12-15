@@ -33,16 +33,23 @@ export type TestEnvironment = {
   deployment: Deployment | null;
 };
 
-// Load secrets (and any TEST_ENV / BASE_URL) from .env if it exists: local runs. Here rather than
-// in playwright.config.ts, because imports run first and this module reads them as it loads.
-// Values already set in the environment win. Built into Node 20.12+, so no dotenv package.
+export const testEnvName = process.env.TEST_ENV ?? 'local';
+
+// Load secrets from the gitignored .env.<TEST_ENV>: .env.local for the local stack, .env.dev,
+// .env.qa or .env.prod for a server (each has its own seed password and hooks key, filled by
+// scripts/e2e-secrets.sh). Only that one file is read, so a local BASE_URL can't leak into a run
+// against a server. Here rather than in playwright.config.ts, because imports run first and this
+// module reads them as it loads. Values already set in the environment win. Built into Node
+// 20.12+, so no dotenv package.
+const envFile = path.resolve(__dirname, '..', `.env.${testEnvName}`);
 try {
-  process.loadEnvFile(path.resolve(__dirname, '..', '.env'));
+  process.loadEnvFile(envFile);
 } catch {
-  // No .env file: rely on the real environment (CI).
+  // No file: rely on the real environment (CI). requireEnv names anything missing.
 }
 
-export const testEnvName = process.env.TEST_ENV ?? 'local';
+/** The secrets file this run reads, for error messages. */
+export const envFileName = path.basename(envFile);
 
 export function loadEnvironment(name: string = testEnvName): TestEnvironment {
   const file = path.resolve(__dirname, '..', 'environments', `${name}.json`);
@@ -57,11 +64,16 @@ export const environment = loadEnvironment();
 
 /** The app under test. BASE_URL overrides the environment file, e.g. to test a revision URL directly. */
 export const baseURL = process.env.BASE_URL ?? environment.baseURL;
+if (!baseURL) {
+  // qa.json and prod.json start without a URL; the first deploy records it.
+  throw new Error(`environments/${environment.name}.json has no baseURL yet: nothing has been deployed to ${environment.name}.`);
+}
 
 /**
  * The footer the app should show for a deployment (WebContext.FooterText, spec UI-04):
- * "dev · 0.1.17 · 1798fe8". Production shows the version only; add that branch with prod.
+ * "dev · 0.1.17 · 1798fe8". Production shows the version only.
  */
 export function expectedFooter(env: TestEnvironment, deployment: Deployment): string {
+  if (env.name === 'prod') return deployment.version;
   return `${env.appEnvironment} · ${deployment.version} · ${deployment.commitSha.slice(0, 7)}`;
 }

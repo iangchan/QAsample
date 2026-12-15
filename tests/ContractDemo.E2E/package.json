@@ -9,6 +9,7 @@
     "test:smoke": "playwright test --grep @smoke",
     "test:ui": "playwright test --ui",
     "test:dev": "TEST_ENV=dev playwright test",
+    "test:qa": "TEST_ENV=qa playwright test",
     "test:isolated": "ISOLATED=1 playwright test --workers=1",
     "report": "playwright show-report"
   },

@@ -7,8 +7,10 @@ node_modules/
 /playwright/.cache/
 /playwright/.auth/
 
-# Local secrets (template: .env.example)
+# Local secrets, one file per target (template: .env.example)
 .env
+.env.*
+!.env.example
 
 # Editor swap files
 *.swp

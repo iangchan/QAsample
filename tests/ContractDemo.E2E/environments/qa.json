@@ -1,0 +1,6 @@
+{
+  "name": "qa",
+  "baseURL": "",
+  "appEnvironment": "qa",
+  "deployment": null
+}

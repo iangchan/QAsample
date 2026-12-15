@@ -180,9 +180,13 @@ npx playwright install chromium firefox
 Settings are split by sensitivity:
 
 - **Non-secret settings** live in committed files, one per environment: [`environments/<env>.json`](tests/ContractDemo.E2E/environments) holds the base URL and the build last deployed there. Choose one with `TEST_ENV` (default `local`). The deploy workflow rewrites the file after every successful deploy and commits it, so the tests always expect what the pipeline shipped ([ADR 0019](docs/adr/0019-record-deployments-in-environment-files.md), spec DEP-08).
-- **Secrets** (the test-hooks key and the seed password) go in a gitignored `.env`; copy [`.env.example`](tests/ContractDemo.E2E/.env.example). In CI they come from GitHub secrets.
+- **Secrets** (the test-hooks key and the seed password) go in gitignored files, one per target, because each server has its own Key Vault and so its own values. `.env.local` is for the local stack; copy [`.env.example`](tests/ContractDemo.E2E/.env.example). `.env.dev`, `.env.qa` and `.env.prod` are filled from that server's Key Vault by [`scripts/e2e-secrets.sh`](scripts/e2e-secrets.sh); rerun it after a secret is rotated. A run reads only the file for its `TEST_ENV`. In CI the secrets come from GitHub secrets.
 
-Run against the local compose stack, or against dev:
+```bash
+scripts/e2e-secrets.sh dev
+```
+
+Run against the local compose stack, dev or QA:
 
 ```bash
 npm run test:chromium
@@ -191,6 +195,12 @@ npm run test:chromium
 ```bash
 npm run test:dev
 ```
+
+```bash
+npm run test:qa
+```
+
+Prod has no test hooks, so the full suite can't run there; it will get its own smoke tests.
 
 The setup step resets the test data and signs in once per role (plus a second Approver and the Author + Approver); tests reuse those sessions. Sign-in is rate limited per IP, and a full run from one machine can reach the limit, so the sign-in helpers wait out a 429 and retry.
 
