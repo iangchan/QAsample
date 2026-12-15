@@ -24,6 +24,8 @@ locals {
   # digest (ADR 0015).
   placeholder_image = "mcr.microsoft.com/dotnet/samples:aspnetapp-chiseled@sha256:112b8146d1dceaf813ba4457ae340d0a9fd5fe08bb47cf65fa3003f64024a8be"
 
+  secret_versions = merge({ jwt_signing_key = 1, test_hooks_key = 1, seed_password = 1 }, var.secret_versions)
+
   tags = {
     project     = local.workload
     environment = local.env

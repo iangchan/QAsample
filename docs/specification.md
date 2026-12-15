@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.25 · **Last updated:** 2026-12-14
+> **Status:** Draft v0.26 · **Last updated:** 2026-12-14
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -527,7 +527,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | Test hooks (§10.3) | Enabled | Enabled | **Absent** |
 | Data | Seed data, freely reset | Reset before each test run | Demo data (§10.4) |
 | Swagger UI | On | On | Off |
-| Scale | To zero | To zero | To zero (may change to 1 warm replica) |
+| Scale | To zero | To zero | 1 warm replica (the database still auto-pauses) |
 
 ### 10.2 Operational endpoints
 
@@ -670,3 +670,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.23 | 2026-12-13 | §1: email notifications move from out of scope to Phase 2 (Mailpit in dev/QA, a real provider in prod); notifications stay in-app only for now. UI-07 (new): after returning or rejecting a contract, the Reviewer or Approver goes to their dashboard instead of a "Not found" page, a bug the lifecycle E2E tests found. Found by the form validation E2E tests: forms now reject dates not in YYYY-MM-DD (UI-06; "01/02/2027" was silently saved as 2 January), and report every broken field at once, including the CT-02/CT-03 rules (CT-06; they used to appear only after the first round of errors was fixed), in the same wording whether the browser or the server catches them. §4.2 User: the field rules written down; the new-user form also reports every broken field at once. Renewing with a date not in YYYY-MM-DD says so, instead of "must be after the current end date". A contract search filter that can't be read is named in the error and kept as typed. Case study 0006 |
 | 0.24 | 2026-12-13 | AU-04: a sign-in entry no longer records the text typed as the user name, which could be a password typed in the wrong box and was readable by every Admin. It records the matched account's own user name. Found in a review of the audit-log test coverage. AU-01: only sign-ins on a real account are audited; one whose user name matches no account goes to the application logs. AU-02: Changes names statuses and contract types instead of storing their numbers ("from":2 meant nothing to an Admin, and would point to the wrong status if the list were reordered), a bug the audit-log E2E tests found. Entries written before this keep their numbers |
 | 0.25 | 2026-12-14 | UI-02: field errors are tied to their fields for screen readers (`aria-invalid`, `aria-describedby`), and a page showing refused input has a title starting "Error: ". Before, a screen reader heard only the page title after a failed save, with nothing to say what went wrong or where. The Return for changes button's text now has enough contrast (it was yellow on white). Both found by the new accessibility E2E tests |
+| 0.26 | 2026-12-14 | §10.1: prod keeps one warm replica instead of scaling to zero, so visitors don't wait for the app to start. The database can still auto-pause. When its free allowance runs out, the dev and prod databases bill for the extra and QA's pauses (ADR 0002 updated) |
