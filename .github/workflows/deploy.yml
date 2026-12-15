@@ -1,5 +1,5 @@
-# Reusable deploy workflow (spec §10.6, ADR 0016). deploy-dev.yml, and later promote-qa.yml
-# and promote-prod.yml, call it with an environment and an image digest. The steps are the
+# Reusable deploy workflow (spec §10.6, ADR 0016). deploy-dev.yml, promote-qa.yml and
+# promote-prod.yml call it with an environment and an image digest. The steps are the
 # same everywhere (DEP-04):
 #
 #   1. sign in to Azure with OIDC: no stored Azure credentials

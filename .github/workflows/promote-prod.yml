@@ -1,0 +1,187 @@
+# Promote to prod (spec DEP-01 to DEP-06, ADR 0016): started by hand. Two modes:
+#
+# - Promotion (no digest given): deploys the digest QA is running, read from QA's deployment
+#   record (environments/qa.json, DEP-08) and checked against QA's /version. Gated on QA's
+#   test suites having passed against that digest (DEP-03), unless a person overrides the gate
+#   with a written reason.
+# - Rollback (a digest given): the digest must have run in prod before, which prod's committed
+#   deployment records show (every prod deploy commits environments/prod.json). No test gate:
+#   that build already ran in prod (DEP-06).
+#
+# Where the gate looks: runs of the test-environment.yml workflow (not built yet), which runs
+# the Bruno and Playwright suites against an environment. Each run is named
+# "Tests on <env>: <digest>", so the gate finds the runs for exactly this digest. Until that
+# workflow exists, every promotion reports "never run" and needs the override.
+
+name: Promote to prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: For a rollback only. A digest prod has run before (sha256:...). Leave empty to promote what QA is running.
+        type: string
+        required: false
+      override_test_gate:
+        description: Deploy even though QA's tests didn't pass for this digest (needs a reason).
+        type: boolean
+        default: false
+      override_reason:
+        description: Why the test gate is overridden. Required with the override.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  ENVIRONMENTS_DIR: tests/ContractDemo.E2E/environments
+  TEST_WORKFLOW: test-environment.yml
+
+jobs:
+  resolve:
+    name: Find the digest and check the gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # find QA's test runs
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - name: Check out main, with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # rollback checks prod's past deployment records
+          persist-credentials: false
+
+      - name: Resolve the digest
+        id: digest
+        env:
+          INPUT_DIGEST: ${{ inputs.digest }}
+        run: |
+          if [ -n "$INPUT_DIGEST" ]; then
+            digest="$INPUT_DIGEST"
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Not an image digest: '$digest'."
+              exit 1
+            fi
+            # Every prod deploy commits its digest to prod.json, so the file's history is the
+            # list of builds prod has run (DEP-05, DEP-06).
+            first=$(git log --format=%h -S"$digest" -- "$ENVIRONMENTS_DIR/prod.json" | tail -n 1)
+            if [ -z "$first" ]; then
+              echo "::error::$digest has never run in prod, so it can't be a rollback target. To ship a new build, promote it through QA."
+              exit 1
+            fi
+            echo "mode=rollback" >> "$GITHUB_OUTPUT"
+            echo "source=rollback to a build prod ran before (recorded in $first)" >> "$GITHUB_OUTPUT"
+          else
+            file="$ENVIRONMENTS_DIR/qa.json"
+            digest=$(jq -r '.deployment.digest // empty' "$file")
+            commit=$(jq -r '.deployment.commitSha // empty' "$file")
+            url=$(jq -r '.baseURL // empty' "$file")
+            if [ -z "$digest" ] || [ -z "$commit" ] || [ -z "$url" ]; then
+              echo "::error::$file has no deployment recorded. Promote to QA first."
+              exit 1
+            fi
+            # QA may be scaled to zero: allow time for a cold start.
+            running=$(curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 60 "$url/version" \
+              | jq -r '.commitSha // empty')
+            if [ "$running" != "$commit" ]; then
+              echo "::error::QA's record says commit $commit, but $url/version reports '$running'. Promote to QA again before promoting to prod."
+              exit 1
+            fi
+            echo "mode=promotion" >> "$GITHUB_OUTPUT"
+            echo "source=what QA is running (commit ${commit:0:7})" >> "$GITHUB_OUTPUT"
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Check QA's test results (the gate)
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.digest.outputs.mode }}
+          SOURCE: ${{ steps.digest.outputs.source }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          OVERRIDE: ${{ inputs.override_test_gate }}
+          OVERRIDE_REASON: ${{ inputs.override_reason }}
+        run: |
+          if [ "$MODE" = rollback ]; then
+            tests="not checked: rollback"
+            gate=passed
+          else
+            # The latest completed test run for exactly this digest decides.
+            title="Tests on qa: $DIGEST"
+            if runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$TEST_WORKFLOW" --status completed \
+                        --limit 200 --json displayTitle,conclusion,url 2> "$RUNNER_TEMP/runs.err"); then
+              latest=$(jq -c --arg t "$title" '[.[] | select(.displayTitle == $t)] | first // empty' <<< "$runs")
+            elif grep -qi "workflow $TEST_WORKFLOW not found" "$RUNNER_TEMP/runs.err"; then
+              latest="" # the test workflow doesn't exist yet
+            else
+              cat "$RUNNER_TEMP/runs.err" >&2
+              exit 1
+            fi
+
+            if [ -z "$latest" ]; then
+              tests="never run against this digest"
+              gate=failed
+            else
+              conclusion=$(jq -r .conclusion <<< "$latest")
+              run_url=$(jq -r .url <<< "$latest")
+              tests="$conclusion ($run_url)"
+              if [ "$conclusion" = success ]; then gate=passed; else gate=failed; fi
+            fi
+          fi
+
+          overridden=false
+          if [ "$gate" = failed ]; then
+            if [ "$OVERRIDE" != true ]; then
+              echo "::error::QA's tests: $tests. Prod only receives builds that passed QA's tests (DEP-03). To deploy anyway, rerun with override_test_gate and a reason."
+              blocked=true
+            elif [ -z "${OVERRIDE_REASON// /}" ]; then
+              echo "::error::override_test_gate needs an override_reason."
+              blocked=true
+            else
+              overridden=true
+            fi
+          fi
+
+          reason="Promoted to prod: $SOURCE. QA's tests: $tests"
+          if [ "$overridden" = true ]; then
+            reason="TEST GATE OVERRIDDEN by $GITHUB_TRIGGERING_ACTOR: ${OVERRIDE_REASON//$'\n'/ }. $reason"
+          fi
+
+          {
+            echo "### Prod promotion: $([ "${blocked:-}" = true ] && echo blocked || echo allowed)"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Digest | \`$DIGEST\` |"
+            echo "| Source | $SOURCE |"
+            echo "| QA's tests | $tests |"
+            echo "| Test gate | $gate$([ "$overridden" = true ] && echo ", **overridden**") |"
+            if [ "$overridden" = true ]; then
+              echo "| Overridden by | $GITHUB_TRIGGERING_ACTOR |"
+              echo "| Override reason | $OVERRIDE_REASON |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${blocked:-}" = true ]; then exit 1; fi
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy
+    needs: resolve
+    # The ceiling for the called workflow's jobs. Only its record job uses contents: write,
+    # to commit the deployment record (DEP-08); the deploy job itself stays read-only.
+    permissions:
+      contents: write
+      id-token: write
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      digest: ${{ needs.resolve.outputs.digest }}
+      reason: ${{ needs.resolve.outputs.reason }}

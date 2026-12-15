@@ -20,10 +20,10 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 |---|---|---|
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
-| 3 | Azure infrastructure with Terraform, deploy to dev | Planned |
-| 4 | QA and prod environments, promotion with manual gates | Planned |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | Planned |
-| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Planned |
+| 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are created (one shared Terraform module). Still to come: the promotion workflows, the scheduled daily job, and prod's demo data with its nightly restore |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite is written and passes against local and dev. Still to come: Bruno API tests, and running the suites in the pipeline |
+| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy and CodeQL scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
 ## Tech stack
 
@@ -35,9 +35,9 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | Containers | Multi-stage Dockerfile, Azure Linux distroless non-root runtime image, Docker Compose |
 | Unit tests | xUnit v3 on Microsoft Testing Platform |
 | API tests | Bruno CLI *(Phase 5)* |
-| UI tests | Playwright TypeScript *(Phase 5)* |
+| UI tests | Playwright TypeScript, axe-core |
 | Load tests | Apache JMeter *(Phase 6)* |
-| Infrastructure | Terraform on Azure Container Apps *(Phase 3)* |
+| Infrastructure | Terraform on Azure Container Apps, Azure SQL, Key Vault |
 | Observability | Prometheus + Grafana *(Phase 6)* |
 
 ## Architecture

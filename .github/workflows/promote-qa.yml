@@ -1,0 +1,98 @@
+# Promote to QA (spec DEP-01, DEP-02, ADR 0016): started by hand, deploys the digest dev is
+# running. A digest can be given instead, for example to test a known build.
+#
+# "What dev is running" comes from dev's deployment record, environments/dev.json (DEP-08),
+# which the deploy workflow writes only after verifying the deployment. Before promoting, this
+# workflow checks dev's /version still reports that record's commit, so a stale record can't
+# promote the wrong build. Reading the record needs no Azure sign-in, so promoting to QA never
+# signs in as dev's deploy identity.
+
+name: Promote to QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: Image digest to deploy (sha256:...). Leave empty to promote what dev is running.
+        type: string
+        required: false
+      reason:
+        description: Why you're promoting (shown in the deployment record).
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Find the digest to promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+      reason: ${{ steps.digest.outputs.reason }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Resolve the digest
+        id: digest
+        env:
+          INPUT_DIGEST: ${{ inputs.digest }}
+          INPUT_REASON: ${{ inputs.reason }}
+          SOURCE_FILE: tests/ContractDemo.E2E/environments/dev.json
+        run: |
+          if [ -n "$INPUT_DIGEST" ]; then
+            digest="$INPUT_DIGEST"
+            source="given by hand"
+          else
+            digest=$(jq -r '.deployment.digest // empty' "$SOURCE_FILE")
+            commit=$(jq -r '.deployment.commitSha // empty' "$SOURCE_FILE")
+            url=$(jq -r '.baseURL // empty' "$SOURCE_FILE")
+            if [ -z "$digest" ] || [ -z "$commit" ] || [ -z "$url" ]; then
+              echo "::error::$SOURCE_FILE has no deployment recorded. Deploy to dev first, or pass a digest."
+              exit 1
+            fi
+
+            # Dev may be scaled to zero: allow time for a cold start.
+            running=$(curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 60 "$url/version" \
+              | jq -r '.commitSha // empty')
+            if [ "$running" != "$commit" ]; then
+              echo "::error::dev's record says commit $commit, but $url/version reports '$running'. Redeploy dev, or pass a digest."
+              exit 1
+            fi
+            source="what dev is running (commit ${commit:0:7})"
+          fi
+
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Not an image digest: '$digest'."
+            exit 1
+          fi
+
+          reason="Promoted from dev: $source"
+          if [ -n "$INPUT_REASON" ]; then
+            reason="$reason. $INPUT_REASON"
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          # A reason can't span lines in GITHUB_OUTPUT this way; keep it on one.
+          echo "reason=${reason//$'\n'/ }" >> "$GITHUB_OUTPUT"
+          echo "Promoting $digest to QA: $source."
+
+  deploy:
+    name: Deploy
+    needs: resolve
+    # The ceiling for the called workflow's jobs. Only its record job uses contents: write,
+    # to commit the deployment record (DEP-08); the deploy job itself stays read-only.
+    permissions:
+      contents: write
+      id-token: write
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: qa
+      digest: ${{ needs.resolve.outputs.digest }}
+      reason: ${{ needs.resolve.outputs.reason }}
