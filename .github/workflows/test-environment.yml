@@ -11,7 +11,9 @@
 # tested here: the suite resets data through the test hooks, which prod doesn't have (TH-01).
 
 name: Test environment
-run-name: "Tests on ${{ inputs.environment }}: ${{ inputs.digest }}"
+# With no digest, this run only looks up what the environment runs and starts the real run,
+# named for that digest. Its own name can't match the gate's lookup, so it never counts.
+run-name: "Tests on ${{ inputs.environment }}: ${{ inputs.digest || format('look up what {0} runs', inputs.environment) }}"
 
 on:
   workflow_dispatch:
@@ -22,9 +24,9 @@ on:
         options: [qa, dev]
         default: qa
       digest:
-        description: Digest the environment runs (sha256:...). It's in tests/ContractDemo.E2E/environments/<env>.json.
+        description: Digest to test (sha256:...). Leave empty to test what the environment is running.
         type: string
-        required: true
+        required: false
 
 permissions:
   contents: read
@@ -33,8 +35,45 @@ env:
   E2E_DIR: tests/ContractDemo.E2E
 
 jobs:
+  # A run's name is fixed when it starts, and the gate finds runs by name, so the digest has to
+  # be known before the test run starts. This job finds it and starts that run.
+  resolve:
+    name: Find the digest ${{ inputs.environment }} runs
+    if: ${{ inputs.digest == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # start the test run
+    env:
+      TEST_ENV: ${{ inputs.environment }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Start the test run for that digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(jq -r '.deployment.digest // empty' "$E2E_DIR/environments/$TEST_ENV.json")
+          if [ -z "$digest" ]; then
+            echo "::error::$TEST_ENV has no deployment recorded, so there's nothing to test."
+            exit 1
+          fi
+          gh workflow run test-environment.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f environment="$TEST_ENV" -f digest="$digest"
+          {
+            echo "### Started: Tests on $TEST_ENV: \`$digest\`"
+            echo ""
+            echo "See the [Test environment runs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/test-environment.yml)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   test:
     name: Playwright on ${{ inputs.environment }}
+    if: ${{ inputs.digest != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     # For the environment's secrets (SEED_PASSWORD, TEST_HOOKS_KEY) and its main-only branch
