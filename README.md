@@ -21,7 +21,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
-| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are created (one shared Terraform module), and builds are promoted dev → QA → prod by hand, with prod gated on QA's tests. Still to come: the QA test workflow the gate checks, the scheduled daily job, and prod's demo data with its nightly restore |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are created (one shared Terraform module), and builds are promoted dev → QA → prod by hand. QA's Playwright suite runs after every QA promotion, and prod takes only builds that passed it. Still to come: Bruno API tests in that run, prod smoke tests, the scheduled daily job, and prod's demo data with its nightly restore |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite is written and passes against local and dev. Still to come: Bruno API tests, and running the suites in the pipeline |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy and CodeQL scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
@@ -163,6 +163,24 @@ docker build -t contractdemo:local --build-arg GIT_SHA=local --build-arg APP_VER
 scripts/ci/smoke-check-image.sh contractdemo:local local 0.1.0-local
 ```
 
+## Deployment
+
+The image CI built is the image every environment runs: it's promoted by digest, never rebuilt ([ADR 0004](docs/adr/0004-promote-one-image-digest.md), [ADR 0016](docs/adr/0016-separate-promotion-workflows.md), spec §10.6). A release goes through five workflows; the two promotions are the only steps a person starts, because they're the two release decisions:
+
+| # | Workflow | Starts | Does |
+|---|---|---|---|
+| 1 | [CI](.github/workflows/ci.yml) | On a push to `main` | Builds, tests and scans the image, and publishes it to GHCR |
+| 2 | [Deploy to dev](.github/workflows/deploy-dev.yml) | When CI publishes an image | Migrates, deploys and verifies the new image on dev |
+| 3 | [Promote to QA](.github/workflows/promote-qa.yml) | **By hand** | Deploys the build dev is running to QA, then starts step 4 |
+| 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Playwright suite against QA as `Tests on qa: <digest>` |
+| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand** | Deploys the build QA is running, only if step 4 passed for that digest (or with a recorded override) |
+
+Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, and record the deployment in the E2E tests' environment file. Builds that reach QA or prod are tagged `qa-<version>` and `prod-<version>`, so any released build can be checked out or compared:
+
+```bash
+git diff qa-0.2.16 qa-0.2.18
+```
+
 ## End-to-end tests
 
 UI tests use Playwright TypeScript in [`tests/ContractDemo.E2E/`](tests/ContractDemo.E2E) ([ADR 0018](docs/adr/0018-playwright-typescript.md)). With Node.js 22:
@@ -182,7 +200,7 @@ npx playwright install chromium firefox
 Settings are split by sensitivity:
 
 - **Non-secret settings** live in committed files, one per environment: [`environments/<env>.json`](tests/ContractDemo.E2E/environments) holds the base URL and the build last deployed there. Choose one with `TEST_ENV` (default `local`). The deploy workflow rewrites the file after every successful deploy and commits it, so the tests always expect what the pipeline shipped ([ADR 0019](docs/adr/0019-record-deployments-in-environment-files.md), spec DEP-08).
-- **Secrets** (the test-hooks key and the seed password) go in gitignored files, one per target, because each server has its own Key Vault and so its own values. `.env.local` is for the local stack; copy [`.env.example`](tests/ContractDemo.E2E/.env.example). `.env.dev`, `.env.qa` and `.env.prod` are filled from that server's Key Vault by [`scripts/e2e-secrets.sh`](scripts/e2e-secrets.sh); rerun it after a secret is rotated. A run reads only the file for its `TEST_ENV`. In CI the secrets come from GitHub secrets.
+- **Secrets** (the test-hooks key and the seed password) go in gitignored files, one per target, because each server has its own Key Vault and so its own values. `.env.local` is for the local stack; copy [`.env.example`](tests/ContractDemo.E2E/.env.example). `.env.dev`, `.env.qa` and `.env.prod` are filled from that server's Key Vault by [`scripts/e2e-secrets.sh`](scripts/e2e-secrets.sh); rerun it after a secret is rotated. A run reads only the file for its `TEST_ENV`. In the pipeline they come from each GitHub Environment's secrets.
 
 ```bash
 scripts/e2e-secrets.sh dev
@@ -202,7 +220,7 @@ npm run test:dev
 npm run test:qa
 ```
 
-Prod has no test hooks, so the full suite can't run there; it will get its own smoke tests.
+In the pipeline, [`test-environment.yml`](.github/workflows/test-environment.yml) runs the suite against QA after every promotion, in Chromium, Firefox and WebKit, and uploads the HTML report as an artifact. Prod has no test hooks, so the full suite can't run there; it will get its own smoke tests.
 
 The setup step resets the test data and signs in once per role (plus a second Approver and the Author + Approver); tests reuse those sessions. Sign-in is rate limited per IP, and a full run from one machine can reach the limit, so the sign-in helpers wait out a 429 and retry.
 

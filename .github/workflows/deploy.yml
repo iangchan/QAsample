@@ -8,7 +8,8 @@
 #   4. verify /version reports the image's commit, Azure reports the revision answering it
 #      runs the deployed digest, and /health/ready returns 200
 #   5. record what was deployed in the E2E tests' environments/<env>.json and commit it
-#      (DEP-08, ADR 0019), so the tests know which build to expect
+#      (DEP-08, ADR 0019), so the tests know which build to expect, and tag the image's
+#      commit for QA and prod releases (qa-<version>, prod-<version>; DEP-09)
 #
 # Each environment's settings come from variables on its GitHub Environment (Settings ->
 # Environments), which Terraform prints as the github_environment_variables output.
@@ -303,3 +304,26 @@ jobs:
           done
           echo "::error::Couldn't push the deployment record after 3 attempts."
           exit 1
+
+      # A release tag on the image's commit for each build that reaches QA or prod, e.g.
+      # qa-0.2.16 and prod-0.2.16 (DEP-09), so `git checkout prod-0.2.16` or a diff between two
+      # QA builds works directly. Tags never move: redeploying a version keeps its tag. Dev isn't
+      # tagged, because every image goes there. Created through the API, which needs only the
+      # commit's SHA, not its history in this shallow checkout.
+      - name: Tag the release
+        if: ${{ inputs.environment == 'qa' || inputs.environment == 'prod' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.environment }}-${{ needs.deploy.outputs.version }}
+          COMMIT: ${{ needs.deploy.outputs.commit }}
+        run: |
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" \
+            --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          if [ -z "$existing" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" > /dev/null
+            echo "Tagged ${COMMIT:0:7} as $TAG."
+          elif [ "$existing" = "$COMMIT" ]; then
+            echo "$TAG already marks ${COMMIT:0:7}."
+          else
+            echo "::warning::$TAG already exists on ${existing:0:7}, not ${COMMIT:0:7}. Left as it is."
+          fi

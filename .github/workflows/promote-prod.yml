@@ -112,10 +112,11 @@ jobs:
             tests="not checked: rollback"
             gate=passed
           else
-            # The latest completed test run for exactly this digest decides.
+            # The latest completed test run for exactly this digest decides. Only runs from main
+            # count: a copy of the test workflow edited on another branch can't vouch for a build.
             title="Tests on qa: $DIGEST"
             if runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$TEST_WORKFLOW" --status completed \
-                        --limit 200 --json displayTitle,conclusion,url 2> "$RUNNER_TEMP/runs.err"); then
+                        --branch main --limit 200 --json displayTitle,conclusion,url 2> "$RUNNER_TEMP/runs.err"); then
               latest=$(jq -c --arg t "$title" '[.[] | select(.displayTitle == $t)] | first // empty' <<< "$runs")
             elif grep -qi "workflow $TEST_WORKFLOW not found" "$RUNNER_TEMP/runs.err"; then
               latest="" # the test workflow doesn't exist yet

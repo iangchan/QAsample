@@ -1,0 +1,157 @@
+# Test an environment (spec DEP-03, ADR 0016): runs the Playwright suite against a deployed
+# environment and records the result under the build's digest. Promote to QA starts it after
+# every QA deploy; it can also be started by hand, for example to rerun after fixing a test.
+#
+# The run is named "Tests on <env>: <digest>". Promote to prod looks up runs by that name, and
+# the latest completed run for a digest decides whether prod accepts it. So before testing, the
+# job checks the environment really runs that digest; a run named for a build the environment
+# isn't running fails instead of vouching for it.
+#
+# Tests always come from main, so a rerun picks up fixed or new tests. Only dev and QA can be
+# tested here: the suite resets data through the test hooks, which prod doesn't have (TH-01).
+
+name: Test environment
+run-name: "Tests on ${{ inputs.environment }}: ${{ inputs.digest }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to test.
+        type: choice
+        options: [qa, dev]
+        default: qa
+      digest:
+        description: Digest the environment runs (sha256:...). It's in tests/ContractDemo.E2E/environments/<env>.json.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  E2E_DIR: tests/ContractDemo.E2E
+
+jobs:
+  test:
+    name: Playwright on ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    # For the environment's secrets (SEED_PASSWORD, TEST_HOOKS_KEY) and its main-only branch
+    # rule. deployment: false keeps test runs out of the environment's deployment history.
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    # Shares the deploy job's lock, so a deploy can't change the environment mid-test and a
+    # test can't start mid-deploy.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      TEST_ENV: ${{ inputs.environment }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Check the environment runs this digest
+        id: target
+        run: |
+          if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Not an image digest: '$DIGEST'."
+            exit 1
+          fi
+
+          file="$E2E_DIR/environments/$TEST_ENV.json"
+          recorded=$(jq -r '.deployment.digest // empty' "$file")
+          commit=$(jq -r '.deployment.commitSha // empty' "$file")
+          version=$(jq -r '.deployment.version // empty' "$file")
+          url=$(jq -r '.baseURL // empty' "$file")
+          if [ "$recorded" != "$DIGEST" ]; then
+            echo "::error::$TEST_ENV's deployment record says it runs '${recorded:-nothing}', not $DIGEST. Test the digest it runs, or promote this one first."
+            exit 1
+          fi
+
+          # The environment may be scaled to zero: allow time for a cold start.
+          running=$(curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 60 "$url/version" \
+            | jq -r '.commitSha // empty')
+          if [ "$running" != "$commit" ]; then
+            echo "::error::$TEST_ENV's record says commit $commit, but $url/version reports '$running'."
+            exit 1
+          fi
+
+          {
+            echo "url=$url"
+            echo "commit=$commit"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+          echo "$TEST_ENV runs $version (${commit:0:7}), digest $DIGEST."
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.E2E_DIR }}/package-lock.json
+
+      - name: Install the test dependencies and browsers
+        working-directory: ${{ env.E2E_DIR }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run the tests
+        working-directory: ${{ env.E2E_DIR }}
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
+        run: npx playwright test
+
+      # Guards the result: if something other than a deploy (which waits for this job) changed
+      # the environment during the run, the tests didn't test this digest.
+      - name: Check the environment still runs this digest
+        env:
+          URL: ${{ steps.target.outputs.url }}
+          COMMIT: ${{ steps.target.outputs.commit }}
+        run: |
+          running=$(curl -fsS --retry 3 --retry-delay 10 --retry-all-errors --max-time 60 "$URL/version" \
+            | jq -r '.commitSha // empty')
+          if [ "$running" != "$COMMIT" ]; then
+            echo "::error::$TEST_ENV changed during the run: $URL/version now reports '$running', not $COMMIT."
+            exit 1
+          fi
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ inputs.environment }}
+          path: |
+            ${{ env.E2E_DIR }}/playwright-report/
+            ${{ env.E2E_DIR }}/test-results/
+          retention-days: 30
+
+      - name: Summarize
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ job.status }}
+          VERSION: ${{ steps.target.outputs.version }}
+          COMMIT: ${{ steps.target.outputs.commit }}
+          URL: ${{ steps.target.outputs.url }}
+        run: |
+          {
+            echo "### Tests on $TEST_ENV: $OUTCOME"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Digest | \`$DIGEST\` |"
+            echo "| Version | \`$VERSION\` |"
+            echo "| Commit | \`$COMMIT\` |"
+            echo "| URL | $URL |"
+            echo "| Tests from | \`main\` at \`$(git rev-parse --short HEAD)\` |"
+            echo ""
+            echo "The HTML report and failure traces are in the run's artifacts."
+          } >> "$GITHUB_STEP_SUMMARY"

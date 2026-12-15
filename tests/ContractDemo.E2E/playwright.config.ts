@@ -7,10 +7,11 @@ import { baseURL } from './data/environment';
  * See https://playwright.dev/docs/test-configuration.
  *
  * Choose the environment with TEST_ENV (default: local). Its non-secret settings come from
- * environments/<TEST_ENV>.json; secrets come from .env locally or GitHub secrets in CI.
+ * environments/<TEST_ENV>.json; secrets come from .env.<TEST_ENV> locally or the GitHub
+ * Environment's secrets in CI (test-environment.yml).
  */
 
-// Secrets come from .env locally, loaded by data/environment.ts as it's imported above.
+// Secrets come from .env.<TEST_ENV> locally, loaded by data/environment.ts as it's imported above.
 
 export default defineConfig({
   testDir: './tests',
@@ -23,10 +24,13 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  /* Two workers on CI: the suite is parallel-safe (it runs fully parallel locally), and the
+     deployed app is small, so more workers mostly add contention. */
+  workers: process.env.CI ? 2 : undefined,
+  /* Reporter to use. See https://playwright.dev/docs/test-reporters
+     On CI (test-environment.yml): progress in the log, failures as annotations, and the HTML
+     report uploaded as an artifact. */
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* page.goto('/Contracts') and the `request` fixture resolve against this

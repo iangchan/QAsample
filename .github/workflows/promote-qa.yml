@@ -6,6 +6,9 @@
 # workflow checks dev's /version still reports that record's commit, so a stale record can't
 # promote the wrong build. Reading the record needs no Azure sign-in, so promoting to QA never
 # signs in as dev's deploy identity.
+#
+# After the deploy, it starts test-environment.yml against QA, whose result is what Promote to
+# prod checks (DEP-03).
 
 name: Promote to QA
 
@@ -96,3 +99,28 @@ jobs:
       environment: qa
       digest: ${{ needs.resolve.outputs.digest }}
       reason: ${{ needs.resolve.outputs.reason }}
+
+  # QA's tests run as their own workflow run, not as a job here: Promote to prod finds them by
+  # the run name "Tests on qa: <digest>" (DEP-03). Starts after the deploy has been verified and
+  # recorded, so the tests read the new qa.json.
+  tests:
+    name: Start QA's tests
+    needs: [resolve, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # start test-environment.yml
+    steps:
+      - name: Start test-environment.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.resolve.outputs.digest }}
+        run: |
+          gh workflow run test-environment.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f environment=qa -f digest="$DIGEST"
+          {
+            echo "### QA's tests started"
+            echo ""
+            echo "See the [Test environment runs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/test-environment.yml)"
+            echo "for \`Tests on qa: $DIGEST\`. Promote to prod accepts this build once that run passes."
+          } >> "$GITHUB_STEP_SUMMARY"

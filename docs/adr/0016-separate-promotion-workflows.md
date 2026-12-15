@@ -25,10 +25,12 @@ Option 3, with three workflows sharing one reusable deploy workflow:
 | Workflow | Trigger | Deploys |
 |---|---|---|
 | `deploy-dev.yml` | CI succeeds on `main` | The digest CI just published |
-| `promote-qa.yml` | Manual (**Run workflow**) | The digest dev is running |
+| `promote-qa.yml` | Manual (**Run workflow**) | The digest dev is running, then starts QA's tests (`test-environment.yml`) |
 | `promote-prod.yml` | Manual (**Run workflow**) | The digest QA is running, only if QA's test suites passed for it (unless overridden, below); or, for rollback, a digest prod has run before |
 
 The source environment's Container App is the source of truth for "what to promote". Images are still only ever deployed by digest.
+
+QA's tests start automatically after every QA promotion rather than by hand. Promotions are decisions (is this build ready for QA, for prod?), so a person makes them. Whether QA's build should be tested has only one answer, so a manual step would add a chance to forget without adding judgment. The test workflow can still be started by hand to rerun the suite. Its runs are separate workflow runs named `Tests on <env>: <digest>`, not jobs inside the promotion, so the prod gate can find them by digest (spec DEP-03, DEP-10).
 
 The QA test gate is a strong default, not an absolute block. Test results inform the release decision; a person makes it. `promote-prod.yml` can override the gate with an explicit input and a required written reason, for cases like an urgent security or database fix shipping alongside a known minor bug. The override, its reason, who made it and the test results it overrode are recorded with the deployment.
 
@@ -37,6 +39,7 @@ The QA test gate is a strong default, not an absolute block. Test results inform
 - Each environment moves when it should: dev on every merge, QA and prod when a person decides.
 - QA tests exactly what prod receives: the prod promotion deploys QA's running digest and checks that QA's tests passed for it.
 - Urgent fixes aren't held hostage by unrelated failing tests, but every bypass is deliberate and auditable. Prod's history shows how often the gate is overridden; frequent overrides would mean the suites are flaky or too strict, and need fixing rather than bypassing.
+- No environment has a branch, so "the code QA is running" is found through the build's commit: every image reports it at `/version`, each environment's deployment record holds it, and builds that reach QA or prod get `qa-<version>` and `prod-<version>` tags (spec DEP-09).
 - Rollback is not a special procedure: it's the normal prod promotion with an older digest, through the same checks and steps.
 - Every deployment is recorded in GitHub's deployment history per environment, with its digest, so prod's previous digests are always available for rollback.
 - Rollback replaces the image, not the database. It's only safe because migrations are backward compatible (DB-03). A release whose migration can't support the previous version must not be rolled back by image alone.

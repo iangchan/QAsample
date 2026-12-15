@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.27 · **Last updated:** 2026-12-14
+> **Status:** Draft v0.28 · **Last updated:** 2026-12-15
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -586,10 +586,12 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 
 - **DEP-01** **Workflows:**
   - `deploy-dev.yml` runs automatically when CI succeeds on `main`, and deploys the digest CI published (CI-04). When CI published no image (CI-07), it deploys nothing and dev keeps its current build.
-  - `promote-qa.yml` is started manually and deploys the digest **dev is running**.
+  - `promote-qa.yml` is started manually and deploys the digest **dev is running**, then starts `test-environment.yml` against QA (DEP-10).
   - `promote-prod.yml` is started manually and deploys the digest **QA is running**.
+
+  A release from a push to prod: CI and the dev deploy run on their own, a person starts the QA promotion, QA's tests run on their own, and a person starts the prod promotion once they pass. The two manual steps are the two release decisions.
 - **DEP-02** **What gets promoted:** the promotion workflow reads the digest from the source environment's deployment record (DEP-08), which is written only after that deploy passed verification. It then checks that the source's `/version` still reports the record's commit, and refuses to promote if not, so a stale record can't promote the wrong build. This needs no Azure sign-in, so promoting to QA never signs in as dev's deploy identity. A digest can also be passed explicitly (to deploy from a known build, or to roll back). Images are only ever deployed by `sha256` digest, never by tag.
-- **DEP-03** **Prod gate:** by default, `promote-prod.yml` refuses a digest unless QA's test suites (Bruno and Playwright) passed against that same digest. The suites run in `test-environment.yml`, whose runs are named `Tests on <env>: <digest>`; the latest completed run for the digest decides. The tests inform the release decision; they don't replace it. A person can override the gate, for example to ship an urgent security or database fix while a known minor bug is still failing:
+- **DEP-03** **Prod gate:** by default, `promote-prod.yml` refuses a digest unless QA's test suites (Bruno and Playwright) passed against that same digest. The suites run in `test-environment.yml` (DEP-10), whose runs are named `Tests on <env>: <digest>`; the latest completed run for the digest, started from `main`, decides. Runs from other branches don't count, so an edited copy of the test workflow can't vouch for a build. The tests inform the release decision; they don't replace it. A person can override the gate, for example to ship an urgent security or database fix while a known minor bug is still failing:
   - the override is an explicit workflow input (`override_test_gate`), never a default
   - a written reason is required; the workflow fails without one
   - the test results for that digest (failed, or never run) are still shown in the job summary, next to the reason and who overrode
@@ -601,11 +603,19 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). The migration tool signs in with that identity's Azure CLI login only, never an implicit credential chain, because a hosted runner may run in any cloud ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)). GitHub's runners are outside the app's network, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
   3. point the Container App at the digest
   4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. Azure must also report that the revision named in `/version` runs exactly the deployed digest, so a rebuilt image with the same commit can't pass
-  5. record the deployment in the E2E tests' environment file (DEP-08)
+  5. record the deployment in the E2E tests' environment file (DEP-08), and tag QA and prod releases (DEP-09)
 - **DEP-05** **Deployment record:** every deploy job runs in a GitHub Environment (`dev`, `qa`, `prod`), so GitHub records each deployment with its commit, time and who started it. The job summary records the digest. Prod's deployment history is the list of rollback targets.
 - **DEP-06** **Rollback:** `promote-prod.yml` accepts an optional digest. When it's given, that digest must have run in prod before: it must appear in the history of prod's deployment record (DEP-08), which every prod deploy commits. It goes through the same deploy steps as a normal promotion. Rollback replaces the image only, never the database: it's safe because migrations are backward compatible (DB-03).
 - **DEP-07** **Image retention:** images that have been deployed to prod are never deleted from GHCR, so every rollback target stays available.
 - **DEP-08** **Environment files** ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): each environment's non-secret test settings live in a committed file, `tests/ContractDemo.E2E/environments/<env>.json`: the base URL, the environment name the app reports, and the last deployment (version, commit, digest, time, workflow run). After a deploy passes verification (DEP-04 step 4), the deploy workflow rewrites the base URL and deployment, and commits the file to `main` as `github-actions[bot]` with `[skip ci]`. The tests choose a file with `TEST_ENV` and check the app against it, for example the footer (UI-04), never against what the app reports about itself. Secrets are never in these files.
+- **DEP-09** **Release tags:** when a build reaches QA or prod, the deploy workflow tags the commit it was built from as `qa-<version>` or `prod-<version>` (for example `prod-0.2.16`). Tags never move: redeploying a version keeps its existing tag, and a tag already on a different commit is left alone with a warning. Dev isn't tagged, because every image goes there. The tags make any build that reached QA or prod easy to check out or compare (`git diff qa-0.2.16 qa-0.2.18`); the environment files (DEP-08) still answer "what is running now".
+- **DEP-10** **Testing an environment:** `test-environment.yml` runs the Playwright suite against dev or QA, with the environment's secrets from its GitHub Environment. `promote-qa.yml` starts it after every QA deploy; it can also be started by hand, for example to rerun after fixing a test. It takes the digest under test and:
+  1. refuses to run unless the environment's deployment record shows that digest and its `/version` reports the record's commit, so a run can't be named for a build the environment isn't running
+  2. takes the tests from `main`, so a rerun picks up fixed or new tests. The latest run decides, so a new test that fails blocks a build that passed before
+  3. shares the deploy job's concurrency lock for the environment, so a deploy can't change the environment mid-test, and checks `/version` again afterwards
+  4. uploads the HTML report and failure traces as an artifact
+
+  Prod isn't tested this way: the suite resets data through test hooks, which prod doesn't have (TH-01). Prod gets smoke tests instead (TH-02).
 
 ---
 
@@ -672,3 +682,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.25 | 2026-12-14 | UI-02: field errors are tied to their fields for screen readers (`aria-invalid`, `aria-describedby`), and a page showing refused input has a title starting "Error: ". Before, a screen reader heard only the page title after a failed save, with nothing to say what went wrong or where. The Return for changes button's text now has enough contrast (it was yellow on white). Both found by the new accessibility E2E tests |
 | 0.26 | 2026-12-14 | §10.1: prod keeps one warm replica instead of scaling to zero, so visitors don't wait for the app to start. The database can still auto-pause. When its free allowance runs out, the dev and prod databases bill for the extra and QA's pauses (ADR 0002 updated) |
 | 0.27 | 2026-12-14 | Synced with the promotion workflows. DEP-02: the digest to promote comes from the source's deployment record, checked against its `/version`, instead of from Azure, so promoting never signs in as the source environment's identity. DEP-03: the gate reads runs of `test-environment.yml` named for the digest. DEP-06: a rollback target must appear in the history of prod's deployment record |
+| 0.28 | 2026-12-15 | New DEP-10: `test-environment.yml` runs the Playwright suite against dev or QA, and `promote-qa.yml` starts it after every QA deploy (Bruno joins it later). DEP-01 describes a release end to end. DEP-03: only test runs from `main` count. New DEP-09: QA and prod releases are tagged `qa-<version>` and `prod-<version>`; DEP-04 step 5 adds the tag |
