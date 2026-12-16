@@ -109,8 +109,16 @@ export class ContractListPage extends Layout {
     return [this.startFrom, this.startTo, this.endFrom, this.endTo];
   }
 
+  /**
+   * Searches, and waits until the page for this search has loaded. Apply submits a GET form,
+   * so without the wait, a read straight after it can still see the previous search's rows
+   * (seen in WebKit on CI).
+   */
   async searchFor(text: string): Promise<void> {
     await this.search.fill(text);
-    await this.applyFilters.click();
+    await Promise.all([
+      this.page.waitForURL((url) => url.searchParams.get('Q') === text),
+      this.applyFilters.click(),
+    ]);
   }
 }
