@@ -22,5 +22,7 @@ Use Terraform, with remote state in an Azure Storage Account and one module set 
 
 - The skill transfers to AWS and GCP roles.
 - The state file has to be protected. It lives in a Storage Account with locking, never in the repo.
-- Pull requests run `terraform plan`, and merges to `main` run `apply`. Scheduled drift detection can be added later.
-- GitHub Actions logs in to Azure with OIDC federated credentials, so no long-lived client secret is stored anywhere.
+- A person runs `plan` and `apply` with their own Azure sign-in. CI only checks the code: `terraform fmt` and `terraform validate` on every change (CI-09), which need no Azure credentials. Scheduled drift detection can be added later.
+- GitHub Actions logs in to Azure with OIDC federated credentials, so no long-lived client secret is stored anywhere. Those credentials are scoped to deploying the app (its Container App, the SQL server for the migration firewall rule, read access to the resource group) and can't reach the Terraform state.
+
+**Updated 2026-12-15:** this ADR first planned for pull requests to run `terraform plan` and merges to `main` to run `apply`. That was dropped before it was built. All changes go straight to `main` from a single author, so there's no pull request to show a plan on, and the infrastructure changes rarely. A CI plan would also need credentials that can read the state and every resource, a path into prod that a repo meant to go public shouldn't have. Checking format and validity catches broken Terraform without any of that.

@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.28 · **Last updated:** 2026-12-15
+> **Status:** Draft v0.29 · **Last updated:** 2026-12-15
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -578,6 +578,8 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-07** **Images only for image changes:** CI-01 runs on every change. The image (CI-02 to CI-04), and with it a dev deploy, is built only when the change touches an **image input**: `src/`, the `Dockerfile`, `.dockerignore`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig` or `dotnet-tools.json` (the `IMAGE_INPUTS` list in `ci.yml`, kept in step with the Dockerfile's `COPY` lines). Changes to docs, tests, workflows or infrastructure alone build no image. A run with no base commit to compare (a manual run, a new branch) always builds, which is how to rebuild a commit on purpose.
 - **CI-08** **Version:** `0.2.<N>`, where N is the number of commits in `main`'s first-parent history that changed an image input. It goes up exactly when the app changes, and is reproducible from git alone. (Before 2026-12-13 the version was `0.1.<CI run number>`, up to 0.1.21; the new minor keeps versions increasing.) Rebuilding the same commit gives the same version and a new digest; `/version`'s `ciRunNumber` tells the two builds apart (OPS-03).
 
+- **CI-09** **Terraform checks:** on every change, `terraform fmt -check` must report no changes under `infra/`, and every root module (`bootstrap`, `envs/dev`, `envs/qa`, `envs/prod`) must pass `terraform validate`. Init runs with no backend and with the lock files read-only, so the job needs no Azure credentials and fails if a lock file is out of date. The envs use the shared module, so validating them checks it too. Plans and applies stay manual ([ADR 0003](adr/0003-use-terraform.md)).
+
 Integration tests (§2) are not in CI yet.
 
 ### 10.6 Deployment, promotion and rollback
@@ -683,3 +685,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.26 | 2026-12-14 | §10.1: prod keeps one warm replica instead of scaling to zero, so visitors don't wait for the app to start. The database can still auto-pause. When its free allowance runs out, the dev and prod databases bill for the extra and QA's pauses (ADR 0002 updated) |
 | 0.27 | 2026-12-14 | Synced with the promotion workflows. DEP-02: the digest to promote comes from the source's deployment record, checked against its `/version`, instead of from Azure, so promoting never signs in as the source environment's identity. DEP-03: the gate reads runs of `test-environment.yml` named for the digest. DEP-06: a rollback target must appear in the history of prod's deployment record |
 | 0.28 | 2026-12-15 | New DEP-10: `test-environment.yml` runs the Playwright suite against dev or QA, and `promote-qa.yml` starts it after every QA deploy (Bruno joins it later). DEP-01 describes a release end to end. DEP-03: only test runs from `main` count. New DEP-09: QA and prod releases are tagged `qa-<version>` and `prod-<version>`; DEP-04 step 5 adds the tag |
+| 0.29 | 2026-12-15 | New CI-09: CI checks Terraform formatting and validates every root module, with no Azure credentials. Plans and applies stay manual; running `terraform plan` on pull requests was dropped (ADR 0003 updated) |

@@ -21,8 +21,8 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
-| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are created (one shared Terraform module), and builds are promoted dev → QA → prod by hand. QA's Playwright suite runs after every QA promotion, and prod takes only builds that passed it. Still to come: Bruno API tests in that run, prod smoke tests, the scheduled daily job, and prod's demo data with its nightly restore |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite is written and passes against local and dev. Still to come: Bruno API tests, and running the suites in the pipeline |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are live (one shared Terraform module). The first release, 0.2.16, went dev → QA → prod through the test gate with no override, and builds that reach QA or prod are tagged (`qa-0.2.16`, `prod-0.2.16`). Still to come: prod smoke tests, the scheduled daily job, and prod's demo data with its nightly restore |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (634 tests in Chromium, Firefox and WebKit) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. Still to come: Bruno API tests in the same run |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy and CodeQL scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
 ## Tech stack
@@ -144,6 +144,7 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 
 1. **Build and unit test:** formatting check, Release build with warnings as errors, a check for EF Core model changes without a migration, and the unit tests. Test results (TRX, JUnit) and Cobertura coverage are uploaded as artifacts.
 2. **Image:** only when the change touches something that goes into the image (`src/`, the Dockerfile, build props), so docs, test, workflow and infrastructure changes get no new image, version or deploy (spec CI-07). The version is `0.2.<number of commits that changed the image>`, and `/version` also reports the CI run that built it (CI-08). Builds the container image, then smoke-checks it with [`scripts/ci/smoke-check-image.sh`](scripts/ci/smoke-check-image.sh). The check confirms it starts, reports the right version and commit, and has no test hooks in Production. Trivy then fails the build on any high or critical vulnerability. On `main`, the image is pushed to GHCR, tagged with the commit SHA, with an SBOM and provenance attestation.
+3. **Terraform:** `terraform fmt -check` and `terraform validate` on every root module under `infra/`, with no Azure credentials (CI-09). `plan` and `apply` are run by hand; [ADR 0003](docs/adr/0003-use-terraform.md) explains why CI doesn't plan.
 
 [`codeql.yml`](.github/workflows/codeql.yml) adds CodeQL analysis once the repo is public, and [Dependabot](.github/dependabot.yml) proposes weekly dependency updates. Actions are pinned to commit SHAs ([ADR 0015](docs/adr/0015-pin-ci-dependencies.md)).
 
