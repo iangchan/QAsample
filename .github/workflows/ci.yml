@@ -171,7 +171,6 @@ jobs:
     timeout-minutes: 10
     env:
       TF_IN_AUTOMATION: "true"
-      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/terraform-plugins
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -191,6 +190,8 @@ jobs:
       # providers CI checks against are the ones the user's applies use.
       - name: Validate
         run: |
+          # The runner context isn't available in a job's env, so the cache path is set here.
+          export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/terraform-plugins"
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
           for dir in infra/bootstrap infra/envs/dev infra/envs/qa infra/envs/prod; do
             echo "::group::$dir"
