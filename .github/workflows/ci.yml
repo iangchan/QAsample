@@ -2,9 +2,10 @@
 # scan it, and (on main only) publish it to GHCR.
 #
 # Build and unit tests run on every change. The image job runs only when something that
-# goes into the image changed (IMAGE_INPUTS below, CI-07), so a commit that touches only
-# docs, tests, workflows or infrastructure gets no new image, version or deploy. Path
-# filters on the trigger would skip the tests too, so this is a job condition.
+# goes into the image changed (IMAGE_INPUTS below, CI-07) since the last successful CI run
+# on main, so a commit that touches only docs, tests, workflows or infrastructure gets no
+# new image, version or deploy. Path filters on the trigger would skip the tests too, so
+# this is a job condition.
 #
 # The version is VERSION_PREFIX plus the number of commits on main that changed the image
 # inputs (CI-08): it goes up exactly when the app does. The CI run number is baked in
@@ -32,7 +33,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Superseded PR runs are cancelled. Runs on main always finish, so every commit gets an image.
+  # Superseded PR runs are cancelled. Runs on main aren't cancelled once started, but GitHub
+  # drops a queued run when a newer one queues behind it. Nothing is lost: the newer run
+  # compares with the last successful run, so it builds the dropped run's changes too.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -57,6 +60,9 @@ jobs:
     name: Detect image changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # list earlier CI runs to find the base
     outputs:
       image: ${{ steps.diff.outputs.image }}
     steps:
@@ -66,19 +72,36 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # Compares with the previous tip of main (push) or the PR's base. A run with nothing to
-      # compare (manual run, new branch) builds: that's how to rebuild a commit on purpose.
+      # A push compares with the last commit on main whose CI run succeeded, not with the
+      # previous tip (CI-07). A run that failed, was rejected or was cancelled never becomes
+      # the base, so the changes it should have built are built by the next run. A PR compares
+      # with its base. When unsure (manual run, no earlier success, lookup failed, base not in
+      # this commit's history) it builds: a manual run is how to rebuild a commit on purpose.
       - name: Compare with the base
         id: diff
         env:
           EVENT: ${{ github.event_name }}
-          PUSH_BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          base=""
           case "$EVENT" in
-            push) base="$PUSH_BEFORE" ;;
+            push)
+              # Newest first. Only runs on main itself count (push or manual), not PR runs.
+              if candidates=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" \
+                  --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .head_sha'); then
+                for sha in $candidates; do
+                  if [ "$sha" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then
+                    base="$sha"
+                    break
+                  fi
+                done
+              else
+                echo "::warning::Couldn't list earlier CI runs: building the image to be safe."
+              fi
+              ;;
             pull_request) base="$PR_BASE" ;;
-            *) base="" ;;
           esac
 
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
