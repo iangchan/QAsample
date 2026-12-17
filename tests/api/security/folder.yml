@@ -1,0 +1,12 @@
+info:
+  name: security
+  type: folder
+  seq: 5
+
+docs: |-
+  SQL injection and related API attacks (OWASP API Top 10). Every text input that reaches the
+  database (search, counterparty and owner filters, sign-in, stored fields) gets classic
+  payloads: tautologies, comments, UNION, stacked queries, a time delay and LIKE wildcards.
+  The checks are that the text is treated as data: results contain it literally, nothing is
+  slowed down or changed, and typed inputs reject it. Error bodies never show SQL or stack
+  traces (checked collection-wide). Two drafts are created and deleted again.

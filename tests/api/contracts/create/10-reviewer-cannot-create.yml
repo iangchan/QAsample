@@ -1,0 +1,34 @@
+info:
+  name: "RB-03 a Reviewer can't create a contract (403)"
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API reviewer {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{in20Days}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.forbidden"

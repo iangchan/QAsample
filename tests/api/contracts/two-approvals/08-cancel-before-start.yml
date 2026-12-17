@@ -1,0 +1,24 @@
+info:
+  name: LC-08 an approved contract can be cancelled before it starts
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{twoId}}/terminate"
+  body:
+    type: json
+    data: |-
+      { "reason": "Cancelled before it started." }
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Terminated"

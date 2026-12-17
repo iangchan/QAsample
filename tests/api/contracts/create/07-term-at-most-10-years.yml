@@ -1,0 +1,40 @@
+info:
+  name: "CT-03 a term over 10 years is refused (400)"
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API long term {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{today}}",
+        "endDate": "{{in11Years}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.code
+      operator: eq
+      value: "validation.failed"
+  scripts:
+    - type: tests
+      code: |-
+        test('every failing field is reported (CT-06)', function () {
+          expect(Object.keys(res.getBody().errors || {})).to.include.members(["EndDate"]);
+        });

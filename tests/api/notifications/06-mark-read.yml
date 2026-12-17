@@ -1,0 +1,17 @@
+info:
+  name: "The Reviewer marks it read (204)"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read"
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"

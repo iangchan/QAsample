@@ -1,0 +1,26 @@
+info:
+  name: "SEC search for the exact SQL-looking title finds just that contract"
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?q=Robert')%3B%20DROP%20TABLE%20Contracts%3B--%20{{runId}}"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.totalCount
+      operator: eq
+      value: "1"
+  scripts:
+    - type: tests
+      code: |-
+        test('the result is the contract', function () {
+          expect(res.getBody().items[0].id).to.equal(bru.getVar('secId'));
+        });

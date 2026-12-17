@@ -1,0 +1,22 @@
+info:
+  name: "RB-04 once submitted, a Viewer can read it"
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}"
+  auth:
+    type: bearer
+    token: "{{viewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "InReview"
+    - expression: res.body.allowedActions
+      operator: isEmpty

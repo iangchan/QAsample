@@ -1,0 +1,20 @@
+info:
+  name: "LC-12 the owner deletes the draft (204)"
+  type: http
+  seq: 11
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/contracts/{{editId}}"
+  headers:
+    - name: If-Match
+      value: "{{editEtag}}"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"

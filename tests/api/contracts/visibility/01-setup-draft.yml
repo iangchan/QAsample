@@ -1,0 +1,35 @@
+info:
+  name: "RB-04 setup: the Author creates a draft"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API visibility {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{in20Days}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar('visibleId', res.getBody().id);

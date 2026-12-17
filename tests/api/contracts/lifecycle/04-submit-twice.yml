@@ -1,0 +1,20 @@
+info:
+  name: "LC-13 submitting again is an invalid transition (409)"
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/submit"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "409"
+    - expression: res.body.code
+      operator: eq
+      value: "contract.invalid_transition"

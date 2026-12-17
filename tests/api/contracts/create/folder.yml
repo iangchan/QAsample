@@ -1,0 +1,8 @@
+info:
+  name: create
+  type: folder
+  seq: 1
+
+docs: |-
+  LC-01 creating a contract, CT-01 to CT-06 field rules, API-01/API-03 response format,
+  and who may create (permission matrix §3.2).

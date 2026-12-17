@@ -1,0 +1,31 @@
+info:
+  name: "SEC a create body sent as text/plain is refused (415)"
+  type: http
+  seq: 20
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: text
+    data: |-
+      {
+        "title": "Robert'); DROP TABLE Contracts;-- {{runId}}",
+        "description": "1' OR '1'='1' -- /* {{runId}} */",
+        "counterpartyName": "O'Brien & \"Sons\" <script>alert(1)</script>",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{in20Days}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "415"

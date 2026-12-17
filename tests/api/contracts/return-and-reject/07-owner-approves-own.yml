@@ -1,0 +1,24 @@
+info:
+  name: "BR-01 the owner can't approve their own contract, even as an Approver (409)"
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}/approve"
+  body:
+    type: json
+    data: |-
+      {}
+  auth:
+    type: bearer
+    token: "{{authorApproverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "409"
+    - expression: res.body.code
+      operator: eq
+      value: "contract.separation_of_duties"

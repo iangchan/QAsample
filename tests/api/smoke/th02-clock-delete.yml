@@ -1,0 +1,17 @@
+info:
+  name: TH-02 DELETE /api/test/clock doesn't exist in prod (404)
+  type: http
+  seq: 14
+  tags:
+    - smoke
+    - prod-only
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/test/clock"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

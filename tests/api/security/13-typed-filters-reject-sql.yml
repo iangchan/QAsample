@@ -1,0 +1,32 @@
+info:
+  name: "SEC typed filters (number, date, enum, page, sort) reject SQL text (400)"
+  type: http
+  seq: 13
+
+docs: |-
+  Only text filters reach the query as text. Everything else must fail model binding.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?valueMin=0%20OR%201%3D1&startFrom=2026-01-01'%20OR%20'1'%3D'1&status=Active'%20OR%20'1'%3D'1&page=1%3B%20DROP%20TABLE%20Contracts&sort=Title%3B%20DROP%20TABLE%20Contracts"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.code
+      operator: eq
+      value: "validation.failed"
+  scripts:
+    - type: tests
+      code: |-
+        test('each injected filter is reported', function () {
+          const fields = Object.keys(res.getBody().errors || {}).map((f) => f.toLowerCase());
+          for (const field of ['valuemin', 'startfrom', 'status', 'page', 'sort']) {
+            expect(fields.some((f) => f.includes(field)), field).to.equal(true);
+          }
+        });

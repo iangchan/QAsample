@@ -1,0 +1,20 @@
+info:
+  name: "RB-04 back in Draft, the Reviewer can no longer see it (404)"
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}"
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.not_found"

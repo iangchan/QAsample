@@ -1,0 +1,48 @@
+info:
+  name: "SEC setup: text that looks like SQL and HTML is stored as plain text (201)"
+  type: http
+  seq: 1
+
+docs: |-
+  The title, description and counterparty carry SQL and HTML fragments. EF Core sends them as
+  parameters, so the insert succeeds and stores them unchanged.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Robert'); DROP TABLE Contracts;-- {{runId}}",
+        "description": "1' OR '1'='1' -- /* {{runId}} */",
+        "counterpartyName": "O'Brien & \"Sons\" <script>alert(1)</script>",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{in20Days}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar('secId', res.getBody().id);
+        bru.setVar('secOwnerId', res.getBody().ownerId);
+    - type: tests
+      code: |-
+        test('the text fields come back exactly as sent', function () {
+          const body = res.getBody();
+          expect(body.title).to.equal(bru.interpolate("Robert'); DROP TABLE Contracts;-- {{runId}}"));
+          expect(body.description).to.equal(bru.interpolate("1' OR '1'='1' -- /* {{runId}} */"));
+          expect(body.counterpartyName).to.equal("O'Brien & \"Sons\" <script>alert(1)</script>");
+        });

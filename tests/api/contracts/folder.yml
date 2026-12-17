@@ -1,0 +1,8 @@
+info:
+  name: contracts
+  type: folder
+  seq: 3
+
+docs: |-
+  The contract endpoints (spec section 9.2). Each subfolder creates the contracts it needs,
+  titled "API ... <run id>", and walks them through its own scenario.

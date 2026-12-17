@@ -1,0 +1,17 @@
+info:
+  name: "LC-02 setup: submitted for review"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}/submit"
+  auth:
+    type: bearer
+    token: "{{authorApproverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"

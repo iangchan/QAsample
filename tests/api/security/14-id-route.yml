@@ -1,0 +1,17 @@
+info:
+  name: "SEC a contract id of 1' OR '1'='1 is not found (404)"
+  type: http
+  seq: 14
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/1'%20OR%20'1'%3D'1"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

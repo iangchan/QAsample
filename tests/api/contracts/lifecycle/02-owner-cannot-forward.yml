@@ -1,0 +1,27 @@
+info:
+  name: "RB-03 forwarding is a Reviewer's step: the owner, an Author, can't (403)"
+  type: http
+  seq: 2
+
+docs: |-
+  A Reviewer can't see a draft at all (RB-04), so the only one who could try is the owner.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/forward"
+  body:
+    type: json
+    data: |-
+      {}
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.forbidden"

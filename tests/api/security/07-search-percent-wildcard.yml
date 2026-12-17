@@ -1,0 +1,29 @@
+info:
+  name: "SEC search text % (LIKE wildcard) matches only contracts containing it"
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?q=%25"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test('every result literally contains the search text', function () {
+          const term = bru.interpolate("%").toLowerCase();
+          const matches = (c) =>
+            c.referenceNumber.toLowerCase().startsWith(term) ||
+            c.title.toLowerCase().includes(term) ||
+            c.counterpartyName.toLowerCase().includes(term);
+          const stray = res.getBody().items.filter((c) => !matches(c));
+          expect(stray.map((c) => c.referenceNumber), 'results that do not contain it').to.be.empty;
+        });

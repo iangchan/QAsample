@@ -1,0 +1,38 @@
+info:
+  name: "LC-02 setup: a draft whose start date has passed"
+  type: http
+  seq: 11
+
+docs: |-
+  Creating it is allowed: only submitting checks the start date.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API past start {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{yesterday}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar('pastStartId', res.getBody().id);

@@ -1,0 +1,32 @@
+info:
+  name: LC-02 the Reviewer has an unread notification about it
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/notifications?unreadOnly=true"
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: after-response
+      code: |-
+        const mine = res.getBody().find((n) => n.contractId === bru.getVar('notifyContractId'));
+        bru.setVar('notificationId', mine ? mine.id : '00000000-0000-0000-0000-000000000000');
+    - type: tests
+      code: |-
+        const mine = res.getBody().filter((n) => n.contractId === bru.getVar('notifyContractId'));
+
+        test('exactly one, unread, naming the contract', function () {
+          expect(mine).to.have.lengthOf(1);
+          expect(mine[0].type).to.equal('contract.submitted');
+          expect(mine[0].readAt).to.equal(null);
+          expect(mine[0].message).to.include(bru.getVar('notifyReference'));
+        });

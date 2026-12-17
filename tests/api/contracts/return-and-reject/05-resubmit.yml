@@ -1,0 +1,20 @@
+info:
+  name: "LC-02 setup: the owner submits it again"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}/submit"
+  auth:
+    type: bearer
+    token: "{{authorApproverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "InReview"

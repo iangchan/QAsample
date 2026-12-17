@@ -1,0 +1,100 @@
+opencollection: 1.0.0
+
+info:
+  name: ContractDemo API
+  version: "1"
+
+docs: |-
+  API functional tests for the ContractDemo REST API (spec section 9.2). Run them with
+  `npm test` (local stack), `npm run test:dev` or `npm run test:qa`; see README.md.
+
+  Request names start with the requirement they check (spec IDs such as LC-02 or API-04),
+  so a failure in the report points straight at the rule that broke.
+
+  Every folder creates its own contracts, titled with this run's id, and relies on nothing
+  another folder or test suite left behind. The suite never resets data or moves the clock,
+  so it can share an environment with the Playwright suite.
+
+request:
+  scripts:
+    - type: before-request
+      code: |-
+        // Once per run: an id for the data this run creates, and dates relative to today (UTC, CT-04).
+        if (!bru.getVar('runId')) {
+          bru.setVar('runId', Date.now().toString(36));
+          const day = (offset) => {
+            const d = new Date();
+            d.setUTCDate(d.getUTCDate() + offset);
+            return d.toISOString().slice(0, 10);
+          };
+          bru.setVar('yesterday', day(-1));
+          bru.setVar('today', day(0));
+          bru.setVar('in20Days', day(20));
+          bru.setVar('in40Days', day(40));
+          bru.setVar('in1Year', day(365));
+          bru.setVar('in2Years', day(730));
+          bru.setVar('in11Years', day(11 * 365 + 3));
+          bru.setVar('thisYear', day(0).slice(0, 4));
+        }
+
+        // Requests with bearer auth use {{<user>Token}}. Each test user signs in once per run, from
+        // this script rather than as a request of its own, so tokens never appear in a report.
+        // Sign-in is rate limited per client IP (AUTH-06), which this stays well under.
+        if (req.getAuthMode() === 'bearer' && !bru.getVar('tokensReady')) {
+          const users = {
+            viewer: 'viewer1',
+            author: 'author1',
+            author2: 'author2',
+            reviewer: 'reviewer1',
+            approver: 'approver1',
+            approver2: 'approver2',
+            authorApprover: 'author.approver',
+            admin: 'admin1',
+          };
+          for (const [user, userName] of Object.entries(users)) {
+            let response;
+            try {
+              response = await bru.sendRequest({
+                method: 'POST',
+                url: bru.interpolate('{{baseUrl}}/api/v1/auth/token'),
+                data: { userName, password: bru.getEnvVar('seedPassword') },
+                timeout: 90000,
+              });
+            } catch (error) {
+              response = error.response || { status: String(error.message || error) };
+            }
+            if (response.status !== 200) {
+              throw new Error(`Signing in as ${userName} failed (${response.status}). Is seedPassword set for this environment?`);
+            }
+            bru.setVar(`${user}Token`, response.data.accessToken);
+          }
+          bru.setVar('tokensReady', true);
+        }
+    - type: tests
+      code: |-
+        // API-02, for every request: an error response is RFC 9457 problem details with a stable code
+        // and the request's trace id.
+        const status = res.getStatus();
+        if (status >= 400) {
+          test(`API-02: the ${status} response is problem details with a code and trace id`, function () {
+            expect(res.getHeader('content-type')).to.match(/^application\/problem\+json/);
+            const problem = res.getBody();
+            expect(problem.status, 'status').to.equal(status);
+            expect(problem.title, 'title').to.be.a('string').and.not.be.empty;
+            expect(problem.code, 'code').to.be.a('string').and.match(/^[a-z_]+\.[a-z_]+$|^[a-z_]+$/);
+            expect(problem.traceId, 'traceId').to.be.a('string').and.not.be.empty;
+          });
+
+          // No error shows the database or code behind it (stack traces, SQL Server errors).
+          test(`SEC: the ${status} response shows no stack trace or SQL error`, function () {
+            const text = JSON.stringify(res.getBody());
+            expect(text).to.not.match(/SqlException|Microsoft\.Data|System\.Data|Incorrect syntax|Unclosed quotation|\bat ContractDemo\.|\.cs:line \d/);
+          });
+        }
+
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - results
+      - .git

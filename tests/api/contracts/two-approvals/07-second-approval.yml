@@ -1,0 +1,27 @@
+info:
+  name: "BR-03 a second Approver completes it; it starts later, so it waits in Approved"
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{twoId}}/approve"
+  body:
+    type: json
+    data: |-
+      {}
+  auth:
+    type: bearer
+    token: "{{approver2Token}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Approved"
+    - expression: res.body.approvals
+      operator: length
+      value: "2"

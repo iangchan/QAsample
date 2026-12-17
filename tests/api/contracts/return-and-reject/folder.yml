@@ -1,0 +1,9 @@
+info:
+  name: return-and-reject
+  type: folder
+  seq: 6
+
+docs: |-
+  LC-03 return for changes, LC-05 rejection, BR-01 an owner never approves their own
+  contract (here an Author who is also an Approver), BR-05 one rejection sends it back to Draft
+  even after an approval.

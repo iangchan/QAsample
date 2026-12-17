@@ -1,0 +1,16 @@
+info:
+  name: AUTH-03 a request without a token gets 401
+  type: http
+  seq: 5
+  tags:
+    - smoke
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"

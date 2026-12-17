@@ -1,0 +1,29 @@
+info:
+  name: TH-03 with the right X-Test-Key the clock can be read (200)
+  type: http
+  seq: 22
+  tags:
+    - not-prod
+
+docs: |-
+  Proves the two refusals above are about the key, not a missing route. Skipped when the
+  environment's testHooksKey isn't set.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/test/clock"
+  headers:
+    - name: X-Test-Key
+      value: "{{testHooksKey}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: before-request
+      code: |-
+        if (!bru.getEnvVar('testHooksKey')) {
+          bru.runner.skipRequest();
+        }

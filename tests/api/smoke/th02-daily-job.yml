@@ -1,0 +1,17 @@
+info:
+  name: TH-02 POST /api/test/jobs/daily doesn't exist in prod (404)
+  type: http
+  seq: 15
+  tags:
+    - smoke
+    - prod-only
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/test/jobs/daily"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

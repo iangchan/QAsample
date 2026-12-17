@@ -1,0 +1,20 @@
+info:
+  name: "SEC cleanup: the owner deletes the mass-assignment draft (204)"
+  type: http
+  seq: 22
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/contracts/{{massId}}"
+  headers:
+    - name: If-Match
+      value: "{{massEtag}}"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"

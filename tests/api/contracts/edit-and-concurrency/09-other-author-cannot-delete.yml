@@ -1,0 +1,20 @@
+info:
+  name: "RB-04 another Author can't delete it, and gets 404"
+  type: http
+  seq: 9
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/contracts/{{editId}}"
+  auth:
+    type: bearer
+    token: "{{author2Token}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.not_found"

@@ -1,0 +1,33 @@
+info:
+  name: "BR-05 one rejection sends it back to Draft, despite the earlier approval"
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}/reject"
+  body:
+    type: json
+    data: |-
+      { "comment": "The value is above budget." }
+  auth:
+    type: bearer
+    token: "{{approver2Token}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Draft"
+    - expression: res.body.reviewerId
+      operator: isNull
+  scripts:
+    - type: tests
+      code: |-
+        test('the rejection is recorded with its comment', function () {
+          const approvals = res.getBody().approvals;
+          expect(approvals[approvals.length - 1]).to.include({ decision: 'Rejected', comment: 'The value is above budget.' });
+        });

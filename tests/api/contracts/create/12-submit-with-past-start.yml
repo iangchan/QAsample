@@ -1,0 +1,26 @@
+info:
+  name: "LC-02 a draft that starts in the past can't be submitted (400)"
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{pastStartId}}/submit"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.code
+      operator: eq
+      value: "validation.failed"
+  scripts:
+    - type: tests
+      code: |-
+        test('every failing field is reported (CT-06)', function () {
+          expect(Object.keys(res.getBody().errors || {})).to.include.members(["StartDate"]);
+        });

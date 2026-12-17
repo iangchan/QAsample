@@ -1,0 +1,80 @@
+info:
+  name: "LC-01 an Author creates a draft (201 with Location and ETag)"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API create {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1234.5,
+        "startDate": "{{in20Days}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "Manual",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: before-request
+      code: |-
+        // Keep the body as text, to see how money is written (API-03). The tests parse it themselves.
+        req.disableParsingResponseJson();
+    - type: after-response
+      code: |-
+        const body = JSON.parse(res.getBody());
+        bru.setVar('createdId', body.id);
+        bru.setVar('createdEtag', res.getHeader('etag'));
+    - type: tests
+      code: |-
+        const raw = res.getBody();
+        const body = JSON.parse(raw);
+
+        test('LC-01: a Draft, owned by the Author, needing one approval', function () {
+          expect(body).to.include({ status: 'Draft', title: 'API create ' + bru.getVar('runId'), ownerName: 'Ada Author', requiredApprovals: 1 });
+        });
+
+        test('API-01: Location points at the new contract', function () {
+          expect(res.getHeader('location')).to.match(new RegExp('/api/v1/contracts/' + body.id + '$', 'i'));
+        });
+
+        test('CT-05: the response carries an ETag', function () {
+          expect(res.getHeader('etag')).to.match(/^"[A-Za-z0-9+/=]+"$/);
+        });
+
+        test('CT-01: the reference number is CTR-<this year>-NNNN', function () {
+          expect(body.referenceNumber).to.match(new RegExp('^CTR-' + bru.getVar('thisYear') + '-\\d{4}$'));
+        });
+
+        test('API-03: money has 2 decimal places', function () {
+          expect(raw).to.include('"value":1234.50');
+        });
+
+        test('API-03: timestamps are ISO 8601 UTC', function () {
+          for (const field of ['createdAt', 'updatedAt']) {
+            expect(body[field], field).to.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|\+00:00)$/);
+          }
+        });
+
+        test('CT-04: dates are plain YYYY-MM-DD', function () {
+          expect(body.startDate).to.equal(bru.getVar('in20Days'));
+          expect(body.endDate).to.equal(bru.getVar('in1Year'));
+        });
+
+        test('the owner may edit, delete and submit it', function () {
+          expect(body.allowedActions).to.have.members(['edit', 'delete', 'submit']);
+        });

@@ -1,0 +1,26 @@
+info:
+  name: SR-05 the owner finds their draft in search results
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?q=API%20visibility%20{{runId}}"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.totalCount
+      operator: eq
+      value: "1"
+  scripts:
+    - type: tests
+      code: |-
+        test('the result is the draft', function () {
+          expect(res.getBody().items.map((c) => c.id)).to.deep.equal([bru.getVar('visibleId')]);
+        });

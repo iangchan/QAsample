@@ -17,6 +17,14 @@ public static class ErrorCodes
     public const string LastAdmin = "user.last_admin";
     public const string SelfModification = "user.self_modification";
     public const string DemoAccount = "user.demo_account";
+
+    // Errors the web framework produces itself (no token, unknown path, wrong content type, …).
+    public const string Unauthenticated = "auth.unauthenticated";
+    public const string MethodNotAllowed = "request.method_not_allowed";
+    public const string NotAcceptable = "request.not_acceptable";
+    public const string UnsupportedMediaType = "request.unsupported_media_type";
+    public const string RequestFailed = "request.failed";
+    public const string ServerError = "server.error";
 }
 
 /// <summary>A business rule was violated (HTTP 409).</summary>

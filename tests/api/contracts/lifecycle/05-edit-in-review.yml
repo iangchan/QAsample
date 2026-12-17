@@ -1,0 +1,44 @@
+info:
+  name: "LC-15 a contract in review can't be edited (409)"
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API lifecycle edited {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{today}}",
+        "endDate": "{{in20Days}}",
+        "renewalType": "Manual",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "409"
+    - expression: res.body.code
+      operator: eq
+      value: "contract.invalid_transition"
+  scripts:
+    - type: before-request
+      code: |-
+        // Send the contract's current ETag, so only the status can refuse the edit.
+        const current = await bru.sendRequest({
+          method: 'GET',
+          url: bru.interpolate('{{baseUrl}}/api/v1/contracts/{{lcId}}'),
+          headers: { Authorization: 'Bearer ' + bru.getVar('authorToken') },
+        });
+        req.setHeader('If-Match', current.headers.etag);

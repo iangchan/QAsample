@@ -1,0 +1,22 @@
+info:
+  name: SR-05 nobody else finds the draft in search results
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?q=API%20visibility%20{{runId}}"
+  auth:
+    type: bearer
+    token: "{{viewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.totalCount
+      operator: eq
+      value: "0"
+    - expression: res.body.items
+      operator: isEmpty

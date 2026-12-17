@@ -1,0 +1,40 @@
+info:
+  name: "CT-06 every invalid field is reported at once (400)"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "x",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "",
+        "contractType": "Services",
+        "value": -5,
+        "startDate": "{{in1Year}}",
+        "endDate": "{{in20Days}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 500
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.code
+      operator: eq
+      value: "validation.failed"
+  scripts:
+    - type: tests
+      code: |-
+        test('every failing field is reported (CT-06)', function () {
+          expect(Object.keys(res.getBody().errors || {})).to.include.members(["Title","CounterpartyName","Value","EndDate","RenewalNoticeDays"]);
+        });

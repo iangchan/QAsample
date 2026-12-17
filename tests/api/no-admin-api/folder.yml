@@ -1,0 +1,9 @@
+info:
+  name: no-admin-api
+  type: folder
+  seq: 2
+
+docs: |-
+  API-04 / RB-08: the API has no admin functionality. User management, roles and the global
+  audit log exist only in the web UI, so these paths return 404 even for an Admin. The
+  anonymous checks are safe on prod and run in its smoke run.

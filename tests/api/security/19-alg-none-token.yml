@@ -1,0 +1,27 @@
+info:
+  name: "AUTH-03 an unsigned token (alg none) with real claims gets 401"
+  type: http
+  seq: 19
+
+docs: |-
+  Takes the Author's real claims, sets the header to alg none and drops the signature.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts"
+  auth:
+    type: bearer
+    token: "{{algNoneToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+  scripts:
+    - type: before-request
+      code: |-
+        // base64url of {"alg":"none","typ":"JWT"}
+        const header = 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0';
+        const payload = bru.getVar('authorToken').split('.')[1];
+        bru.setVar('algNoneToken', header + '.' + payload + '.');

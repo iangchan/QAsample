@@ -1,0 +1,22 @@
+info:
+  name: OPS-03 /version reports the build, without signing in
+  type: http
+  seq: 1
+  tags:
+    - smoke
+
+http:
+  method: GET
+  url: "{{baseUrl}}/version"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.version
+      operator: isNotEmpty
+    - expression: res.body.commitSha
+      operator: isNotEmpty
+    - expression: res.body.environment
+      operator: isNotEmpty

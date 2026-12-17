@@ -1,0 +1,9 @@
+info:
+  name: two-approvals
+  type: folder
+  seq: 5
+
+docs: |-
+  BR-03 approvals required: 1 under 50,000.00, 2 from 50,000.00 (the boundary needs 2).
+  BR-04 two different Approvers. LC-07 a contract that starts later waits in Approved, and
+  LC-08 it can be cancelled before it starts.

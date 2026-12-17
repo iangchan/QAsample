@@ -1,0 +1,63 @@
+info:
+  name: "SEC fields the server owns are ignored on create (status, owner, reference, approvals)"
+  type: http
+  seq: 18
+
+docs: |-
+  OWASP API3 (mass assignment). The request adds fields that only the server sets; the contract
+  is still a new draft owned by the caller, with a reference number the server issued.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "Robert'); DROP TABLE Contracts;-- {{runId}}",
+        "description": "1' OR '1'='1' -- /* {{runId}} */",
+        "counterpartyName": "O'Brien & \"Sons\" <script>alert(1)</script>",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{in20Days}}",
+        "endDate": "{{in1Year}}",
+        "renewalType": "None",
+        "renewalNoticeDays": 30,
+        "id": "00000000-0000-0000-0000-000000000001",
+        "referenceNumber": "CTR-1999-9999",
+        "status": "Active",
+        "ownerId": "someone-else",
+        "organizationId": "00000000-0000-0000-0000-000000000002",
+        "requiredApprovals": 0,
+        "approvalRound": 9,
+        "allowedActions": ["Approve"]
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+    - expression: res.body.status
+      operator: eq
+      value: "Draft"
+    - expression: res.body.approvalRound
+      operator: eq
+      value: "0"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar('massId', res.getBody().id);
+        bru.setVar('massEtag', res.getHeader('etag'));
+    - type: tests
+      code: |-
+        test('the server set the id, owner and reference number', function () {
+          const body = res.getBody();
+          expect(body.id).to.not.equal('00000000-0000-0000-0000-000000000001');
+          expect(body.ownerId).to.equal(bru.getVar('secOwnerId'));
+          expect(body.referenceNumber).to.match(new RegExp('^CTR-' + bru.getVar('thisYear') + '-\\d{4}$'));
+          expect(body.allowedActions).to.not.include('Approve');
+        });

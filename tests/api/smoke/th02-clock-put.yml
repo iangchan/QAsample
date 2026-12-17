@@ -1,0 +1,21 @@
+info:
+  name: TH-02 PUT /api/test/clock doesn't exist in prod (404)
+  type: http
+  seq: 13
+  tags:
+    - smoke
+    - prod-only
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/test/clock"
+  body:
+    type: json
+    data: |-
+      { "advanceDays": 1 }
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

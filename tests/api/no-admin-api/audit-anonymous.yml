@@ -1,0 +1,16 @@
+info:
+  name: API-04 GET /api/v1/audit is 404 without a token too
+  type: http
+  seq: 6
+  tags:
+    - smoke
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/audit"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

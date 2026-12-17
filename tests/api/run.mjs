@@ -1,0 +1,83 @@
+// Runs the Bruno collection against one environment: node run.mjs <local|dev|qa|prod> [bru options]
+//
+// Secrets reach Bruno as --env-var overrides of the environment's secret variables, which is what
+// makes Bruno mask their values in its reports. They come from the process environment (CI sets
+// them from the GitHub Environment's secrets) or, locally, from the same gitignored
+// tests/ContractDemo.E2E/.env.<env> file the Playwright suite reads (filled by
+// scripts/e2e-secrets.sh, or copied from .env.example for the local stack). Values are never printed.
+//
+// Prod has no test hooks and no test accounts' password in CI, so it runs only the requests tagged
+// smoke. Every other environment runs everything except the prod-only checks.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const [env, ...extraArgs] = process.argv.slice(2);
+const environments = ['local', 'dev', 'qa', 'prod'];
+if (!environments.includes(env)) {
+  console.error(`Usage: node run.mjs <${environments.join('|')}> [bru options]`);
+  process.exit(2);
+}
+
+/** Reads KEY=value lines (values optionally in single or double quotes), as the .env files are written. */
+function readEnvFile(file) {
+  const values = {};
+  if (!existsSync(file)) {
+    return values;
+  }
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!match) {
+      continue;
+    }
+    let value = match[2];
+    if ((value.startsWith("'") && value.endsWith("'")) || (value.startsWith('"') && value.endsWith('"'))) {
+      value = value.slice(1, -1);
+    }
+    values[match[1]] = value;
+  }
+  return values;
+}
+
+const envFile = path.resolve(here, '..', 'ContractDemo.E2E', `.env.${env}`);
+const fileValues = readEnvFile(envFile);
+const secret = (name) => process.env[name] || fileValues[name] || '';
+
+const secrets = { seedPassword: secret('SEED_PASSWORD'), testHooksKey: secret('TEST_HOOKS_KEY') };
+const needsSecrets = env !== 'prod';
+if (needsSecrets && !secrets.seedPassword) {
+  console.error(`SEED_PASSWORD is not set. Set it in the environment or in ${path.relative(process.cwd(), envFile)}.`);
+  process.exit(2);
+}
+
+const resultsDir = path.join(here, 'results');
+mkdirSync(resultsDir, { recursive: true });
+
+const args = [
+  'run',
+  '-r',
+  '--env', env,
+  '--reporter-junit', path.join(resultsDir, `bruno-${env}.xml`),
+  '--reporter-html', path.join(resultsDir, `bruno-${env}.html`),
+  // Tokens and the test-hooks key never go into a report.
+  '--reporter-skip-headers', 'Authorization',
+  '--reporter-skip-headers', 'X-Test-Key',
+];
+if (needsSecrets) {
+  args.push('--env-var', `seedPassword=${secrets.seedPassword}`);
+  if (secrets.testHooksKey) {
+    args.push('--env-var', `testHooksKey=${secrets.testHooksKey}`);
+  }
+}
+args.push(...(env === 'prod' ? ['--tags=smoke'] : ['--exclude-tags=prod-only']));
+args.push(...extraArgs);
+
+const bru = path.join(here, 'node_modules', '.bin', process.platform === 'win32' ? 'bru.cmd' : 'bru');
+const result = spawnSync(bru, args, { cwd: here, stdio: 'inherit' });
+if (result.error) {
+  console.error(`Could not start Bruno (${result.error.message}). Run npm ci in tests/api first.`);
+  process.exit(2);
+}
+process.exit(result.status ?? 1);

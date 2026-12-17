@@ -1,0 +1,26 @@
+info:
+  name: CT-05 the refused edits changed nothing
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{editId}}"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.title
+      operator: eq
+      value: "API edited {{runId}}"
+  scripts:
+    - type: tests
+      code: |-
+        test('CT-05: the ETag is still the one from the accepted edit', function () {
+          expect(res.getHeader('etag')).to.equal(bru.getVar('editEtag'));
+        });

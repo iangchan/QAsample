@@ -1,0 +1,8 @@
+name: qa
+variables:
+  - name: baseUrl
+    value: https://ca-contractdemo-qa.ambitiousground-878873ec.centralus.azurecontainerapps.io
+  - name: seedPassword
+    secret: true
+  - name: testHooksKey
+    secret: true

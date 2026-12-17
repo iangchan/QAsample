@@ -1,0 +1,23 @@
+info:
+  name: "CT-05 a delete with a stale ETag is refused (412)"
+  type: http
+  seq: 10
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/contracts/{{editId}}"
+  headers:
+    - name: If-Match
+      value: "{{staleEtag}}"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "412"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.modified"

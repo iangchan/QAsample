@@ -1,0 +1,36 @@
+info:
+  name: "OPS-07 API responses carry the security headers"
+  type: http
+  seq: 21
+  tags:
+    - smoke
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+  scripts:
+    - type: tests
+      code: |-
+        test('nosniff, no framing and a strict referrer policy', function () {
+          expect(res.getHeader('x-content-type-options')).to.equal('nosniff');
+          expect(res.getHeader('x-frame-options')).to.equal('DENY');
+          expect(res.getHeader('referrer-policy')).to.equal('strict-origin-when-cross-origin');
+        });
+
+        test("the CSP denies framing and loads only this origin's content", function () {
+          const csp = res.getHeader('content-security-policy');
+          expect(csp).to.include("default-src 'self'");
+          expect(csp).to.include("frame-ancestors 'none'");
+        });
+
+        if (bru.interpolate('{{baseUrl}}').startsWith('https://')) {
+          test('HSTS is set over HTTPS', function () {
+            expect(res.getHeader('strict-transport-security')).to.match(/max-age=\d+/);
+          });
+        }

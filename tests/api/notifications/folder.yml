@@ -1,0 +1,8 @@
+info:
+  name: notifications
+  type: folder
+  seq: 4
+
+docs: |-
+  LC-02 submitting notifies the Reviewers; marking a notification read, and RB-04 for someone
+  else's notification.

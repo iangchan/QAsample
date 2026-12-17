@@ -1,0 +1,28 @@
+info:
+  name: AUTH-03 a real token with a forged signature gets 401
+  type: http
+  seq: 7
+
+docs: |-
+  Takes the Author's real token and changes its signature, so only signature checking can
+  refuse it: the header and claims are genuine and unexpired.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts"
+  auth:
+    type: bearer
+    token: "{{forgedToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+  scripts:
+    - type: before-request
+      code: |-
+        const [header, payload, signature] = bru.getVar('authorToken').split('.');
+        // Flip the signature's first character to a different base64url character.
+        const forged = (signature[0] === 'A' ? 'B' : 'A') + signature.slice(1);
+        bru.setVar('forgedToken', [header, payload, forged].join('.'));

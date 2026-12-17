@@ -1,0 +1,20 @@
+info:
+  name: RB-04 a Reviewer gets 404 for a draft not yet submitted
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{visibleId}}"
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.not_found"

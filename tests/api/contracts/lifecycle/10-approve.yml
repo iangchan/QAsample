@@ -1,0 +1,42 @@
+info:
+  name: "LC-06/LC-07 one approval is enough under 50,000.00, and it starts today, so it goes Active"
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/approve"
+  body:
+    type: json
+    data: |-
+      { "comment": "Approved." }
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Active"
+    - expression: res.body.initialEndDate
+      operator: eq
+      value: "{{in20Days}}"
+    - expression: res.body.expiringSoon
+      operator: eq
+      value: "true"
+  scripts:
+    - type: tests
+      code: |-
+        test('one approval recorded, by this Approver', function () {
+          const approvals = res.getBody().approvals;
+          expect(approvals).to.have.lengthOf(1);
+          expect(approvals[0]).to.include({ decision: 'Approved', round: 1, approverName: 'Amara Approver', comment: 'Approved.' });
+        });
+
+        test('BR-07: the Approver may now renew or terminate it', function () {
+          expect(res.getBody().allowedActions).to.have.members(['renew', 'terminate']);
+        });

@@ -1,0 +1,30 @@
+info:
+  name: "LC-05 rejecting needs a comment (400)"
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}/reject"
+  body:
+    type: json
+    data: |-
+      { "comment": "   " }
+  auth:
+    type: bearer
+    token: "{{approver2Token}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.code
+      operator: eq
+      value: "validation.failed"
+  scripts:
+    - type: tests
+      code: |-
+        test('every failing field is reported (CT-06)', function () {
+          expect(Object.keys(res.getBody().errors || {})).to.include.members(["Comment"]);
+        });

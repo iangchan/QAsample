@@ -1,0 +1,26 @@
+info:
+  name: API-04 POST /api/v1/users is 404 even for an Admin
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/users"
+  body:
+    type: json
+    data: |-
+      {
+        "userName": "api-made-{{runId}}",
+        "displayName": "Made through the API",
+        "email": "api-made-{{runId}}@example.com",
+        "roles": ["Admin"]
+      }
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

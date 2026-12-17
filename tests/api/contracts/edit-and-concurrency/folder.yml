@@ -1,0 +1,8 @@
+info:
+  name: edit-and-concurrency
+  type: folder
+  seq: 3
+
+docs: |-
+  CT-05 optimistic concurrency (If-Match: missing 428, stale 412), LC-15 editing a draft,
+  LC-12 soft delete, and RB-04 for writes.

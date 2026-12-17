@@ -1,0 +1,150 @@
+security/01-create-with-sql-and-html (201 Created) - 88 ms
+Tests
+   ✓ the text fields come back exactly as sent
+Assertions
+   ✓ res.status: eq 201
+security/02-search-finds-it-literally (200 OK) - 42 ms
+Tests
+   ✓ the result is the contract
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.totalCount: eq 1
+security/03-search-or-1-equals-1 (200 OK) - 20 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/04-search-comment-out (200 OK) - 18 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/05-search-union-select (200 OK) - 18 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/06-search-stacked-drop (200 OK) - 21 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/07-search-percent-wildcard (200 OK) - 17 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/08-search-underscore-wildcard (200 OK) - 10 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/09-search-bracket-wildcard (200 OK) - 12 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/10-search-time-delay (200 OK) - 17 ms
+Tests
+   ✓ the response takes well under the 5-second delay
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/11-counterparty-filter (200 OK) - 124 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/12-owner-filter (200 OK) - 69 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.totalCount: eq 0
+security/13-typed-filters-reject-sql (400 Bad Request) - 20 ms
+Tests
+   ✓ each injected filter is reported
+   ✕ API-02: the 400 response is problem details with a code and trace id
+      expected 'application/json; charset=utf-8' to match /^application\/problem\+json/
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+security/14-id-route (404 Not Found) - 13 ms
+Tests
+   ✕ API-02: the 404 response is problem details with a code and trace id
+      code: expected undefined to be a string
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+security/15-id-route-after-guid (404 Not Found) - 3 ms
+Tests
+   ✕ API-02: the 404 response is problem details with a code and trace id
+      code: expected undefined to be a string
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+security/16-sign-in (401 Unauthorized) - 14 ms
+Tests
+   ✕ API-02: the 401 response is problem details with a code and trace id
+      expected 'application/json; charset=utf-8' to match /^application\/problem\+json/
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq auth.invalid_credentials
+security/17-tables-still-there (200 OK) - 14 ms
+Tests
+   ✓ the text fields come back exactly as sent
+Assertions
+   ✓ res.status: eq 200
+security/18-mass-assignment (201 Created) - 23 ms
+Tests
+   ✓ the server set the id, owner and reference number
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.body.status: eq Draft
+   ✓ res.body.approvalRound: eq 0
+security/19-alg-none-token (401 Unauthorized) - 11 ms
+Tests
+   ✕ API-02: the 401 response is problem details with a code and trace id
+      code: expected undefined to be a string
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+security/20-text-plain-body (415 Unsupported Media Type) - 7 ms
+Tests
+   ✕ API-02: the 415 response is problem details with a code and trace id
+      expected 'application/json; charset=utf-8' to match /^application\/problem\+json/
+   ✓ SEC: the 415 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 415
+security/21-security-headers (401 Unauthorized) - 3 ms
+Tests
+   ✓ nosniff, no framing and a strict referrer policy
+   ✓ the CSP denies framing and loads only this origin's content
+   ✕ API-02: the 401 response is problem details with a code and trace id
+      code: expected undefined to be a string
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+security/22-delete-mass-assignment (204 No Content) - 43 ms
+Assertions
+   ✓ res.status: eq 204
+security/23-delete-setup (204 No Content) - 18 ms
+Assertions
+   ✓ res.status: eq 204
+
+📊 Execution Summary
+┌───────────────┬──────────────────────────┐
+│ Metric        │          Result          │
+├───────────────┼──────────────────────────┤
+│ Status        │          ✗ FAIL          │
+├───────────────┼──────────────────────────┤
+│ Requests      │ 23 (16 Passed, 7 Failed) │
+├───────────────┼──────────────────────────┤
+│ Tests         │          24/31           │
+├───────────────┼──────────────────────────┤
+│ Assertions    │          29/29           │
+├───────────────┼──────────────────────────┤
+│ Duration (ms) │           7754           │
+└───────────────┴──────────────────────────┘
+Wrote html results to tests/api/results/bruno-local.html
+Wrote junit results to tests/api/results/bruno-local.xml

@@ -1,0 +1,33 @@
+info:
+  name: "BR-03 the first approval is recorded, and it stays pending"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{twoId}}/approve"
+  body:
+    type: json
+    data: |-
+      {}
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "PendingApproval"
+    - expression: res.body.approvals
+      operator: length
+      value: "1"
+  scripts:
+    - type: tests
+      code: |-
+        test('BR-04: the same Approver may not decide again', function () {
+          expect(res.getBody().allowedActions).to.not.include('approve');
+        });

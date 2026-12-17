@@ -1,0 +1,24 @@
+info:
+  name: "BR-07 it can't be renewed again until it's expiring soon (409)"
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/renew"
+  body:
+    type: json
+    data: |-
+      { "newEndDate": "{{in2Years}}" }
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "409"
+    - expression: res.body.code
+      operator: eq
+      value: "contract.renewal_not_allowed"

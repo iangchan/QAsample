@@ -1,0 +1,17 @@
+info:
+  name: "LC-02 setup: the Author submits it"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{notifyContractId}}/submit"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"

@@ -1,0 +1,35 @@
+info:
+  name: "SEC search text '; WAITFOR DELAY '0:0:5' -- doesn't delay the response"
+  type: http
+  seq: 10
+
+docs: |-
+  A blind, time-based probe: if the text reached SQL Server as code, the response would take 5 seconds.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?q='%3B%20WAITFOR%20DELAY%20'0%3A0%3A5'%20--"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test('the response takes well under the 5-second delay', function () {
+          expect(res.getResponseTime()).to.be.below(3000);
+        });
+        test('every result literally contains the search text', function () {
+          const term = "'; waitfor delay '0:0:5' --";
+          const matches = (c) =>
+            c.referenceNumber.toLowerCase().startsWith(term) ||
+            c.title.toLowerCase().includes(term) ||
+            c.counterpartyName.toLowerCase().includes(term);
+          const stray = res.getBody().items.filter((c) => !matches(c));
+          expect(stray.map((c) => c.referenceNumber), 'results that do not contain it').to.be.empty;
+        });

@@ -1,0 +1,29 @@
+info:
+  name: RB-07 a deactivated account can't get a token, and isn't told why
+  type: http
+  seq: 4
+
+docs: author3 is seeded deactivated (SD-01). The right password must still get the same 401 (AUTH-07).
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/auth/token"
+  body:
+    type: json
+    data: |-
+      {
+        "userName": "author3",
+        "password": "{{seedPassword}}"
+      }
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+    - expression: res.body.code
+      operator: eq
+      value: auth.invalid_credentials
+    - expression: res.body.title
+      operator: eq
+      value: "{{signInFailureTitle}}"

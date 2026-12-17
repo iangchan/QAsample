@@ -1,0 +1,31 @@
+info:
+  name: LC-03 the Reviewer returns it to Draft with a comment
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rejectId}}/return"
+  body:
+    type: json
+    data: |-
+      { "comment": "Please attach the pricing schedule." }
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Draft"
+  scripts:
+    - type: tests
+      code: |-
+        test('the comment is kept as a Return comment', function () {
+          const comments = res.getBody().reviewComments;
+          expect(comments[comments.length - 1]).to.include({ kind: 'Return', text: 'Please attach the pricing schedule.', authorName: 'Rosa Reviewer' });
+        });

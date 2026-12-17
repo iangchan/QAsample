@@ -1,0 +1,27 @@
+info:
+  name: "SEC sign-in with admin1'-- and password ' OR '1'='1 is refused (401)"
+  type: http
+  seq: 16
+
+docs: |-
+  The classic login bypass. Identity looks the user up by a parameter, so this is just an unknown user.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/auth/token"
+  body:
+    type: json
+    data: |-
+      {
+        "userName": "admin1'--",
+        "password": "' OR '1'='1"
+      }
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.invalid_credentials"

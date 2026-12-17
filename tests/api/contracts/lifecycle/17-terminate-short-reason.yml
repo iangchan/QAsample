@@ -1,0 +1,30 @@
+info:
+  name: "LC-09 a termination needs a reason of at least 10 characters (400)"
+  type: http
+  seq: 17
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/terminate"
+  body:
+    type: json
+    data: |-
+      { "reason": "Too short" }
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.code
+      operator: eq
+      value: "validation.failed"
+  scripts:
+    - type: tests
+      code: |-
+        test('every failing field is reported (CT-06)', function () {
+          expect(Object.keys(res.getBody().errors || {})).to.include.members(["Reason"]);
+        });

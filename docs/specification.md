@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.29 · **Last updated:** 2026-12-15
+> **Status:** Draft v0.31 · **Last updated:** 2026-12-17
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -58,7 +58,7 @@ Test layers:
 | UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/ContractDemo.E2E/`; [ADR 0018](adr/0018-playwright-typescript.md)). Expects the build recorded in its environment file (DEP-08) | A deployed environment through the browser | After deploy to QA |
 | Load | **Apache JMeter** (test plans in `tests/load/`) | QA | Before the prod gate |
 
-The Bruno collection is plain-text `.bru` files versioned with the code, with one environment file per deployed environment. Bruno can import the OpenAPI description (§9.2) as a starting point. CI runs it with the Bruno CLI and publishes JUnit-format results alongside the other test reports.
+The Bruno collection is plain-text YAML (Bruno's OpenCollection format, its default since v3.1) versioned with the code, with one environment file per environment. Each request is named for the requirement it checks (e.g. `LC-02 …`), and every folder creates the contracts it needs, so the collection never resets data or moves the clock and can share an environment with the Playwright suite. A collection-wide test checks API-02 on every error response. A security folder sends SQL injection payloads (tautologies, UNION, stacked queries, a time delay, LIKE wildcards) through every text input that reaches the database and checks the outcome: results contain the text literally, typed inputs reject it, nothing slows down or changes. It also checks mass assignment, unsigned (`alg: none`) tokens and OPS-07 headers. Secrets reach Bruno as overrides of secret environment variables, which Bruno masks in its reports, and tokens are fetched by a script rather than by a reported request, so no report contains a password, key or token. Requests tagged `smoke` change nothing and sign nobody in; they are all that runs against prod, including TH-02. The Bruno CLI writes JUnit and HTML results.
 
 JMeter test plans (`.jmx`) are versioned in `tests/load/`. CI runs them in non-GUI mode, publishes JMeter's HTML dashboard report, and fails the pipeline when the NFR-01 thresholds are missed.
 
@@ -489,7 +489,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | 428 | `If-Match` missing on `PUT` (CT-05) |
 | 429 | Rate limited |
 
-- **API-02** All errors use RFC 9457 Problem Details (`application/problem+json`), with a stable machine-readable `code` (e.g. `contract.invalid_transition`, `contract.separation_of_duties`) and the request `traceId`.
+- **API-02** All errors use RFC 9457 Problem Details (`application/problem+json`), with a stable machine-readable `code` (e.g. `contract.invalid_transition`, `contract.separation_of_duties`) and the request `traceId`. This includes errors the framework produces itself: a missing or invalid bearer token is `auth.unauthenticated`, an unknown API path `resource.not_found`, a body that isn't JSON `request.unsupported_media_type`. No error body includes a stack trace or database error.
 - **API-03** All timestamps are ISO 8601 UTC. All money values are JSON numbers with 2 decimal places.
 - **API-04** The API exposes **no Admin functionality**: user management, role assignment and the global audit log exist only in the web UI (RB-08). Requests to paths such as `/api/v1/users` or `/api/v1/audit` return **404**, and a test asserts this.
 
@@ -686,3 +686,5 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.27 | 2026-12-14 | Synced with the promotion workflows. DEP-02: the digest to promote comes from the source's deployment record, checked against its `/version`, instead of from Azure, so promoting never signs in as the source environment's identity. DEP-03: the gate reads runs of `test-environment.yml` named for the digest. DEP-06: a rollback target must appear in the history of prod's deployment record |
 | 0.28 | 2026-12-15 | New DEP-10: `test-environment.yml` runs the Playwright suite against dev or QA, and `promote-qa.yml` starts it after every QA deploy (Bruno joins it later). DEP-01 describes a release end to end. DEP-03: only test runs from `main` count. New DEP-09: QA and prod releases are tagged `qa-<version>` and `prod-<version>`; DEP-04 step 5 adds the tag |
 | 0.29 | 2026-12-15 | New CI-09: CI checks Terraform formatting and validates every root module, with no Azure credentials. Plans and applies stay manual; running `terraform plan` on pull requests was dropped (ADR 0003 updated) |
+| 0.30 | 2026-12-15 | §2: the Bruno collection in `tests/api/` is YAML (OpenCollection), not `.bru` files; how it handles data, secrets and the prod smoke run. Not in the pipeline yet |
+| 0.31 | 2026-12-17 | §2: the Bruno collection gains a security folder (SQL injection, mass assignment, unsigned tokens, OPS-07 headers). API-02 spells out the codes for framework errors (401, unknown path 404, 415) and rules out stack traces and database errors in error bodies |

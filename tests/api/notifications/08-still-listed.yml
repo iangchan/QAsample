@@ -1,0 +1,26 @@
+info:
+  name: "A read notification stays in the full list, with readAt set"
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/notifications"
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        const mine = res.getBody().find((n) => n.id === bru.getVar('notificationId'));
+
+        test('it is still listed, now with readAt set', function () {
+          expect(mine, 'notification').to.exist;
+          expect(mine.readAt).to.be.a('string');
+        });

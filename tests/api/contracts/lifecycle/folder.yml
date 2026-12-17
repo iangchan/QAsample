@@ -1,0 +1,10 @@
+info:
+  name: lifecycle
+  type: folder
+  seq: 4
+
+docs: |-
+  A contract from draft to terminated through the API: LC-02, LC-04, LC-06, LC-07,
+  LC-09, LC-11 and BR-07, with LC-13 (any other transition is 409) and the permission matrix
+  checked at each step. It starts today and ends within its renewal notice, so it is active and
+  "expiring soon" (BR-08) the moment it's approved, and can be renewed without moving the clock.

@@ -1,0 +1,17 @@
+info:
+  name: TH-02 POST /api/test/reset doesn't exist in prod (404)
+  type: http
+  seq: 10
+  tags:
+    - smoke
+    - prod-only
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/test/reset"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

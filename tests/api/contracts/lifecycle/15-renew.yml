@@ -1,0 +1,33 @@
+info:
+  name: "LC-11 the Approver renews it while it's expiring soon"
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/renew"
+  body:
+    type: json
+    data: |-
+      { "newEndDate": "{{in1Year}}" }
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Active"
+    - expression: res.body.endDate
+      operator: eq
+      value: "{{in1Year}}"
+    - expression: res.body.initialEndDate
+      operator: eq
+      value: "{{in20Days}}"
+    - expression: res.body.expiringSoon
+      operator: eq
+      value: "false"

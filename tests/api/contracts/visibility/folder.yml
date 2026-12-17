@@ -1,0 +1,8 @@
+info:
+  name: visibility
+  type: folder
+  seq: 2
+
+docs: |-
+  RB-04 a draft is visible only to its owner and Admins, and anyone else gets 404 (not 403),
+  so its existence isn't disclosed. SR-04 paging rules and SR-05 drafts in search results.

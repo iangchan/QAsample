@@ -1,0 +1,15 @@
+{
+  "name": "contractdemo.api-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bruno API tests for the ContractDemo REST API (spec section 9.2)",
+  "scripts": {
+    "test": "node run.mjs local",
+    "test:dev": "node run.mjs dev",
+    "test:qa": "node run.mjs qa",
+    "test:smoke:prod": "node run.mjs prod --tags=smoke"
+  },
+  "devDependencies": {
+    "@usebruno/cli": "4.4.0"
+  }
+}

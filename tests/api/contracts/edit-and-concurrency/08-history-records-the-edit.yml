@@ -1,0 +1,38 @@
+info:
+  name: "AU-01 the history records the create and the edit, field by field"
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{editId}}/audit"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        const entries = res.getBody().items;
+
+        test('created, then updated', function () {
+          expect(entries.map((e) => e.action)).to.deep.equal(['contract.created', 'contract.updated']);
+        });
+
+        test('the update lists the changed fields with before and after values', function () {
+          const changes = JSON.parse(entries[1].changes);
+          expect(changes).to.have.property('Title');
+          expect(changes).to.have.property('Value');
+        });
+
+        test('each entry names its actor and trace id', function () {
+          for (const entry of entries) {
+            expect(entry.actorDisplayName).to.equal('Ada Author');
+            expect(entry.correlationId).to.be.a('string').and.not.be.empty;
+          }
+        });

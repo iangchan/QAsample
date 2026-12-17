@@ -16,6 +16,7 @@ namespace ContractDemo.Web.Api;
 [IgnoreAntiforgeryToken]
 [TypeFilter(typeof(ApiExceptionFilter))]
 [Produces("application/json")]
+[ProblemContentType]
 public abstract class ApiControllerBase : ControllerBase
 {
     protected Actor Actor => HttpContext.CurrentActor();
@@ -23,7 +24,7 @@ public abstract class ApiControllerBase : ControllerBase
     protected byte[]? IfMatch => ApiMapping.ParseIfMatch(Request.Headers.IfMatch.ToString());
 
     protected ObjectResult Problem(int status, string code, string title) =>
-        new(ApiExceptionFilter.Problem(HttpContext, status, code, title)) { StatusCode = status, ContentTypes = { "application/problem+json" } };
+        new(ApiExceptionFilter.Problem(HttpContext, status, code, title)) { StatusCode = status };
 }
 
 [Route("api/v1/auth")]

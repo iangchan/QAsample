@@ -1,0 +1,20 @@
+info:
+  name: "RB-04 nobody else can mark the Reviewer's notification read (404)"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read"
+  auth:
+    type: bearer
+    token: "{{viewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.not_found"

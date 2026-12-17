@@ -1,0 +1,9 @@
+info:
+  name: auth
+  type: folder
+  seq: 1
+
+docs: |-
+  AUTH-03 bearer tokens, AUTH-07 identical sign-in failures, RB-07 deactivated accounts.
+  Wrong passwords are tried on seeded accounts, which are demo accounts and so exempt from
+  lockout (AUTH-05, DM-02): this folder never locks anyone out.

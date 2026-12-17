@@ -1,0 +1,21 @@
+info:
+  name: OPS-02 /health/ready is 200 (database reachable, migrations current)
+  type: http
+  seq: 2
+  tags:
+    - smoke
+
+docs: The database may be resuming from auto-pause (OPS-06), so this request allows 90 seconds.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/health/ready"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  timeout: 90000

@@ -1,0 +1,34 @@
+info:
+  name: "SR-04 a page reports its size, number and totals"
+  type: http
+  seq: 9
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?pageSize=1&page=1"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.page
+      operator: eq
+      value: "1"
+    - expression: res.body.pageSize
+      operator: eq
+      value: "1"
+    - expression: res.body.totalCount
+      operator: gte
+      value: "1"
+  scripts:
+    - type: tests
+      code: |-
+        test('one item per page, and enough pages for them all', function () {
+          const body = res.getBody();
+          expect(body.items).to.have.lengthOf(1);
+          expect(body.totalPages).to.equal(body.totalCount);
+        });

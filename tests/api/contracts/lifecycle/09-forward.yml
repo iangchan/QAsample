@@ -1,0 +1,36 @@
+info:
+  name: LC-04 the Reviewer forwards it for approval
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/forward"
+  body:
+    type: json
+    data: |-
+      { "comment": "Looks complete." }
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "PendingApproval"
+    - expression: res.body.reviewerId
+      operator: isNotEmpty
+    - expression: res.body.approvalRound
+      operator: eq
+      value: "1"
+  scripts:
+    - type: tests
+      code: |-
+        test('the forward comment is kept', function () {
+          const comments = res.getBody().reviewComments;
+          expect(comments[comments.length - 1]).to.include({ kind: 'Forward', text: 'Looks complete.' });
+        });

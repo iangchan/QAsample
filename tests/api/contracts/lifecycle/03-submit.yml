@@ -1,0 +1,26 @@
+info:
+  name: LC-02 the owner submits it for review
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/submit"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "InReview"
+  scripts:
+    - type: tests
+      code: |-
+        test('LC-15: once submitted the owner can no longer edit, delete or submit it', function () {
+          expect(res.getBody().allowedActions).to.be.empty;
+        });

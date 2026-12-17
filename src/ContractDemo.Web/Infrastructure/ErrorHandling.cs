@@ -39,6 +39,23 @@ public sealed class ApiExceptionFilter : IExceptionFilter
         context.ExceptionHandled = true;
     }
 
+    /// <summary>
+    /// The code for an error the framework produces itself, with no exception or code of ours behind it:
+    /// the 401 bearer challenge, 404 for an unknown API path, 405, 415 and so on (API-02).
+    /// </summary>
+    public static string CodeFor(int status) => status switch
+    {
+        StatusCodes.Status400BadRequest => ErrorCodes.Validation,
+        StatusCodes.Status401Unauthorized => ErrorCodes.Unauthenticated,
+        StatusCodes.Status403Forbidden => ErrorCodes.Forbidden,
+        StatusCodes.Status404NotFound => ErrorCodes.NotFound,
+        StatusCodes.Status405MethodNotAllowed => ErrorCodes.MethodNotAllowed,
+        StatusCodes.Status406NotAcceptable => ErrorCodes.NotAcceptable,
+        StatusCodes.Status415UnsupportedMediaType => ErrorCodes.UnsupportedMediaType,
+        >= 500 => ErrorCodes.ServerError,
+        _ => ErrorCodes.RequestFailed,
+    };
+
     /// <summary>Problem details for a status with no exception (401, 404 for unknown routes, 428, 429).</summary>
     public static ProblemDetails Problem(HttpContext context, int status, string code, string title)
     {
@@ -52,6 +69,28 @@ public sealed class ApiExceptionFilter : IExceptionFilter
         problem.Extensions["code"] = code;
         problem.Extensions["traceId"] = ActorFactory.CorrelationId(context);
         return problem;
+    }
+}
+
+/// <summary>
+/// API-02: problem details returned from an action (the token 401, the 428, model-binding 400s, 415)
+/// go out as application/problem+json. [Produces("application/json")] on the API controllers would
+/// otherwise relabel them, so this runs after it. Results set by <see cref="ApiExceptionFilter"/>
+/// skip result filters and set the content type themselves.
+/// </summary>
+public sealed class ProblemContentTypeAttribute : ResultFilterAttribute
+{
+    public const string ContentType = "application/problem+json";
+
+    public ProblemContentTypeAttribute() => Order = int.MaxValue;
+
+    public override void OnResultExecuting(ResultExecutingContext context)
+    {
+        if (context.Result is ObjectResult { Value: ProblemDetails } result)
+        {
+            result.ContentTypes.Clear();
+            result.ContentTypes.Add(ContentType);
+        }
     }
 }
 

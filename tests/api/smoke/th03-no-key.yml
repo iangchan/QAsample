@@ -1,0 +1,21 @@
+info:
+  name: TH-03 a test hook refuses a request without X-Test-Key (401)
+  type: http
+  seq: 20
+  tags:
+    - not-prod
+
+docs: Reads the clock, which changes nothing, so a broken key check can't damage the environment.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/test/clock"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+    - expression: res.body.code
+      operator: eq
+      value: test_hooks.invalid_key

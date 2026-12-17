@@ -1,0 +1,50 @@
+info:
+  name: "AU-01 the owner's view of the history lists every step, oldest first"
+  type: http
+  seq: 20
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/audit"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        const entries = res.getBody().items;
+
+        test('each transition, in order', function () {
+          expect(entries.map((e) => e.action)).to.deep.equal([
+            'contract.created',
+            'contract.submitted',
+            'contract.forwarded',
+            'contract.approved',
+            'contract.activated',
+            'contract.renewed',
+            'contract.terminated',
+          ]);
+        });
+
+        test('by the user who did it', function () {
+          expect(entries.map((e) => e.actorDisplayName)).to.deep.equal([
+            'Ada Author', 'Ada Author', 'Rosa Reviewer', 'Amara Approver', 'Amara Approver', 'Amara Approver', 'Amara Approver',
+          ]);
+        });
+
+        test('AU-02: status changes name the statuses, not their numbers', function () {
+          const submitted = JSON.parse(entries[1].changes);
+          expect(submitted).to.deep.equal({ from: 'Draft', to: 'InReview' });
+        });
+
+        test('API-03: timestamps are UTC', function () {
+          for (const entry of entries) {
+            expect(entry.timestamp).to.match(/(Z|\+00:00)$/);
+          }
+        });

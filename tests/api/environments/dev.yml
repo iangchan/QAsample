@@ -1,0 +1,8 @@
+name: dev
+variables:
+  - name: baseUrl
+    value: https://ca-contractdemo-dev.lemonwater-fb044e9b.centralus.azurecontainerapps.io
+  - name: seedPassword
+    secret: true
+  - name: testHooksKey
+    secret: true

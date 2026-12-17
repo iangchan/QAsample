@@ -239,6 +239,26 @@ TEST_ENV=dev npm run test:isolated
 >
 > The AI-written lifecycle and notification tests passed, but had no form validation tests. A review asking "where's the test that the title is required?" led to validation tests for every form, which found five problems, including dates silently reinterpreted and errors reported in rounds. See [case study 0006](docs/case-studies/0006-ai-missed-form-validation-tests.md).
 
+## API tests
+
+The REST API has its own suite: a [Bruno](https://www.usebruno.com) collection in YAML in [`tests/api/`](tests/api), run with the Bruno CLI and independent of the Playwright project ([ADR 0011](docs/adr/0011-test-tooling.md)). Its 124 requests check the API's own contract: status codes and problem details on every error (API-01, API-02), `If-Match` concurrency, who may see and do what, every lifecycle transition and the ones that must be refused, approval thresholds and separation of duties, the audit trail, notifications, and that there is no admin API. A security folder sends SQL injection payloads through every text input that reaches the database and checks they're treated as plain text, and also covers mass assignment, unsigned tokens and the security headers. Each request is named for the requirement it checks. With Node.js 22:
+
+```bash
+cd tests/api
+```
+
+```bash
+npm ci
+```
+
+```bash
+npm test
+```
+
+It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). It isn't in the pipeline yet.
+
+> **In practice:** the first AI-written API suite had 101 requests and no security tests: nothing tried injection, mass assignment or the OPS-07 headers. The developer's review asked for them. The 23 requests added found no injection, but did find one more case of a known error-format bug. See [case study 0008](docs/case-studies/0008-ai-missed-api-security-tests.md).
+
 ## Repository layout
 
 ```text
@@ -251,6 +271,7 @@ tests/
   ContractDemo.UnitTests/      Domain and Application unit tests
   ContractDemo.E2E/            UI end-to-end tests (Playwright TypeScript)
     environments/              per-environment settings and last deployment (DEP-08)
+  api/                         API tests (Bruno collection, YAML)
 docs/
   specification.md             requirements with IDs
   adr/                         architecture decision records

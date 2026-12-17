@@ -1,0 +1,19 @@
+info:
+  name: AUTH-03 a token that isn't a JWT gets 401
+  type: http
+  seq: 6
+  tags:
+    - smoke
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts"
+  headers:
+    - name: Authorization
+      value: Bearer not-a-jwt
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"

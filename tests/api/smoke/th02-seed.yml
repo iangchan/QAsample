@@ -1,0 +1,21 @@
+info:
+  name: TH-02 POST /api/test/seed doesn't exist in prod (404)
+  type: http
+  seq: 11
+  tags:
+    - smoke
+    - prod-only
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/test/seed"
+  body:
+    type: json
+    data: |-
+      { "scenario": "expiring-contracts" }
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"

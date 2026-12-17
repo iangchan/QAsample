@@ -83,12 +83,17 @@ builder.Services
             };
             problem.Extensions["code"] = ErrorCodes.Validation;
             problem.Extensions["traceId"] = ActorFactory.CorrelationId(context.HttpContext);
-            return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
+            return new BadRequestObjectResult(problem); // ProblemContentType labels it application/problem+json
         };
     });
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// Problem details the framework writes itself (status-code pages for /api, [ApiController] client
+// errors such as 415) get the same code and trace id as ours (API-02).
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-    context.ProblemDetails.Extensions["traceId"] = ActorFactory.CorrelationId(context.HttpContext));
+{
+    context.ProblemDetails.Extensions.TryAdd("code", ApiExceptionFilter.CodeFor(context.ProblemDetails.Status ?? context.HttpContext.Response.StatusCode));
+    context.ProblemDetails.Extensions["traceId"] = ActorFactory.CorrelationId(context.HttpContext);
+});
 
 // AUTH-06: sign-in attempts per minute per client IP (the forwarded client address, see
 // below). Generous on purpose: it slows one source trying many accounts, while several

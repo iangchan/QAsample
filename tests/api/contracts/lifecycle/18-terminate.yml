@@ -1,0 +1,31 @@
+info:
+  name: LC-09 the Approver terminates it with a reason
+  type: http
+  seq: 18
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{lcId}}/terminate"
+  body:
+    type: json
+    data: |-
+      { "reason": "Supplier went out of business." }
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "Terminated"
+    - expression: res.body.terminationReason
+      operator: eq
+      value: "Supplier went out of business."
+    - expression: res.body.terminatedAt
+      operator: isNotEmpty
+    - expression: res.body.allowedActions
+      operator: isEmpty

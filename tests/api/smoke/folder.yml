@@ -1,0 +1,10 @@
+info:
+  name: smoke
+  type: folder
+  seq: 9
+
+docs: |-
+  Checks that are safe anywhere, prod included: they sign nobody in and change nothing.
+  Prod runs only requests tagged smoke (run.mjs). The TH-02 checks are tagged prod-only too,
+  since dev and QA have the test hooks on purpose; there, TH-03 checks that the hooks refuse a
+  request without the key.

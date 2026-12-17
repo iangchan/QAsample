@@ -1,0 +1,22 @@
+info:
+  name: TH-03 a test hook refuses a wrong X-Test-Key (401)
+  type: http
+  seq: 21
+  tags:
+    - not-prod
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/test/clock"
+  headers:
+    - name: X-Test-Key
+      value: not-the-key-{{runId}}
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+    - expression: res.body.code
+      operator: eq
+      value: test_hooks.invalid_key

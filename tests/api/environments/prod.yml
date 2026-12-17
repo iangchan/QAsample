@@ -1,0 +1,4 @@
+name: prod
+variables:
+  - name: baseUrl
+    value: https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io

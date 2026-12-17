@@ -1,0 +1,26 @@
+info:
+  name: "SEC counterparty filter ' OR 1=1 -- matches only counterparties containing it"
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts?counterparty='%20OR%201%3D1%20--"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test('every result literally contains the search text', function () {
+          const term = "' or 1=1 --";
+          const matches = (c) => c.counterpartyName.toLowerCase().includes(term);
+          const stray = res.getBody().items.filter((c) => !matches(c));
+          expect(stray.map((c) => c.referenceNumber), 'results that do not contain it').to.be.empty;
+        });

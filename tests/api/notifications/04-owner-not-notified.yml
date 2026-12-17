@@ -1,0 +1,23 @@
+info:
+  name: "LC-02 the Author who submitted it isn't notified about their own action"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/notifications"
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test('no notification about this contract', function () {
+          expect(res.getBody().filter((n) => n.contractId === bru.getVar('notifyContractId'))).to.be.empty;
+        });

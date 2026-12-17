@@ -1,0 +1,18 @@
+info:
+  name: API-04 GET /api/v1/users is 404 without a token too
+  type: http
+  seq: 5
+  tags:
+    - smoke
+
+docs: A 401 here would mean the route exists and is only guarded. 404 means there's nothing there.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/users"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
