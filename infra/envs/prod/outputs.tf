@@ -43,3 +43,8 @@ output "scheduled_job_names" {
   description = "The scheduled jobs. Start one by hand with: az containerapp job start -g <resource group> -n <name>"
   value       = module.environment.scheduled_job_names
 }
+
+output "maintenance_identity_name" {
+  description = "The demo reset's database identity. Use in infra/sql/grant-maintenance-identity.sql, run as the SQL admin."
+  value       = module.environment.maintenance_identity_name
+}

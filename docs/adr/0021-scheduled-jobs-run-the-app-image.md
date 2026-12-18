@@ -21,7 +21,7 @@ The web app scales to zero, so an in-process timer can't be trusted to fire (JOB
 Use **option 3**.
 
 - `ContractDemo.Web --job daily` runs the daily job; `--job demo-reset` restores the demo baseline. The process exits 0 on success, 1 if the job failed, and 2 if it can't run: an unknown name, or `demo-reset` without demo mode (`Demo:Enabled`). The reset checks demo mode itself, so a misconfigured job can't wipe an environment that isn't the demo site.
-- Terraform creates the Jobs in prod only (`demo_enabled`, `daily_job_enabled`): the daily job at 06:00 UTC, the reset on Mondays at 05:00 UTC. They use the app's identity, Key Vault secrets and registry credentials, so they add no new secret or role for the app.
+- Terraform creates the Jobs in prod only (`demo_enabled`, `daily_job_enabled`): the daily job at 06:00 UTC, the reset on Mondays at 05:00 UTC. They use the app's Key Vault secrets and registry credentials. The daily job signs in as the app's identity. The reset signs in as a separate **maintenance identity**: it clears all data, audit history included, and in prod the app's identity may not delete audit entries (AU-03). Giving that right to a different identity, used only by the reset, keeps the web app (which visitors reach) unable to erase audit history. The identity needs a one-time SQL grant (`infra/sql/grant-maintenance-identity.sql`).
 - The Jobs start on the same placeholder image as the app, and Terraform ignores their image afterwards. The deploy owns it: once the app is verified on a new digest, the deploy moves every Job in the environment's resource group to that digest and checks Azure reports it (DEP-04). Its identity gets "Container Apps Jobs Contributor" on each Job alone. ("Container Apps Contributor", which it holds on the app, doesn't cover Jobs, despite the docs' description of it.)
 - After a prod promotion, the Bruno smoke tests check the sign-in page lists the demo accounts (DM-01), and that the test hooks are absent (TH-02).
 
@@ -33,3 +33,4 @@ Use **option 3**.
 - A deploy that can't move a Job fails, even though the app itself is fine. That's deliberate: the alternative is a Job silently running the old code against the new schema.
 - Until the first deploy after `terraform apply`, the Jobs run the placeholder image, which serves web pages and never exits: a scheduled run in that window times out after 30 minutes and changes nothing.
 - Dev and QA have no Jobs, so nothing changes their data except their tests.
+- The first reset in prod ran as the app's identity and failed on the audit table's DENY DELETE, which is what AU-03 asks for. Rather than weaken that DENY (or keep visitors' audit history across resets, which nobody needs), the reset got its own identity.

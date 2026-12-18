@@ -38,6 +38,8 @@ ALTER ROLE db_datawriter ADD MEMBER [$(DeployIdentity)];
 -- dev and QA, where the test-hook reset clears all data. Run this for prod once the
 -- AuditEntries table exists (after the first migration):
 --   DENY UPDATE, DELETE ON dbo.AuditEntries TO [<app_identity_name>];
+-- Prod's weekly demo reset clears audit history as a separate maintenance identity, which
+-- grant-maintenance-identity.sql sets up.
 
 SELECT name AS [user], type_desc AS [type]
 FROM sys.database_principals

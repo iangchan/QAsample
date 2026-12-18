@@ -12,8 +12,10 @@ locals {
   container_app_name   = "ca-${local.workload}-${local.env}"
   app_identity_name    = "id-${local.workload}-${local.env}-${local.region}"
   deploy_identity_name = "id-${local.workload}-deploy-${local.env}-${local.region}"
-  sql_server_name      = "sql-${local.workload}-${local.env}-${local.region}-${local.suffix}"
-  sql_database_name    = "sqldb-${local.workload}-${local.env}"
+  # The demo reset's identity (prod only, DB-05): the one database user allowed to clear audit history.
+  maintenance_identity_name = "id-${local.workload}-maintenance-${local.env}-${local.region}"
+  sql_server_name           = "sql-${local.workload}-${local.env}-${local.region}-${local.suffix}"
+  sql_database_name         = "sqldb-${local.workload}-${local.env}"
   # Key Vault names are 3–24 characters. With hyphens, "prod" would make this 25, so no
   # delimiters here (CAF allows dropping them, as it does for storage accounts).
   key_vault_name = "kv${local.workload}${local.env}${local.suffix}"

@@ -43,6 +43,11 @@ output "github_environment_variables" {
   }
 }
 
+output "maintenance_identity_name" {
+  description = "The demo reset's database identity (prod only). Use in infra/sql/grant-maintenance-identity.sql, run as the SQL admin."
+  value       = one(azurerm_user_assigned_identity.maintenance[*].name)
+}
+
 output "scheduled_job_names" {
   description = "The scheduled jobs (prod only). Start one by hand with: az containerapp job start -g <resource group> -n <name>"
   value       = { for key, job in azurerm_container_app_job.scheduled : key => job.name }
