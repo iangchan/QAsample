@@ -50,14 +50,18 @@ variable "free_limit_exhaustion_behavior" {
 variable "aspnetcore_environment" {
   type        = string
   description = <<-EOT
-    ASPNETCORE_ENVIRONMENT for the app. Anything but Production allows test hooks and Swagger
-    (TH-01, spec 10.1). Development also shows ASP.NET's developer exception page, with stack
-    traces, to anyone who hits an error.
+    ASPNETCORE_ENVIRONMENT for the app: a behaviour profile, not the environment's name (that is
+    var.environment). ASP.NET's three names are used as profiles:
+      - Development: a developer's own machine only. No HSTS (browsers would cache it for all
+        of localhost) and the developer exception page, with stack traces. Never deployed.
+      - Staging: any deployed environment that isn't prod (dev, QA). HSTS, the generic error
+        page, and test hooks and Swagger allowed (TH-01, spec 10.1).
+      - Production: prod. As Staging, but test hooks and Swagger can't register.
   EOT
 
   validation {
-    condition     = contains(["Development", "Staging", "Production"], var.aspnetcore_environment)
-    error_message = "Must be Development, Staging or Production."
+    condition     = contains(["Staging", "Production"], var.aspnetcore_environment)
+    error_message = "Must be Staging or Production. Development is for local machines only: it turns off HSTS and shows stack traces."
   }
 }
 

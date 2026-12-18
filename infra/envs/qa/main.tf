@@ -7,8 +7,7 @@ module "environment" {
   environment         = "qa"
   sql_admin_object_id = var.sql_admin_object_id
 
-  # Not Production, so test hooks and Swagger stay on (TH-01, spec 10.1), but not Development
-  # either: no developer exception page showing stack traces.
+  # The Staging profile, like dev: deployed but not prod (see the variable's description).
   aspnetcore_environment = "Staging"
   test_hooks_enabled     = true
 

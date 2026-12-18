@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.33 · **Last updated:** 2026-12-17
+> **Status:** Draft v0.34 · **Last updated:** 2026-12-17
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -528,6 +528,9 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | Data | Seed data, freely reset | Reset before each test run | Demo data (§10.4) |
 | Swagger UI | On | On | Off |
 | Scale | To zero | To zero | 1 warm replica (the database still auto-pauses) |
+| ASP.NET profile | `Staging` | `Staging` | `Production` |
+
+`ASPNETCORE_ENVIRONMENT` is a behaviour profile, not the environment's name (that is `dev`, `qa` or `prod`, which `/version` reports). `Development` is for a developer's own machine only: it turns off HSTS (a browser would cache it for every site on `localhost`) and shows the developer exception page with stack traces, so no deployed environment may use it (OPS-07); Terraform rejects it. `Staging` means deployed but not prod. `Production` differs from it only in that test hooks and Swagger can't register.
 
 ### 10.2 Operational endpoints
 
@@ -537,7 +540,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 - **OPS-04** `GET /metrics`: Prometheus format, protected by a bearer token. Includes HTTP request rate/latency/errors and business metrics: contracts by status, transitions per type, approvals/rejections, failed sign-ins, lockouts, job run duration and items changed.
 - **OPS-05** Structured JSON logs with trace ID. Logs never contain passwords, tokens or full request bodies.
 - **OPS-06** Startup retries the database connection with backoff for up to 90 seconds (the Azure SQL free tier may be resuming from auto-pause). Until then `/health/ready` returns 503.
-- **OPS-07** Security headers on all responses: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, frame-ancestors denied.
+- **OPS-07** Security headers on all responses: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, frame-ancestors denied. HSTS is sent in every deployed environment, never on a developer's machine (§10.1).
 
 ### 10.3 Test hooks (dev and QA only)
 

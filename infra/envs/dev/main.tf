@@ -6,8 +6,8 @@ module "environment" {
   environment         = "dev"
   sql_admin_object_id = var.sql_admin_object_id
 
-  # Development also shows ASP.NET's developer exception page. QA uses Staging instead.
-  aspnetcore_environment = "Development"
+  # The Staging profile, like QA: deployed but not prod (see the variable's description).
+  aspnetcore_environment = "Staging"
   test_hooks_enabled     = true
 
   # Rotated once (2026-12-12).
