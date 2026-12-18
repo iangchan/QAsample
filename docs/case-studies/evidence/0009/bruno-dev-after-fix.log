@@ -1,0 +1,774 @@
+
+> contractdemo.api-tests@1.0.0 test:dev
+> node run.mjs dev
+
+auth/valid-credentials (200 OK) - 5708 ms
+Tests
+   ✓ the token is a signed JWT
+   ✓ it expires in 60 minutes
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.tokenType: eq Bearer
+auth/wrong-password (401 Unauthorized) - 452 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq auth.invalid_credentials
+auth/unknown-user (401 Unauthorized) - 304 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq auth.invalid_credentials
+   ✓ res.body.title: eq {{signInFailureTitle}}
+auth/deactivated-account (401 Unauthorized) - 286 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq auth.invalid_credentials
+   ✓ res.body.title: eq {{signInFailureTitle}}
+auth/no-token (401 Unauthorized) - 235 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+auth/malformed-token (401 Unauthorized) - 248 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+auth/forged-signature (401 Unauthorized) - 585 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+no-admin-api/users-as-admin (404 Not Found) - 227 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+no-admin-api/create-user-as-admin (404 Not Found) - 221 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+no-admin-api/audit-as-admin (404 Not Found) - 841 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+no-admin-api/roles-as-admin (404 Not Found) - 220 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+no-admin-api/users-anonymous (404 Not Found) - 224 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+no-admin-api/audit-anonymous (404 Not Found) - 449 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+contracts/create/01-author-creates-draft (201 Created) - 804 ms
+Tests
+   ✓ LC-01: a Draft, owned by the Author, needing one approval
+   ✓ API-01: Location points at the new contract
+   ✓ CT-05: the response carries an ETag
+   ✓ CT-01: the reference number is CTR-<this year>-NNNN
+   ✓ API-03: money has 2 decimal places
+   ✓ API-03: timestamps are ISO 8601 UTC
+   ✓ CT-04: dates are plain YYYY-MM-DD
+   ✓ the owner may edit, delete and submit it
+Assertions
+   ✓ res.status: eq 201
+contracts/create/02-owner-reads-it (200 OK) - 676 ms
+Tests
+   ✓ CT-05: unchanged, so the same ETag
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.id: eq {{createdId}}
+contracts/create/03-every-invalid-field-reported (400 Bad Request) - 292 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/create/04-services-needs-a-value (400 Bad Request) - 256 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/create/05-nda-may-be-zero (201 Created) - 277 ms
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.body.contractType: eq NDA
+   ✓ res.body.value: eq 0
+contracts/create/06-value-at-most-2-decimals (400 Bad Request) - 228 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/create/07-term-at-most-10-years (400 Bad Request) - 222 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/create/08-unknown-contract-type (400 Bad Request) - 237 ms
+Tests
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/create/09-viewer-cannot-create (403 Forbidden) - 228 ms
+Tests
+   ✓ API-02: the 403 response is problem details with a code and trace id
+   ✓ SEC: the 403 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 403
+   ✓ res.body.code: eq auth.forbidden
+contracts/create/10-reviewer-cannot-create (403 Forbidden) - 233 ms
+Tests
+   ✓ API-02: the 403 response is problem details with a code and trace id
+   ✓ SEC: the 403 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 403
+   ✓ res.body.code: eq auth.forbidden
+contracts/create/11-create-with-past-start (201 Created) - 312 ms
+Assertions
+   ✓ res.status: eq 201
+contracts/create/12-submit-with-past-start (400 Bad Request) - 249 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/visibility/01-setup-draft (201 Created) - 245 ms
+Assertions
+   ✓ res.status: eq 201
+contracts/visibility/02-viewer-gets-404 (404 Not Found) - 372 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/visibility/03-reviewer-gets-404 (404 Not Found) - 230 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/visibility/04-other-author-gets-404 (404 Not Found) - 229 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/visibility/05-admin-sees-it (200 OK) - 241 ms
+Tests
+   ✓ but may do nothing with it (no contract-workflow powers)
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Draft
+contracts/visibility/06-unknown-id-404 (404 Not Found) - 228 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/visibility/07-owner-finds-it (200 OK) - 342 ms
+Tests
+   ✓ the result is the draft
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.totalCount: eq 1
+contracts/visibility/08-viewer-doesnt-find-it (200 OK) - 228 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.totalCount: eq 0
+   ✓ res.body.items: isEmpty
+contracts/visibility/09-page-size-reported (200 OK) - 536 ms
+Tests
+   ✓ one item per page, and enough pages for them all
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.page: eq 1
+   ✓ res.body.pageSize: eq 1
+   ✓ res.body.totalCount: gte 1
+contracts/visibility/10-page-size-0 (400 Bad Request) - 221 ms
+Tests
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/visibility/11-page-size-101 (400 Bad Request) - 228 ms
+Tests
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/visibility/12-page-0 (400 Bad Request) - 224 ms
+Tests
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/edit-and-concurrency/01-setup-draft (201 Created) - 238 ms
+Assertions
+   ✓ res.status: eq 201
+contracts/edit-and-concurrency/02-put-without-if-match (428 Precondition Required) - 243 ms
+Tests
+   ✓ API-02: the 428 response is problem details with a code and trace id
+   ✓ SEC: the 428 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 428
+   ✓ res.body.code: eq resource.precondition_required
+contracts/edit-and-concurrency/03-put-with-etag (200 OK) - 259 ms
+Tests
+   ✓ CT-05: the ETag changes with the contract
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.title: eq API edited {{runId}}
+   ✓ res.body.value: eq 2500
+contracts/edit-and-concurrency/04-put-with-stale-etag (412 Precondition Failed) - 375 ms
+Tests
+   ✓ API-02: the 412 response is problem details with a code and trace id
+   ✓ SEC: the 412 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 412
+   ✓ res.body.code: eq resource.modified
+contracts/edit-and-concurrency/05-put-with-malformed-if-match (412 Precondition Failed) - 229 ms
+Tests
+   ✓ API-02: the 412 response is problem details with a code and trace id
+   ✓ SEC: the 412 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 412
+   ✓ res.body.code: eq resource.modified
+contracts/edit-and-concurrency/06-stale-edit-changed-nothing (200 OK) - 236 ms
+Tests
+   ✓ CT-05: the ETag is still the one from the accepted edit
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.title: eq API edited {{runId}}
+contracts/edit-and-concurrency/07-other-author-cannot-edit (404 Not Found) - 396 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/edit-and-concurrency/08-history-records-the-edit (200 OK) - 274 ms
+Tests
+   ✓ created, then updated
+   ✓ the update lists the changed fields with before and after values
+   ✓ each entry names its actor and trace id
+Assertions
+   ✓ res.status: eq 200
+contracts/edit-and-concurrency/09-other-author-cannot-delete (404 Not Found) - 235 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/edit-and-concurrency/10-delete-with-stale-etag (412 Precondition Failed) - 229 ms
+Tests
+   ✓ API-02: the 412 response is problem details with a code and trace id
+   ✓ SEC: the 412 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 412
+   ✓ res.body.code: eq resource.modified
+contracts/edit-and-concurrency/11-owner-deletes (204 No Content) - 435 ms
+Assertions
+   ✓ res.status: eq 204
+contracts/edit-and-concurrency/12-deleted-is-gone (404 Not Found) - 224 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+contracts/lifecycle/01-create (201 Created) - 248 ms
+Assertions
+   ✓ res.status: eq 201
+contracts/lifecycle/02-owner-cannot-forward (403 Forbidden) - 526 ms
+Tests
+   ✓ API-02: the 403 response is problem details with a code and trace id
+   ✓ SEC: the 403 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 403
+   ✓ res.body.code: eq auth.forbidden
+contracts/lifecycle/03-submit (200 OK) - 349 ms
+Tests
+   ✓ LC-15: once submitted the owner can no longer edit, delete or submit it
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq InReview
+contracts/lifecycle/04-submit-twice (409 Conflict) - 249 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.invalid_transition
+contracts/lifecycle/05-edit-in-review (409 Conflict) - 307 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.invalid_transition
+contracts/lifecycle/06-viewer-reads-it (200 OK) - 239 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq InReview
+   ✓ res.body.allowedActions: isEmpty
+contracts/lifecycle/07-viewer-history-forbidden (403 Forbidden) - 233 ms
+Tests
+   ✓ API-02: the 403 response is problem details with a code and trace id
+   ✓ SEC: the 403 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 403
+   ✓ res.body.code: eq auth.forbidden
+contracts/lifecycle/08-approve-in-review (409 Conflict) - 308 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.invalid_transition
+contracts/lifecycle/09-forward (200 OK) - 287 ms
+Tests
+   ✓ the forward comment is kept
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq PendingApproval
+   ✓ res.body.reviewerId: isNotEmpty
+   ✓ res.body.approvalRound: eq 1
+contracts/lifecycle/10-approve (200 OK) - 387 ms
+Tests
+   ✓ one approval recorded, by this Approver
+   ✓ BR-07: the Approver may now renew or terminate it
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Active
+   ✓ res.body.initialEndDate: eq {{in20Days}}
+   ✓ res.body.expiringSoon: eq true
+contracts/lifecycle/11-approve-active (409 Conflict) - 459 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.invalid_transition
+contracts/lifecycle/12-author-cannot-terminate (403 Forbidden) - 252 ms
+Tests
+   ✓ API-02: the 403 response is problem details with a code and trace id
+   ✓ SEC: the 403 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 403
+   ✓ res.body.code: eq auth.forbidden
+contracts/lifecycle/13-renew-not-later (400 Bad Request) - 242 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/lifecycle/14-renew-past-10-years (400 Bad Request) - 329 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/lifecycle/15-renew (200 OK) - 259 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Active
+   ✓ res.body.endDate: eq {{in1Year}}
+   ✓ res.body.initialEndDate: eq {{in20Days}}
+   ✓ res.body.expiringSoon: eq false
+contracts/lifecycle/16-renew-not-expiring (409 Conflict) - 229 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.renewal_not_allowed
+contracts/lifecycle/17-terminate-short-reason (400 Bad Request) - 234 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/lifecycle/18-terminate (200 OK) - 550 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Terminated
+   ✓ res.body.terminationReason: eq Supplier went out of business.
+   ✓ res.body.terminatedAt: isNotEmpty
+   ✓ res.body.allowedActions: isEmpty
+contracts/lifecycle/19-terminate-twice (409 Conflict) - 238 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.invalid_transition
+contracts/lifecycle/20-history (200 OK) - 616 ms
+Tests
+   ✓ each transition, in order
+   ✓ by the user who did it
+   ✓ AU-02: status changes name the statuses, not their numbers
+   ✓ API-03: timestamps are UTC
+Assertions
+   ✓ res.status: eq 200
+contracts/two-approvals/01-just-under-boundary (201 Created) - 255 ms
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.body.requiredApprovals: eq 1
+contracts/two-approvals/02-at-boundary (201 Created) - 237 ms
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.body.requiredApprovals: eq 2
+contracts/two-approvals/03-submit (200 OK) - 241 ms
+Assertions
+   ✓ res.status: eq 200
+contracts/two-approvals/04-forward (200 OK) - 451 ms
+Assertions
+   ✓ res.status: eq 200
+contracts/two-approvals/05-first-approval (200 OK) - 269 ms
+Tests
+   ✓ BR-04: the same Approver may not decide again
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq PendingApproval
+   ✓ res.body.approvals: length 1
+contracts/two-approvals/06-same-approver-again (409 Conflict) - 249 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.already_decided
+contracts/two-approvals/07-second-approval (200 OK) - 497 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Approved
+   ✓ res.body.approvals: length 2
+contracts/two-approvals/08-cancel-before-start (200 OK) - 315 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Terminated
+contracts/return-and-reject/01-create (201 Created) - 261 ms
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.body.requiredApprovals: eq 2
+contracts/return-and-reject/02-submit (200 OK) - 523 ms
+Assertions
+   ✓ res.status: eq 200
+contracts/return-and-reject/03-return-without-comment (400 Bad Request) - 234 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/return-and-reject/04-return (200 OK) - 256 ms
+Tests
+   ✓ the comment is kept as a Return comment
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Draft
+contracts/return-and-reject/05-resubmit (200 OK) - 719 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq InReview
+contracts/return-and-reject/06-forward (200 OK) - 259 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq PendingApproval
+contracts/return-and-reject/07-owner-approves-own (409 Conflict) - 232 ms
+Tests
+   ✓ API-02: the 409 response is problem details with a code and trace id
+   ✓ SEC: the 409 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 409
+   ✓ res.body.code: eq contract.separation_of_duties
+contracts/return-and-reject/08-first-approval (200 OK) - 678 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq PendingApproval
+contracts/return-and-reject/09-reject-without-comment (400 Bad Request) - 293 ms
+Tests
+   ✓ every failing field is reported (CT-06)
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+contracts/return-and-reject/10-reject (200 OK) - 257 ms
+Tests
+   ✓ the rejection is recorded with its comment
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.status: eq Draft
+   ✓ res.body.reviewerId: isNull
+contracts/return-and-reject/11-reviewer-loses-sight (404 Not Found) - 227 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+notifications/01-create (201 Created) - 239 ms
+Assertions
+   ✓ res.status: eq 201
+notifications/02-submit (200 OK) - 290 ms
+Assertions
+   ✓ res.status: eq 200
+notifications/03-reviewer-notified (200 OK) - 252 ms
+Tests
+   ✓ exactly one, unread, naming the contract
+Assertions
+   ✓ res.status: eq 200
+notifications/04-owner-not-notified (200 OK) - 231 ms
+Tests
+   ✓ no notification about this contract
+Assertions
+   ✓ res.status: eq 200
+notifications/05-someone-elses-notification (404 Not Found) - 525 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.code: eq resource.not_found
+notifications/06-mark-read (204 No Content) - 241 ms
+Assertions
+   ✓ res.status: eq 204
+notifications/07-no-longer-unread (200 OK) - 231 ms
+Tests
+   ✓ it is no longer listed as unread
+Assertions
+   ✓ res.status: eq 200
+notifications/08-still-listed (200 OK) - 229 ms
+Tests
+   ✓ it is still listed, now with readAt set
+Assertions
+   ✓ res.status: eq 200
+security/01-create-with-sql-and-html (201 Created) - 251 ms
+Tests
+   ✓ the text fields come back exactly as sent
+Assertions
+   ✓ res.status: eq 201
+security/02-search-finds-it-literally (200 OK) - 255 ms
+Tests
+   ✓ the result is the contract
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.totalCount: eq 1
+security/03-search-or-1-equals-1 (200 OK) - 238 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/04-search-comment-out (200 OK) - 447 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/05-search-union-select (200 OK) - 222 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/06-search-stacked-drop (200 OK) - 239 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/07-search-percent-wildcard (200 OK) - 225 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/08-search-underscore-wildcard (200 OK) - 287 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/09-search-bracket-wildcard (200 OK) - 294 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/10-search-time-delay (200 OK) - 225 ms
+Tests
+   ✓ the response takes well under the 5-second delay
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/11-counterparty-filter (200 OK) - 378 ms
+Tests
+   ✓ every result literally contains the search text
+Assertions
+   ✓ res.status: eq 200
+security/12-owner-filter (200 OK) - 291 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.totalCount: eq 0
+security/13-typed-filters-reject-sql (400 Bad Request) - 224 ms
+Tests
+   ✓ each injected filter is reported
+   ✓ API-02: the 400 response is problem details with a code and trace id
+   ✓ SEC: the 400 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.code: eq validation.failed
+security/14-id-route (404 Not Found) - 220 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+security/15-id-route-after-guid (404 Not Found) - 402 ms
+Tests
+   ✓ API-02: the 404 response is problem details with a code and trace id
+   ✓ SEC: the 404 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 404
+security/16-sign-in (401 Unauthorized) - 223 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq auth.invalid_credentials
+security/17-tables-still-there (200 OK) - 235 ms
+Tests
+   ✓ the text fields come back exactly as sent
+Assertions
+   ✓ res.status: eq 200
+security/18-mass-assignment (201 Created) - 483 ms
+Tests
+   ✓ the server set the id, owner and reference number
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.body.status: eq Draft
+   ✓ res.body.approvalRound: eq 0
+security/19-alg-none-token (401 Unauthorized) - 218 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+security/20-text-plain-body (415 Unsupported Media Type) - 221 ms
+Tests
+   ✓ API-02: the 415 response is problem details with a code and trace id
+   ✓ SEC: the 415 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 415
+security/21-security-headers (401 Unauthorized) - 526 ms
+Tests
+   ✓ nosniff, no framing and a strict referrer policy
+   ✓ the CSP denies framing and loads only this origin's content
+   ✓ HSTS is set over HTTPS
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+security/22-delete-mass-assignment (204 No Content) - 243 ms
+Assertions
+   ✓ res.status: eq 204
+security/23-delete-setup (204 No Content) - 232 ms
+Assertions
+   ✓ res.status: eq 204
+smoke/version (200 OK) - 224 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.version: isNotEmpty
+   ✓ res.body.commitSha: isNotEmpty
+   ✓ res.body.environment: isNotEmpty
+smoke/ready (200 OK) - 405 ms
+Assertions
+   ✓ res.status: eq 200
+smoke/th03-no-key (401 Unauthorized) - 222 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq test_hooks.invalid_key
+smoke/th03-wrong-key (401 Unauthorized) - 219 ms
+Tests
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+   ✓ res.body.code: eq test_hooks.invalid_key
+smoke/th03-right-key (200 OK) - 457 ms
+Assertions
+   ✓ res.status: eq 200
+
+📊 Execution Summary
+┌───────────────┬──────────────────┐
+│ Metric        │      Result      │
+├───────────────┼──────────────────┤
+│ Status        │      ✓ PASS      │
+├───────────────┼──────────────────┤
+│ Requests      │ 124 (124 Passed) │
+├───────────────┼──────────────────┤
+│ Tests         │     184/184      │
+├───────────────┼──────────────────┤
+│ Assertions    │     225/225      │
+├───────────────┼──────────────────┤
+│ Duration (ms) │      84297       │
+└───────────────┴──────────────────┘
+Wrote html results to tests/api/results/bruno-dev.html
+Wrote junit results to tests/api/results/bruno-dev.xml
+
+[exited with code 0]

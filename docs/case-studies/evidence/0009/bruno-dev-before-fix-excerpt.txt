@@ -1,0 +1,32 @@
+Bruno against dev (0.2.17, ASPNETCORE_ENVIRONMENT=Development), 2026-12-18 ~01:15 UTC:
+`npm --prefix tests/api run test:dev`.
+
+Only an excerpt was kept: the HTML and JUnit reports from this run were overwritten by the
+run after the fix (bruno-dev-after-fix.log). These are the failing request and the summary,
+copied from the console output. Every other request passed.
+
+security/21-security-headers (401 Unauthorized) - 217 ms
+Tests
+   ✕ HSTS is set over HTTPS
+      expected undefined to match /max-age=\d+/
+   ✓ nosniff, no framing and a strict referrer policy
+   ✓ the CSP denies framing and loads only this origin's content
+   ✓ API-02: the 401 response is problem details with a code and trace id
+   ✓ SEC: the 401 response shows no stack trace or SQL error
+Assertions
+   ✓ res.status: eq 401
+
+📊 Execution Summary
+┌───────────────┬────────────────────────────┐
+│ Metric        │           Result           │
+├───────────────┼────────────────────────────┤
+│ Status        │           ✗ FAIL           │
+├───────────────┼────────────────────────────┤
+│ Requests      │ 124 (123 Passed, 1 Failed) │
+├───────────────┼────────────────────────────┤
+│ Tests         │          183/184           │
+├───────────────┼────────────────────────────┤
+│ Assertions    │          225/225           │
+├───────────────┼────────────────────────────┤
+│ Duration (ms) │           77468            │
+└───────────────┴────────────────────────────┘

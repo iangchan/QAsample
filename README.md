@@ -258,6 +258,8 @@ npm test
 It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). It isn't in the pipeline yet.
 
 > **In practice:** the first AI-written API suite had 101 requests and no security tests: nothing tried injection, mass assignment or the OPS-07 headers. The developer's review asked for them. The 23 requests added found no injection, but did find one more case of a known error-format bug. See [case study 0008](docs/case-studies/0008-ai-missed-api-security-tests.md).
+>
+> Their first run against dev found a server misconfiguration: dev ran as ASP.NET's `Development` profile, which drops HSTS and shows stack traces on errors. QA and prod were correct. Dev now uses `Staging`, and Terraform rejects `Development` for any deployed environment. See [case study 0009](docs/case-studies/0009-security-tests-found-dev-misconfiguration.md).
 
 ## Repository layout
 

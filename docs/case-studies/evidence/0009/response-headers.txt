@@ -1,0 +1,61 @@
+Response headers from each deployed environment, captured with curl -D (times UTC).
+Body omitted except where noted.
+
+=== dev, before the fix: ASPNETCORE_ENVIRONMENT=Development (2026-12-18 01:16:52) ===
+GET /health/live
+HTTP/2 200
+content-type: text/plain
+date: Fri, 18 Dec 2026 01:16:52 GMT
+server: Kestrel
+cache-control: no-store, no-cache
+expires: Thu, 01 Jan 1970 00:00:00 GMT
+pragma: no-cache
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+x-frame-options: DENY
+content-security-policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'
+(no strict-transport-security)
+
+=== QA: ASPNETCORE_ENVIRONMENT=Staging (2026-12-18 01:19:07) ===
+GET /health/live
+HTTP/2 200
+content-type: text/plain
+date: Fri, 18 Dec 2026 01:19:07 GMT
+server: Kestrel
+cache-control: no-store, no-cache
+expires: Thu, 01 Jan 1970 00:00:00 GMT
+pragma: no-cache
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+x-frame-options: DENY
+content-security-policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'
+strict-transport-security: max-age=2592000
+
+=== dev, after the fix: ASPNETCORE_ENVIRONMENT=Staging (2026-12-18 01:44:54) ===
+GET /version
+HTTP/2 200
+content-type: application/json; charset=utf-8
+date: Fri, 18 Dec 2026 01:44:54 GMT
+server: Kestrel
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+x-frame-options: DENY
+content-security-policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'
+strict-transport-security: max-age=2592000
+
+{"version":"0.2.17","commitSha":"dbbb610bcb727ac6805720c52224c8495c0b4cae","environment":"dev","revision":"ca-contractdemo-dev--0000014","buildTime":"2026-12-18T01:10:17Z","ciRunNumber":"38"}
+
+=== prod: ASPNETCORE_ENVIRONMENT=Production (2026-12-18 01:54:22) ===
+GET /health/live
+HTTP/2 200
+content-type: text/plain
+date: Fri, 18 Dec 2026 01:54:22 GMT
+server: Kestrel
+cache-control: no-store, no-cache
+expires: Thu, 01 Jan 1970 00:00:00 GMT
+pragma: no-cache
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+x-frame-options: DENY
+content-security-policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'
+strict-transport-security: max-age=2592000
