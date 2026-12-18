@@ -1,6 +1,9 @@
-# Test an environment (spec DEP-03, ADR 0016): runs the Playwright suite against a deployed
-# environment and records the result under the build's digest. Promote to QA starts it after
-# every QA deploy; it can also be started by hand, for example to rerun after fixing a test.
+# Test an environment (spec DEP-03, DEP-10, ADR 0016): runs the Bruno API tests, then the
+# Playwright suite, against a deployed environment and records the result under the build's
+# digest. Bruno goes first because it takes about a minute against Playwright's twelve, so a
+# broken API fails the run early; either suite failing fails the run, so the prod gate needs
+# both. Promote to QA starts it after every QA deploy; it can also be started by hand, for
+# example to rerun after fixing a test.
 #
 # The run is named "Tests on <env>: <digest>". Promote to prod looks up runs by that name, and
 # the latest completed run for a digest decides whether prod accepts it. So before testing, the
@@ -33,6 +36,7 @@ permissions:
 
 env:
   E2E_DIR: tests/ContractDemo.E2E
+  API_DIR: tests/api
 
 jobs:
   # A run's name is fixed when it starts, and the gate finds runs by name, so the digest has to
@@ -72,7 +76,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   test:
-    name: Playwright on ${{ inputs.environment }}
+    name: Bruno and Playwright on ${{ inputs.environment }}
     if: ${{ inputs.digest != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -134,15 +138,30 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ${{ env.E2E_DIR }}/package-lock.json
+          cache-dependency-path: |
+            ${{ env.API_DIR }}/package-lock.json
+            ${{ env.E2E_DIR }}/package-lock.json
 
-      - name: Install the test dependencies and browsers
+      - name: Install the API test dependencies
+        working-directory: ${{ env.API_DIR }}
+        run: npm ci
+
+      # run.mjs passes the secrets as Bruno secret variables, so they're masked in the reports,
+      # and leaves the Authorization and X-Test-Key headers out of them.
+      - name: Run the API tests (Bruno)
+        working-directory: ${{ env.API_DIR }}
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
+        run: node run.mjs "$TEST_ENV"
+
+      - name: Install the UI test dependencies and browsers
         working-directory: ${{ env.E2E_DIR }}
         run: |
           npm ci
           npx playwright install --with-deps chromium firefox webkit
 
-      - name: Run the tests
+      - name: Run the UI tests (Playwright)
         working-directory: ${{ env.E2E_DIR }}
         env:
           SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
@@ -163,7 +182,16 @@ jobs:
             exit 1
           fi
 
-      - name: Upload the report
+      - name: Upload the API test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bruno-report-${{ inputs.environment }}
+          path: ${{ env.API_DIR }}/results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload the UI test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -192,5 +220,5 @@ jobs:
             echo "| URL | $URL |"
             echo "| Tests from | \`main\` at \`$(git rev-parse --short HEAD)\` |"
             echo ""
-            echo "The HTML report and failure traces are in the run's artifacts."
+            echo "The Bruno report (HTML and JUnit) and the Playwright report with failure traces are in the run's artifacts."
           } >> "$GITHUB_STEP_SUMMARY"

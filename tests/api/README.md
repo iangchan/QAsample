@@ -20,6 +20,10 @@ npm run test:smoke:prod
 `results/bruno-<env>.html` and `.xml` (JUnit). Extra arguments go to `bru run`, for example
 `node run.mjs local contracts/lifecycle` to run one folder.
 
+In the pipeline, `test-environment.yml` runs `node run.mjs qa` (or `dev`) before the Playwright
+suite, with the secrets from the GitHub Environment, and keeps both reports as the run's
+artifacts. A failure here fails the run, so the prod gate won't accept the build.
+
 **Secrets** (the seed password and test-hooks key) come from the process environment, as in CI,
 or from the same gitignored `tests/ContractDemo.E2E/.env.<env>` file the Playwright suite reads.
 See that folder's `.env.example`, or fill it with `scripts/e2e-secrets.sh <env>`. They're passed

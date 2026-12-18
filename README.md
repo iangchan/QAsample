@@ -22,7 +22,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
 | 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are live (one shared Terraform module). The first release, 0.2.16, went dev → QA → prod through the test gate with no override, and builds that reach QA or prod are tagged (`qa-0.2.16`, `prod-0.2.16`). Still to come: prod smoke tests, the scheduled daily job, and prod's demo data with its nightly restore |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (634 tests in Chromium, Firefox and WebKit) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. Still to come: Bruno API tests in the same run |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (634 tests in Chromium, Firefox and WebKit) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (124 requests, including security) run first in the same run, so the prod gate needs both. Still to come: the Bruno smoke run on prod |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy and CodeQL scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
 ## Tech stack
@@ -173,7 +173,7 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 1 | [CI](.github/workflows/ci.yml) | On a push to `main` | Builds, tests and scans the image, and publishes it to GHCR |
 | 2 | [Deploy to dev](.github/workflows/deploy-dev.yml) | When CI publishes an image, or a revert brings back an earlier build | Migrates, deploys and verifies the image on dev |
 | 3 | [Promote to QA](.github/workflows/promote-qa.yml) | **By hand** | Deploys the build dev is running to QA, then starts step 4 |
-| 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Playwright suite against QA as `Tests on qa: <digest>` |
+| 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, then the Playwright suite, against QA as `Tests on qa: <digest>` |
 | 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand** | Deploys the build QA is running, only if step 4 passed for that digest (or with a recorded override) |
 
 Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, and record the deployment in the E2E tests' environment file. Builds that reach QA or prod are tagged `qa-<version>` and `prod-<version>`, so any released build can be checked out or compared:
@@ -255,7 +255,7 @@ npm ci
 npm test
 ```
 
-It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). It isn't in the pipeline yet.
+It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). In the pipeline, [Test environment](.github/workflows/test-environment.yml) runs it before Playwright after every QA promotion, so the prod gate needs both suites to pass. The prod smoke run isn't in the pipeline yet.
 
 > **In practice:** the first AI-written API suite had 101 requests and no security tests: nothing tried injection, mass assignment or the OPS-07 headers. The developer's review asked for them. The 23 requests added found no injection, but did find one more case of a known error-format bug. See [case study 0008](docs/case-studies/0008-ai-missed-api-security-tests.md).
 >

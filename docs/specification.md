@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.34 · **Last updated:** 2026-12-17
+> **Status:** Draft v0.35 · **Last updated:** 2026-12-17
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -614,13 +614,14 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 - **DEP-07** **Image retention:** images that have been deployed to prod are never deleted from GHCR, so every rollback target stays available.
 - **DEP-08** **Environment files** ([ADR 0019](adr/0019-record-deployments-in-environment-files.md)): each environment's non-secret test settings live in a committed file, `tests/ContractDemo.E2E/environments/<env>.json`: the base URL, the environment name the app reports, and the last deployment (version, commit, digest, time, workflow run). After a deploy passes verification (DEP-04 step 4), the deploy workflow rewrites the base URL and deployment, and commits the file to `main` as `github-actions[bot]` with `[skip ci]`. The tests choose a file with `TEST_ENV` and check the app against it, for example the footer (UI-04), never against what the app reports about itself. Secrets are never in these files.
 - **DEP-09** **Release tags:** when a build reaches QA or prod, the deploy workflow tags the commit it was built from as `qa-<version>` or `prod-<version>` (for example `prod-0.2.16`). Tags never move: redeploying a version keeps its existing tag, and a tag already on a different commit is left alone with a warning. Dev isn't tagged, because every image goes there. The tags make any build that reached QA or prod easy to check out or compare (`git diff qa-0.2.16 qa-0.2.18`); the environment files (DEP-08) still answer "what is running now".
-- **DEP-10** **Testing an environment:** `test-environment.yml` runs the Playwright suite against dev or QA, with the environment's secrets from its GitHub Environment. `promote-qa.yml` starts it after every QA deploy; it can also be started by hand, for example to rerun after fixing a test. It takes the digest under test; started by hand with no digest, it looks up the one the environment runs and starts a run for it, because a run's name is fixed when it starts. Then it:
+- **DEP-10** **Testing an environment:** `test-environment.yml` runs the Bruno API tests and then the Playwright suite against dev or QA, with the environment's secrets from its GitHub Environment. `promote-qa.yml` starts it after every QA deploy; it can also be started by hand, for example to rerun after fixing a test. It takes the digest under test; started by hand with no digest, it looks up the one the environment runs and starts a run for it, because a run's name is fixed when it starts. Then it:
   1. refuses to run unless the environment's deployment record shows that digest and its `/version` reports the record's commit, so a run can't be named for a build the environment isn't running
   2. takes the tests from `main`, so a rerun picks up fixed or new tests. The latest run decides, so a new test that fails blocks a build that passed before
   3. shares the deploy job's concurrency lock for the environment, so a deploy can't change the environment mid-test, and checks `/version` again afterwards
-  4. uploads the HTML report and failure traces as an artifact
+  4. runs Bruno first: it takes about a minute against Playwright's twelve, so a broken API fails the run early. Either suite failing fails the run, so the prod gate (DEP-03) needs both
+  5. uploads Bruno's HTML and JUnit reports, and Playwright's HTML report and failure traces, as artifacts
 
-  Prod isn't tested this way: the suite resets data through test hooks, which prod doesn't have (TH-01). Prod gets smoke tests instead (TH-02).
+  Prod isn't tested this way: the Playwright suite resets data through test hooks, which prod doesn't have (TH-01). Prod gets smoke tests instead (TH-02).
 
 ---
 
@@ -693,3 +694,5 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.31 | 2026-12-17 | §2: the Bruno collection gains a security folder (SQL injection, mass assignment, unsigned tokens, OPS-07 headers). API-02 spells out the codes for framework errors (401, unknown path 404, 415) and rules out stack traces and database errors in error bodies |
 | 0.32 | 2026-12-17 | CI-07: a push is compared with the last commit whose CI run on `main` succeeded, not the previous tip. A rejected workflow run had left the API-02 fix unbuilt, because the next push saw only a workflow change. New `scripts/ci/test-image-changes.sh` tests the comparison |
 | 0.33 | 2026-12-17 | CI-07 is content-addressed (ADR 0020): CI builds when GHCR has no image for the content key of the image inputs, replacing the base-commit comparison of 0.32, which also missed the API-02 fix because a successful run doesn't mean an image was published. CI-04: manual runs on `main` publish too, and images get a `content-<key>` tag. DEP-01: a revert gets the existing image of its content. The image-input list moves to `scripts/ci/image-inputs.sh` |
+| 0.34 | 2026-12-17 | §10.1: `ASPNETCORE_ENVIRONMENT` is a behaviour profile. Dev moves from `Development` to `Staging`, like QA, and Terraform no longer allows `Development` in a deployed environment. OPS-07: HSTS in every deployed environment. The Bruno security tests found dev sending no HSTS header, because ASP.NET leaves it out in Development (and shows stack traces). (Row added in 0.35; it was missed when 0.34 was committed) |
+| 0.35 | 2026-12-17 | DEP-10: `test-environment.yml` runs the Bruno API tests before Playwright, and either failing fails the run, so the prod gate (DEP-03) now needs both, as it always said. Bruno's reports are kept as an artifact |
