@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.38 · **Last updated:** 2026-12-17
+> **Status:** Draft v0.39 · **Last updated:** 2026-12-17
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -582,6 +582,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-08** **Version:** `0.2.<N>`, where N is the number of commits in `main`'s first-parent history that changed an image input. It goes up exactly when the app changes, and is reproducible from git alone. (Before 2026-12-13 the version was `0.1.<CI run number>`, up to 0.1.21; the new minor keeps versions increasing.) Rebuilding the same commit gives the same version and a new digest; `/version`'s `ciRunNumber` tells the two builds apart (OPS-03).
 
 - **CI-09** **Terraform checks:** on every change, `terraform fmt -check` must report no changes under `infra/`, and every root module (`bootstrap`, `envs/dev`, `envs/qa`, `envs/prod`) must pass `terraform validate`. Init runs with no backend and with the lock files read-only, so the job needs no Azure credentials and fails if a lock file is out of date. The envs use the shared module, so validating them checks it too. Plans and applies stay manual ([ADR 0003](adr/0003-use-terraform.md)).
+- **CI-10** **Secret scan:** on every change, gitleaks (pinned by version and checksum, ADR 0015) scans every commit in the repository's history, so a secret that was committed and later deleted is still found. `.gitleaks.toml` uses the default rules plus an allowlist of exact values that are public on purpose (the local test hooks key, the CI smoke check's placeholders, and the name of the Key Vault secret for the GHCR token); anything else fails the build. Findings are logged with their values redacted.
 
 Integration tests (§2) are not in CI yet.
 
@@ -699,3 +700,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.36 | 2026-12-17 | DEP-09: release tags are made with the release GitHub App's token, since GITHUB_TOKEN can't tag a commit that changes a workflow file (promoting 0.2.17 to QA failed on this), and a tagging failure warns instead of stopping the tests |
 | 0.37 | 2026-12-17 | DEP-09 replaced: no more `qa-<version>`/`prod-<version>` tags (and no release GitHub App); each published image gets a `<version>` image tag and a `v<version>` git tag from CI (CI-04), and each environment's release history is its deployment record's git history, printed by `scripts/release-history.sh`. DEP-04 step 5 no longer tags |
 | 0.38 | 2026-12-17 | DEP-03: the prod gate ignores cancelled and skipped test runs. A duplicate QA test run, cancelled after the real one passed, had become the newest run for 0.2.17 and would have blocked it |
+| 0.39 | 2026-12-17 | New CI-10: gitleaks scans the whole git history on every change. The first full scan (74 commits) found 7 matches, all public placeholders or a secret's name, now allowlisted by exact value; no real secret |

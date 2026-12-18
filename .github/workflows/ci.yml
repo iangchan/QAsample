@@ -13,7 +13,7 @@
 # separately, so a rebuild of the same commit can still be told apart (OPS-03).
 #
 # The Terraform job (CI-09) checks formatting and validates every root module, with no
-# Azure credentials. Integration tests (spec §2, Testcontainers + SQL Server) are not part
+# Azure credentials. The secrets job (CI-10) runs gitleaks over the whole git history. Integration tests (spec §2, Testcontainers + SQL Server) are not part
 # of this pipeline yet.
 #
 # Third-party actions are pinned to full commit SHAs, with the release tag in a comment.
@@ -54,6 +54,9 @@ env:
   # versions increasing across the switch.
   VERSION_PREFIX: "0.2"
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  # gitleaks, pinned by version and checksum like sqlcmd (ADR 0015).
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
   changes:
@@ -208,6 +211,35 @@ jobs:
             terraform -chdir="$dir" validate
             echo "::endgroup::"
           done
+
+  # CI-10: no secrets in the repository, anywhere in its history. Scans every commit on every
+  # run (the whole history takes about a second), so a secret committed and then deleted is
+  # still caught. .gitleaks.toml adds an allowlist of exact public placeholders to the default
+  # rules. Findings are reported with their values redacted.
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out, with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Scan the git history
+        run: gitleaks git . --config .gitleaks.toml --redact --no-banner --verbose
 
   image:
     name: Image (build, smoke check, scan, publish)

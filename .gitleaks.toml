@@ -1,0 +1,24 @@
+# gitleaks configuration (spec CI-10): the default rules, plus an allowlist for values that
+# are public on purpose. Each entry is an exact value, so a real secret on the same line, or
+# the same rule firing on anything else, is still reported.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public placeholders and names, not secrets"
+regexTarget = "secret"
+regexes = [
+  # Local-only test hooks key, documented in the README and .env.example (spec SD-03).
+  '''^local-test-key$''',
+  # Throwaway values for the CI smoke check, which runs the image with no database.
+  '''^ci-smoke-placeholder(-signing-key-0123456789)?$''',
+]
+
+# The Terraform rule reads `password_secret_name = "ghcr-pull-token"` as a password. It's the
+# name of the Key Vault secret that holds the GHCR pull token, not the token itself.
+[[allowlists]]
+description = "Key Vault secret name in Terraform"
+targetRules = ["hashicorp-tf-password"]
+regexTarget = "line"
+regexes = ['''password_secret_name\s*=\s*"ghcr-pull-token"''']
