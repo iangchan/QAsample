@@ -8,10 +8,10 @@
 #   deployment records show (every prod deploy commits environments/prod.json). No test gate:
 #   that build already ran in prod (DEP-06).
 #
-# Where the gate looks: runs of the test-environment.yml workflow (not built yet), which runs
-# the Bruno and Playwright suites against an environment. Each run is named
-# "Tests on <env>: <digest>", so the gate finds the runs for exactly this digest. Until that
-# workflow exists, every promotion reports "never run" and needs the override.
+# Where the gate looks: runs of the test-environment.yml workflow, which runs the Bruno and
+# Playwright suites against an environment. Each run is named "Tests on <env>: <digest>", so
+# the gate finds the runs for exactly this digest. The newest one that finished, ignoring
+# cancelled and skipped runs, has to have passed.
 
 name: Promote to prod
 
@@ -112,12 +112,17 @@ jobs:
             tests="not checked: rollback"
             gate=passed
           else
-            # The latest completed test run for exactly this digest decides. Only runs from main
-            # count: a copy of the test workflow edited on another branch can't vouch for a build.
+            # The latest finished test run for exactly this digest decides (newest started first).
+            # Only runs from main count: a copy of the test workflow edited on another branch can't
+            # vouch for a build. Cancelled and skipped runs are ignored: they tested nothing, so a
+            # duplicate cancelled after a passing run can't block it. Any other conclusion
+            # (failure, timed_out, ...) blocks, and so does having no run at all.
             title="Tests on qa: $DIGEST"
             if runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$TEST_WORKFLOW" --status completed \
                         --branch main --limit 200 --json displayTitle,conclusion,url 2> "$RUNNER_TEMP/runs.err"); then
-              latest=$(jq -c --arg t "$title" '[.[] | select(.displayTitle == $t)] | first // empty' <<< "$runs")
+              latest=$(jq -c --arg t "$title" \
+                '[.[] | select(.displayTitle == $t and .conclusion != "cancelled" and .conclusion != "skipped")] | first // empty' \
+                <<< "$runs")
             elif grep -qi "workflow $TEST_WORKFLOW not found" "$RUNNER_TEMP/runs.err"; then
               latest="" # the test workflow doesn't exist yet
             else
