@@ -19,7 +19,9 @@
 - [ ] Unit tests added or updated
 - [ ] Integration tests added or updated
 - [ ] API (Bruno) or UI (Playwright) tests added or updated
+- [ ] Tests reviewed for missing categories, not just failures: validation, security (injection, mass assignment, headers), accessibility, concurrency (case studies 0006, 0008)
 - [ ] Ran locally with `docker compose`
+- [ ] For configuration, header, TLS or infrastructure changes: checked against a deployed environment, not only locally (case study 0009)
 
 <!-- Describe anything tested manually, and anything deliberately not tested. -->
 
@@ -29,3 +31,4 @@
 - [ ] Database migrations are backward-compatible with the previous release (spec DB-03)
 - [ ] No secrets, real personal data or real contract data committed
 - [ ] New UI elements have `data-testid` attributes (spec UI-01)
+- [ ] If the Dockerfile's `COPY` lines changed, `scripts/ci/image-inputs.sh` lists the same paths (CI-07)
