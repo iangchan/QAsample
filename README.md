@@ -291,7 +291,7 @@ scripts/
 
 ## How this was built
 
-The specification and application code were drafted with an AI coding assistant (Claude Code) under my direction, and reviewed by me. The test automation and delivery pipeline are the focus of this portfolio and are my own work.
+The specification and application code were drafted with an AI coding assistant (Claude Code) under my direction, and reviewed by me. The test automation and delivery pipeline are the focus of this portfolio. I built them with the same AI assistance, as a way to learn how to bring AI into my own areas of expertise: I set the direction and the quality bar, reviewed the changes, and made the decisions. The [case studies](docs/case-studies/) show where that worked and where the AI got things wrong.
 
 ## License
 
