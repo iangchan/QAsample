@@ -1,11 +1,12 @@
 # Continuous integration: build, unit test, build the container image, smoke-check it,
 # scan it, and (on main only) publish it to GHCR.
 #
-# Build and unit tests run on every change. The image job runs only when something that
-# goes into the image changed (IMAGE_INPUTS below, CI-07) since the last successful CI run
-# on main, so a commit that touches only docs, tests, workflows or infrastructure gets no
-# new image, version or deploy. Path filters on the trigger would skip the tests too, so
-# this is a job condition.
+# Build and unit tests run on every change. The image job runs only when GHCR has no image
+# for the app's content yet (CI-07, ADR 0020): the content key hashes exactly what goes into
+# the image (scripts/ci/image-inputs.sh). A commit that touches only docs, tests, workflows
+# or infrastructure gets no new image, version or deploy, and an app change whose run failed
+# is built by the next run of any kind. Path filters on the trigger would skip the tests too,
+# so this is a job condition. A manual run with "force" rebuilds even when the image exists.
 #
 # The version is VERSION_PREFIX plus the number of commits on main that changed the image
 # inputs (CI-08): it goes up exactly when the app does. The CI run number is baked in
@@ -27,6 +28,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild and publish the image even if one exists for this content
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +41,7 @@ concurrency:
   group: ci-${{ github.ref }}
   # Superseded PR runs are cancelled. Runs on main aren't cancelled once started, but GitHub
   # drops a queued run when a newer one queues behind it. Nothing is lost: the newer run
-  # compares with the last successful run, so it builds the dropped run's changes too.
+  # finds no image for the app's content and builds it.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -47,12 +53,6 @@ env:
   # 0.1.x counted CI runs (up to 0.1.21). 0.2.x counts image changes; the new minor keeps
   # versions increasing across the switch.
   VERSION_PREFIX: "0.2"
-  # Everything the Dockerfile copies, plus the Dockerfile and .dockerignore themselves. Keep
-  # in step with the Dockerfile's COPY lines: a missing path means changes to it are neither
-  # built nor counted.
-  IMAGE_INPUTS: >-
-    Dockerfile .dockerignore global.json Directory.Build.props Directory.Packages.props
-    .editorconfig dotnet-tools.json src
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 
 jobs:
@@ -62,65 +62,51 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # list earlier CI runs to find the base
+      packages: read # look up the content tag in GHCR
     outputs:
-      image: ${{ steps.diff.outputs.image }}
+      image: ${{ steps.lookup.outputs.image }}
+      key: ${{ steps.lookup.outputs.key }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
 
-      # A push compares with the last commit on main whose CI run succeeded, not with the
-      # previous tip (CI-07). A run that failed, was rejected or was cancelled never becomes
-      # the base, so the changes it should have built are built by the next run. A PR compares
-      # with its base. When unsure (manual run, no earlier success, lookup failed, base not in
-      # this commit's history) it builds: a manual run is how to rebuild a commit on purpose.
-      - name: Compare with the base
-        id: diff
+      # If logging in fails, the lookup below can't tell, so it builds to be safe.
+      - name: Log in to GHCR
+        continue-on-error: true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # CI-07, ADR 0020: build when GHCR has no image for this content. Pushes, pull requests
+      # and manual runs follow the same rule; there is no base commit. When the lookup can't
+      # answer (registry or auth trouble), it builds.
+      - name: Look for an image of this content
+        id: lookup
         env:
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
         run: |
-          base=""
-          case "$EVENT" in
-            push)
-              # Newest first. Only runs on main itself count (push or manual), not PR runs.
-              if candidates=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" \
-                  --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | .head_sha'); then
-                for sha in $candidates; do
-                  if [ "$sha" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$sha" "$GITHUB_SHA" 2>/dev/null; then
-                    base="$sha"
-                    break
-                  fi
-                done
-              else
-                echo "::warning::Couldn't list earlier CI runs: building the image to be safe."
-              fi
-              ;;
-            pull_request) base="$PR_BASE" ;;
-          esac
-
-          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "No base commit to compare with ($EVENT): building the image."
-            echo "image=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # IMAGE_INPUTS is a space-separated list of paths without spaces: split on purpose.
-          # shellcheck disable=SC2086
-          changed=$(git diff --name-only "$base" "$GITHUB_SHA" -- $IMAGE_INPUTS)
-          if [ -n "$changed" ]; then
-            echo "Image inputs changed since $base:"
-            echo "$changed"
-            echo "image=true" >> "$GITHUB_OUTPUT"
+          key=$(scripts/ci/image-inputs.sh key HEAD)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          ref="$IMAGE_NAME:content-$key"
+          if [ "$FORCE" = "true" ]; then
+            echo "Forced rebuild: building the image."
+            image=true
+          elif docker buildx imagetools inspect "$ref" > /dev/null 2> "$RUNNER_TEMP/inspect.err"; then
+            echo "$ref already exists: no image, version or deploy."
+            image=false
+          elif grep -qi 'not found' "$RUNNER_TEMP/inspect.err"; then
+            echo "No image for this content yet ($ref): building it."
+            image=true
           else
-            echo "No image inputs changed since $base: no image, version or deploy."
-            echo "image=false" >> "$GITHUB_OUTPUT"
+            cat "$RUNNER_TEMP/inspect.err" >&2
+            echo "::warning::Couldn't look up $ref in GHCR: building the image to be safe."
+            image=true
           fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
 
   build-test:
     name: Build and unit test
@@ -237,7 +223,9 @@ jobs:
       digest: ${{ steps.push.outputs.digest }}
     env:
       LOCAL_TAG: contractdemo:ci
-      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      CONTENT_KEY: ${{ needs.changes.outputs.key }}
+      # Pushes and manual runs on main publish; pull requests never do (CI-04).
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -250,8 +238,9 @@ jobs:
       - name: Build metadata
         id: meta
         run: |
-          # shellcheck disable=SC2086
-          changes=$(git rev-list --count --first-parent HEAD -- $IMAGE_INPUTS)
+          # The list is space-separated paths without spaces: split on purpose.
+          # shellcheck disable=SC2046
+          changes=$(git rev-list --count --first-parent HEAD -- $(scripts/ci/image-inputs.sh list))
           echo "version=${VERSION_PREFIX}.${changes}" >> "$GITHUB_OUTPUT"
           echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
@@ -313,8 +302,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Same Dockerfile, build args and layer cache as the scanned image, so this reuses
-      # the cached layers rather than rebuilding. Tagged with the commit SHA only: later
-      # phases deploy by digest (ADR 0004), never by tag.
+      # the cached layers rather than rebuilding. Tagged with the commit SHA (the dev deploy
+      # finds the run's image by it) and the content key (the next runs check for it, ADR
+      # 0020). Environments deploy by digest (ADR 0004), never by tag.
       - name: Publish image
         id: push
         if: ${{ env.PUBLISH == 'true' }}
@@ -322,7 +312,9 @@ jobs:
         with:
           context: .
           push: true
-          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:content-${{ env.CONTENT_KEY }}
           build-args: *build-args
           labels: *labels
           cache-from: type=gha
@@ -342,10 +334,11 @@ jobs:
             echo "| Version | \`$VERSION\` |"
             echo "| CI run | \`$GITHUB_RUN_NUMBER\` |"
             echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Content key | \`$CONTENT_KEY\` |"
             if [ "$PUBLISH" = "true" ]; then
               echo "| Image | \`$IMAGE_NAME:$GITHUB_SHA\` |"
               echo "| Digest | \`$DIGEST\` |"
             else
-              echo "| Published | No (pull request or manual run) |"
+              echo "| Published | No (pull request) |"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

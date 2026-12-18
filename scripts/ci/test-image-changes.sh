@@ -1,71 +1,117 @@
 #!/usr/bin/env bash
-# Tests CI-07's change detection: runs the real "Compare with the base" step from ci.yml
-# against a scratch git repo, with a fake gh standing in for GitHub's list of CI runs.
-# Run it after changing that step:
+# Tests the image decisions of CI-07 and ADR 0020 against a scratch git repo, with a fake
+# docker standing in for GHCR. It runs the real steps from the workflows:
+#   - ci.yml, "Look for an image of this content": does this run build an image?
+#   - deploy-dev.yml, "Resolve the digest": which image, if any, does dev get?
+# Run it after changing either step, or scripts/ci/image-inputs.sh:
 #
-#   scripts/ci/test-image-changes.sh [path/to/ci.yml]
+#   scripts/ci/test-image-changes.sh [path/to/ci.yml] [path/to/deploy-dev.yml]
 #
-# Needs bash, git and python3 with PyYAML. Creates nothing outside a temporary directory.
+# Needs bash, git, jq and python3 with PyYAML. Creates nothing outside a temporary directory.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-workflow=$(realpath "${1:-$here/../../.github/workflows/ci.yml}")
+ci=$(realpath "${1:-$here/../../.github/workflows/ci.yml}")
+deploy=$(realpath "${2:-$here/../../.github/workflows/deploy-dev.yml}")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-python3 - "$workflow" "$work/step.sh" <<'PY'
+extract() { # workflow job step out
+  python3 - "$@" <<'PY'
 import sys, yaml
-wf = yaml.safe_load(open(sys.argv[1]))
-step = next(s for s in wf["jobs"]["changes"]["steps"] if s.get("name") == "Compare with the base")
-open(sys.argv[2], "w").write(step["run"])
+wf, job, name, out = sys.argv[1:]
+step = next(s for s in yaml.safe_load(open(wf))["jobs"][job]["steps"] if s.get("name") == name)
+open(out, "w").write(step["run"])
 PY
+}
+extract "$ci" changes "Look for an image of this content" "$work/ci-step.sh"
+extract "$deploy" resolve "Resolve the digest" "$work/deploy-step.sh"
 
-# Fake gh: prints FAKE_RUNS (one sha per line, newest first), or fails if FAKE_GH_FAIL is set.
+# Fake docker: `docker buildx imagetools inspect <image>:<tag> [...]`. FAKE_TAGS lists the tags
+# GHCR has, as tag=digest pairs. FAKE_DOCKER_FAIL makes every lookup fail as unauthorized.
 mkdir -p "$work/bin"
-cat > "$work/bin/gh" <<'SH'
+cat > "$work/bin/docker" <<'SH'
 #!/usr/bin/env bash
-[ -n "${FAKE_GH_FAIL:-}" ] && { echo "HTTP 403" >&2; exit 1; }
-printf '%s\n' ${FAKE_RUNS:-}
+[ "$1 $2 $3" = "buildx imagetools inspect" ] || { echo "fake docker: unexpected: $*" >&2; exit 2; }
+[ -n "${FAKE_DOCKER_FAIL:-}" ] && { echo "ERROR: unexpected status: 401 Unauthorized" >&2; exit 1; }
+tag=${4##*:}
+for pair in ${FAKE_TAGS:-}; do
+  [ "${pair%%=*}" = "$tag" ] && { printf '{"digest":"%s"}\n' "${pair#*=}"; exit 0; }
+done
+echo "ERROR: $4: not found" >&2
+exit 1
 SH
-chmod +x "$work/bin/gh"
+chmod +x "$work/bin/docker"
 
 repo="$work/repo"
 git init -q -b main "$repo"
 cd "$repo"
 git config user.email t@example.com
 git config user.name test
-commit() { mkdir -p "$(dirname "$1")"; echo "$RANDOM" >> "$1"; git add -A; git commit -qm "$1"; git rev-parse HEAD; }
-P=$(commit src/app.cs)            # built and deployed, CI succeeded
-A=$(commit src/fix.cs)            # app change whose CI run was rejected
-B=$(commit .github/workflows/ci.yml)  # workflow-only fix
-C=$(commit docs/readme.md)        # docs-only
-git checkout -q -b rewritten "$P"
-X=$(commit src/other.cs)          # a commit not in main's history (e.g. force-pushed away)
-git checkout -q main
+mkdir -p scripts/ci
+cp "$here/image-inputs.sh" scripts/ci/
+commit() { mkdir -p "$(dirname "$1")"; echo "${2:-$RANDOM}" > "$1"; git add -A; git commit -qm "$1"; git rev-parse HEAD; }
+key() { scripts/ci/image-inputs.sh key "$1"; }
+
+P=$(commit src/app.cs v1)              # built, published and deployed
+A=$(commit src/app.cs v2)              # app change whose CI run was rejected
+B=$(commit .github/workflows/ci.yml)   # workflow-only fix pushed after it
+C=$(commit docs/readme.md)             # docs-only
+R=$(commit src/app.cs v1)              # revert of A: same content as P
+D=$(commit docs/other.md)              # docs-only after the revert
+kP=$(key "$P") kA=$(key "$A")
+[ "$kP" = "$(key "$R")" ] && [ "$kA" = "$(key "$B")" ] && [ "$kA" = "$(key "$C")" ] && [ "$kP" != "$kA" ] \
+  || { echo "FAIL content keys don't behave as content-addressed"; exit 1; }
 
 pass=0 fail=0
-check() { # name expected event head runs [extra env...]
-  local name=$1 expected=$2 event=$3 head=$4 runs=$5; shift 5
-  local out="$work/out" log="$work/log"
-  : > "$out"
-  env PATH="$work/bin:$PATH" EVENT="$event" GITHUB_SHA="$head" GITHUB_OUTPUT="$out" PUSH_BEFORE="$(git rev-parse "$head^")" \
-      IMAGE_INPUTS="Dockerfile src" GH_REPO=o/r GH_TOKEN=x PR_BASE="${PR_BASE:-}" FAKE_RUNS="$runs" "$@" \
-      bash --noprofile --norc -eo pipefail "$work/step.sh" > "$log" 2>&1
-  local got; got=$(sed -n 's/^image=//p' "$out")
-  if [ "$got" = "$expected" ]; then pass=$((pass+1)); echo "ok   $name (image=$got)"
-  else fail=$((fail+1)); echo "FAIL $name: expected image=$expected, got '${got}'"; sed 's/^/     /' "$log"; fi
+report() { # name ok log
+  if [ "$2" = ok ]; then pass=$((pass+1)); echo "ok   $1"
+  else fail=$((fail+1)); echo "FAIL $1: $2"; sed 's/^/     /' "$3"; fi
 }
 
-check "today: app commit's run rejected, workflow fix pushed after it" true push "$B" "$P"
-check "workflow-only change after a successful run" false push "$B" "$A $P"
-check "docs-only after a run that built the skipped change" false push "$C" "$B $P"
-check "chain: rejected app change, then two non-app commits" true push "$C" "$P"
-check "no successful run on record" true push "$B" ""
-check "run lookup fails" true push "$B" "" FAKE_GH_FAIL=1
-check "newest success isn't in this history: skip it" true push "$B" "$X $P"
-check "re-run of this commit: its own success isn't the base" true push "$A" "$A $P"
-check "manual run always builds" true workflow_dispatch "$C" "$B $P"
-PR_BASE=$A check "PR changing only docs" false pull_request "$C" ""
-PR_BASE=$P check "PR changing the app" true pull_request "$C" ""
+ci_check() { # name expected head tags [extra env...]
+  local name=$1 expected=$2 head=$3 tags=$4; shift 4
+  git checkout -q --detach "$head"
+  : > "$work/out"
+  env PATH="$work/bin:$PATH" IMAGE_NAME=ghcr.io/o/app RUNNER_TEMP="$work" GITHUB_OUTPUT="$work/out" \
+      FORCE=false FAKE_TAGS="$tags" "$@" bash --noprofile --norc -e "$work/ci-step.sh" > "$work/log" 2>&1
+  local got; got=$(sed -n 's/^image=//p' "$work/out")
+  if [ "$got" = "$expected" ]; then report "CI: $name (image=$got)" ok
+  else report "CI: $name" "expected image=$expected, got '$got'" "$work/log"; fi
+}
+
+deploy_check() { # name expected head tags [extra env...]   expected: a digest, "none" or "fails"
+  local name=$1 expected=$2 head=$3 tags=$4; shift 4
+  git checkout -q --detach "$head"
+  : > "$work/out"
+  local rc=0
+  env PATH="$work/bin:$PATH" RUNNER_TEMP="$work" GITHUB_OUTPUT="$work/out" EVENT=workflow_run INPUT_DIGEST= \
+      HEAD_SHA="$head" CI_RUN_URL=https://ci/run IMAGE_NAME=ghcr.io/o/app FAKE_TAGS="$tags" "$@" \
+      bash --noprofile --norc -e "$work/deploy-step.sh" > "$work/log" 2>&1 || rc=$?
+  local got; got=$(sed -n 's/^digest=//p' "$work/out")
+  if [ "$rc" -ne 0 ]; then got=fails; elif [ -z "$got" ]; then got=none; fi
+  if [ "$got" = "$expected" ]; then report "deploy: $name ($got)" ok
+  else report "deploy: $name" "expected $expected, got $got" "$work/log"; fi
+}
+
+# Does CI build?
+ci_check "first build: no image of any kind" true "$P" ""
+ci_check "image of this content exists" false "$P" "content-$kP=sha256:p"
+ci_check "today: app change's run rejected, workflow fix pushed after it" true "$B" "content-$kP=sha256:p"
+ci_check "docs-only after the workflow fix's run published" false "$C" "content-$kP=sha256:p content-$kA=sha256:b"
+ci_check "revert to content that has an image" false "$R" "content-$kP=sha256:p content-$kA=sha256:b"
+ci_check "forced rebuild of existing content" true "$P" "content-$kP=sha256:p" FORCE=true
+ci_check "registry lookup fails: build to be safe" true "$C" "content-$kA=sha256:b" FAKE_DOCKER_FAIL=1
+ci_check "PR changing only docs" false "$C" "content-$kA=sha256:b"
+ci_check "PR changing the app" true "$A" "content-$kP=sha256:p"
+
+# What does dev get?
+deploy_check "run published an image for its commit" sha256:b "$B" "$B=sha256:b content-$kA=sha256:b"
+deploy_check "docs-only commit: dev keeps its build" none "$C" "$B=sha256:b content-$kA=sha256:b"
+deploy_check "docs-only after a revert: dev keeps its build" none "$D" "$P=sha256:p content-$kP=sha256:p"
+deploy_check "revert: the earlier image of the same content" sha256:p "$R" "$P=sha256:p content-$kP=sha256:p"
+deploy_check "revert, but no image of its content: fail loudly" fails "$R" "$B=sha256:b content-$kA=sha256:b"
+deploy_check "registry lookup fails: fail loudly" fails "$B" "" FAKE_DOCKER_FAIL=1
+deploy_check "manual deploy uses the given digest" sha256:m "$C" "" EVENT=workflow_dispatch INPUT_DIGEST=sha256:m
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

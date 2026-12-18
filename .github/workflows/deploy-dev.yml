@@ -1,6 +1,9 @@
-# Deploy to dev (spec DEP-01, ADR 0016): automatically after CI succeeds on main, with the
-# digest that run published. Can also be started by hand with a specific digest, for
-# example to redeploy a known build.
+# Deploy to dev (spec DEP-01, ADR 0016): automatically after CI succeeds on main (a push or a
+# manual run), with the digest that run published. When the run published nothing because
+# an image of the same content already existed, and the commit changed the image inputs (a
+# revert to an earlier build), it deploys that image (ADR 0020). A commit that changed
+# nothing in the image deploys nothing, so a rollback on dev stays in place. Can also be
+# started by hand with a specific digest, for example to redeploy a known build.
 
 name: Deploy to dev
 
@@ -22,10 +25,12 @@ permissions:
 jobs:
   resolve:
     name: Find the image digest
-    # Only CI runs for pushes to main publish an image (CI-04); pull request runs don't.
+    # Only CI runs on main itself (pushes and manual runs) publish an image (CI-04); pull
+    # request runs don't.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      (github.event.workflow_run.conclusion == 'success' &&
+       contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -35,6 +40,15 @@ jobs:
       digest: ${{ steps.digest.outputs.digest }}
       reason: ${{ steps.digest.outputs.reason }}
     steps:
+      # The commit CI ran on, and its parent, to tell whether it changed the image inputs.
+      - name: Check out
+        if: ${{ github.event_name == 'workflow_run' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 2
+
       - name: Log in to GHCR
         if: ${{ github.event_name == 'workflow_run' }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -43,9 +57,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # CI tags each image with its commit SHA. Resolve that tag to its immutable digest
-      # here, once, and deploy by digest from then on. A commit that changed nothing that goes
-      # into the image has no image (CI-07), so there's nothing to deploy and the deploy is skipped.
+      # Resolve a tag to its immutable digest here, once, and deploy by digest from then on.
+      # 1. The run published an image: it's tagged with the commit SHA.
+      # 2. It published none, but the commit changed the image inputs: an image of the same
+      #    content already existed (a revert), so deploy that one, found by its content tag.
+      # 3. Otherwise nothing that goes into the image changed: dev keeps its current build.
       - name: Resolve the digest
         id: digest
         env:
@@ -53,21 +69,45 @@ jobs:
           INPUT_DIGEST: ${{ inputs.digest }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           CI_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          IMAGE_NAME: ghcr.io/iangchan/contractdemo
         run: |
+          # Sets $digest from a tag and returns 0, or returns 1 if the tag doesn't exist. Any
+          # other error (registry down, auth) fails the job: it must not look like "nothing
+          # to deploy". Called directly, not in $(...), so that exit leaves the whole step.
+          lookup() {
+            local manifest
+            if manifest=$(docker buildx imagetools inspect "$IMAGE_NAME:$1" \
+                --format '{{ json .Manifest }}' 2> "$RUNNER_TEMP/inspect.err"); then
+              digest=$(jq -r '.digest' <<< "$manifest")
+            elif grep -qi 'not found' "$RUNNER_TEMP/inspect.err"; then
+              return 1
+            else
+              cat "$RUNNER_TEMP/inspect.err" >&2
+              exit 1
+            fi
+          }
+
+          # The list is space-separated paths without spaces: split on purpose.
+          # shellcheck disable=SC2046
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "digest=$INPUT_DIGEST" >> "$GITHUB_OUTPUT"
             echo "reason=Manual deploy" >> "$GITHUB_OUTPUT"
-          elif manifest=$(docker buildx imagetools inspect "ghcr.io/iangchan/contractdemo:$HEAD_SHA" \
-                 --format '{{ json .Manifest }}' 2> "$RUNNER_TEMP/inspect.err"); then
-            echo "digest=$(jq -r '.digest' <<< "$manifest")" >> "$GITHUB_OUTPUT"
+          elif lookup "$HEAD_SHA"; then
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
             echo "reason=CI passed on main: $CI_RUN_URL" >> "$GITHUB_OUTPUT"
-          elif grep -qi 'not found' "$RUNNER_TEMP/inspect.err"; then
-            echo "::notice::CI published no image for $HEAD_SHA (nothing that goes into the image changed), so dev keeps its current build."
+          elif git rev-parse -q --verify "HEAD^" > /dev/null \
+              && [ -z "$(git diff --name-only HEAD^ HEAD -- $(scripts/ci/image-inputs.sh list))" ]; then
+            echo "::notice::Nothing that goes into the image changed in $HEAD_SHA, so dev keeps its current build."
             echo "digest=" >> "$GITHUB_OUTPUT"
           else
-            # Any other failure (registry down, auth) must fail loudly, not skip the deploy.
-            cat "$RUNNER_TEMP/inspect.err" >&2
-            exit 1
+            key=$(scripts/ci/image-inputs.sh key HEAD)
+            if ! lookup "content-$key"; then
+              echo "::error::CI passed but GHCR has no image for $HEAD_SHA or for its content (content-$key)."
+              exit 1
+            fi
+            echo "::notice::$HEAD_SHA has the same image inputs as an earlier build, so dev gets that image."
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            echo "reason=CI passed on main, same content as an earlier build: $CI_RUN_URL" >> "$GITHUB_OUTPUT"
           fi
 
   deploy:
