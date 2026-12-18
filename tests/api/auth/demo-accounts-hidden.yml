@@ -1,0 +1,33 @@
+info:
+  name: DM-01 only prod lists demo accounts on the sign-in page
+  type: http
+  seq: 20
+
+docs: |-
+  Dev, QA and local runs share their seed password with nobody, so their sign-in page must not
+  show it. Prod runs the smoke counterpart, which checks the list is there.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/account/login"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        const html = String(res.getBody());
+
+        test('the sign-in form is there', function () {
+          expect(html).to.include('data-testid="login-form"');
+        });
+
+        test('no demo accounts or password are shown', function () {
+          expect(html).to.not.include('data-testid="demo-accounts"');
+          expect(html).to.not.include('data-testid="demo-password"');
+        });
+
+        res.setBody('[sign-in page HTML omitted]');

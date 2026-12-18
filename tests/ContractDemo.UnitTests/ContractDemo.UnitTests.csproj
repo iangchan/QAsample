@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ContractDemo.Domain\ContractDemo.Domain.csproj" />
     <ProjectReference Include="..\..\src\ContractDemo.Application\ContractDemo.Application.csproj" />
+    <!-- For the job mode and the demo sign-in list (JOB-03, DM-01). -->
+    <ProjectReference Include="..\..\src\ContractDemo.Web\ContractDemo.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

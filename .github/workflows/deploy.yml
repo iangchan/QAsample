@@ -213,6 +213,30 @@ jobs:
           done
           echo "/health/ready returned 200."
 
+      # Scheduled jobs (JOB-03, DM-03, ADR 0021) run the app's image in job mode, so they move
+      # to the new image once the app has been verified on it. Found by listing the resource
+      # group (the deploy identity can read it), so there's no list to keep in step: prod has
+      # its jobs, dev and QA have none. A job left on the old image would run the old code
+      # against the new schema, so a failure here fails the deploy.
+      - name: Point the scheduled jobs at the image
+        run: |
+          jobs=$(az containerapp job list --resource-group "$RESOURCE_GROUP" --query "[].name" --output tsv)
+          if [ -z "$jobs" ]; then
+            echo "No scheduled jobs in ${{ inputs.environment }}."
+            exit 0
+          fi
+          for job in $jobs; do
+            az containerapp job update --resource-group "$RESOURCE_GROUP" --name "$job" \
+              --image "$IMAGE" --output none
+            running=$(az containerapp job show --resource-group "$RESOURCE_GROUP" --name "$job" \
+              --query "properties.template.containers[0].image" --output tsv)
+            if [ "$running" != "$IMAGE" ]; then
+              echo "::error::Job $job runs '$running', expected '$IMAGE'."
+              exit 1
+            fi
+            echo "Job $job runs $IMAGE."
+          done
+
       - name: Record the deployment
         if: ${{ always() }}
         env:

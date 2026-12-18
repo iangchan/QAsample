@@ -43,6 +43,11 @@ output "github_environment_variables" {
   }
 }
 
+output "scheduled_job_names" {
+  description = "The scheduled jobs (prod only). Start one by hand with: az containerapp job start -g <resource group> -n <name>"
+  value       = { for key, job in azurerm_container_app_job.scheduled : key => job.name }
+}
+
 output "app_identity_client_id" {
   value = azurerm_user_assigned_identity.app.client_id
 }

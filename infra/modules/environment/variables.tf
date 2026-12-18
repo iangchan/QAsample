@@ -103,3 +103,22 @@ variable "key_vault_purge_protection" {
   EOT
   default     = false
 }
+
+variable "demo_enabled" {
+  type        = bool
+  description = <<-EOT
+    Make this the public demo site (spec 10.4): the sign-in page lists one demo account per role
+    with the shared seed password (DM-01), and a weekly job restores the demo data (DM-03).
+    Prod only: dev and QA keep their seed password private and reset data in their test runs.
+  EOT
+  default     = false
+}
+
+variable "daily_job_enabled" {
+  type        = bool
+  description = <<-EOT
+    Run the daily contract job (JOB-03) on a schedule. Prod only: dev and QA run it through the
+    test hook, when their tests need it.
+  EOT
+  default     = false
+}

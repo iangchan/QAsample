@@ -38,3 +38,8 @@ output "github_environment_variables" {
 output "app_identity_client_id" {
   value = module.environment.app_identity_client_id
 }
+
+output "scheduled_job_names" {
+  description = "The scheduled jobs. Start one by hand with: az containerapp job start -g <resource group> -n <name>"
+  value       = module.environment.scheduled_job_names
+}

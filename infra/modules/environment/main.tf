@@ -319,6 +319,10 @@ resource "azurerm_container_app" "main" {
         secret_name = "seed-password"
       }
       env {
+        name  = "Demo__Enabled"
+        value = tostring(var.demo_enabled) # DM-01: list the demo accounts on the sign-in page
+      }
+      env {
         name  = "Database__MigrateOnStartup"
         value = "false" # the pipeline applies migrations (ARCH-04)
       }
@@ -352,6 +356,14 @@ resource "azurerm_container_app" "main" {
     precondition {
       condition     = var.environment != "prod" || (var.aspnetcore_environment == "Production" && !var.test_hooks_enabled)
       error_message = "Prod must run as ASPNETCORE_ENVIRONMENT=Production, with test hooks off."
+    }
+
+    # The demo site publishes its seed password (DM-01). Where test hooks are on, that password
+    # is the test suite's, and the tests wipe the data on every run: never make such an
+    # environment the public demo.
+    precondition {
+      condition     = !(var.demo_enabled && var.test_hooks_enabled)
+      error_message = "demo_enabled and test_hooks_enabled can't both be on: the demo site's password is public."
     }
   }
 

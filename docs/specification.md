@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.39 · **Last updated:** 2026-12-17
+> **Status:** Draft v0.40 · **Last updated:** 2026-12-17
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -58,7 +58,7 @@ Test layers:
 | UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/ContractDemo.E2E/`; [ADR 0018](adr/0018-playwright-typescript.md)). Expects the build recorded in its environment file (DEP-08) | A deployed environment through the browser | After deploy to QA |
 | Load | **Apache JMeter** (test plans in `tests/load/`) | QA | Before the prod gate |
 
-The Bruno collection is plain-text YAML (Bruno's OpenCollection format, its default since v3.1) versioned with the code, with one environment file per environment. Each request is named for the requirement it checks (e.g. `LC-02 …`), and every folder creates the contracts it needs, so the collection never resets data or moves the clock and can share an environment with the Playwright suite. A collection-wide test checks API-02 on every error response. A security folder sends SQL injection payloads (tautologies, UNION, stacked queries, a time delay, LIKE wildcards) through every text input that reaches the database and checks the outcome: results contain the text literally, typed inputs reject it, nothing slows down or changes. It also checks mass assignment, unsigned (`alg: none`) tokens and OPS-07 headers. Secrets reach Bruno as overrides of secret environment variables, which Bruno masks in its reports, and tokens are fetched by a script rather than by a reported request, so no report contains a password, key or token. Requests tagged `smoke` change nothing and sign nobody in; they are all that runs against prod, including TH-02. The Bruno CLI writes JUnit and HTML results.
+The Bruno collection is plain-text YAML (Bruno's OpenCollection format, its default since v3.1) versioned with the code, with one environment file per environment. Each request is named for the requirement it checks (e.g. `LC-02 …`), and every folder creates the contracts it needs, so the collection never resets data or moves the clock and can share an environment with the Playwright suite. A collection-wide test checks API-02 on every error response. A security folder sends SQL injection payloads (tautologies, UNION, stacked queries, a time delay, LIKE wildcards) through every text input that reaches the database and checks the outcome: results contain the text literally, typed inputs reject it, nothing slows down or changes. It also checks mass assignment, unsigned (`alg: none`) tokens and OPS-07 headers. Secrets reach Bruno as overrides of secret environment variables, which Bruno masks in its reports, and tokens are fetched by a script rather than by a reported request, so no report contains a password, key or token. Requests tagged `smoke` change nothing and sign nobody in; they are all that runs against prod, after every prod promotion (DEP-04), including TH-02 and DM-01. The Bruno CLI writes JUnit and HTML results.
 
 JMeter test plans (`.jmx`) are versioned in `tests/load/`. CI runs them in non-GUI mode, publishes JMeter's HTML dashboard report, and fails the pipeline when the NFR-01 thresholds are missed.
 
@@ -173,7 +173,7 @@ Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 - **DB-08** **Naming:** plural PascalCase table names, primary key `Id`, foreign keys `<Entity>Id`. ASP.NET Core Identity tables keep their default names (`AspNetUsers`, `AspNetRoles`, …).
 - **DB-09** **Enums are stored as strings** (`varchar`) with a `CHECK` constraint listing the allowed values, so the database is readable in queries, audit diffs and test assertions.
 - **DB-10** **Tenant and soft-delete filtering:** EF Core global query filters apply `OrganizationId` (ARCH-03) and `IsDeleted = 0` to every contract query, so individual queries can't forget them.
-- **DB-11** **Backups and retention:** Azure SQL automated backups at the default retention. Data is kept indefinitely. Prod data is fictional and rebuilt nightly (DM-03), so no extra backup work is needed.
+- **DB-11** **Backups and retention:** Azure SQL automated backups at the default retention. Data is kept indefinitely. Prod data is fictional and restored to its baseline every week (DM-03), so no extra backup work is needed.
 
 ### 5.2 Entity relationships
 
@@ -413,9 +413,9 @@ stateDiagram-v2
 
 ### 6.3 Scheduled job
 
-- **JOB-01** One daily job (00:05 UTC) runs in order: activate (LC-07) → auto-renew (BR-06) → expire (LC-10) → expiring-soon notifications (BR-09).
+- **JOB-01** One daily job (06:00 UTC in prod, JOB-03) runs in order: activate (LC-07) → auto-renew (BR-06) → expire (LC-10) → expiring-soon notifications (BR-09).
 - **JOB-02** The job is idempotent: running it twice for the same date changes nothing the second time.
-- **JOB-03** The job logic is a service in Application/Infrastructure, invoked by an **Azure Container Apps scheduled Job** in Azure. Not an in-process timer, since the web app scales to zero. In dev and QA it can also be triggered through the test hook (§10.3).
+- **JOB-03** The job logic is a service in Application/Infrastructure, invoked by an **Azure Container Apps scheduled Job** in Azure. Not an in-process timer, since the web app scales to zero. The scheduled Job runs the app's own image in job mode, `ContractDemo.Web --job daily`, which runs the job once and exits: 0 on success, 1 if the job failed, 2 if it can't run (an unknown job name, or `demo-reset` without DM-01's demo mode) ([ADR 0021](adr/0021-scheduled-jobs-run-the-app-image.md)). The deploy moves it to each new image with the app (DEP-04). Only prod has scheduled Jobs: dev and QA run the job through the test hook (§10.3), when their tests need it, so a schedule there would change data under a running test.
 - **JOB-04** Each run logs what it changed and records audit entries with the system as actor.
 
 ---
@@ -559,9 +559,9 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 
 ### 10.4 Production demo mode
 
-- **DM-01** Prod contains realistic, entirely fictional demo data, plus one demo account per role. The sign-in page lists the credentials.
+- **DM-01** Prod contains realistic, entirely fictional demo data, plus one demo account per role. The sign-in page lists one active seeded account per role combination (Viewer, Author, Reviewer, Approver, Admin, Author + Approver) and the shared seed password, which is public by design. Only an environment with demo mode on (`Demo:Enabled`, prod only) shows them; dev and QA keep their seed password private, and an environment can't have demo mode and test hooks both on (Terraform refuses the plan). Demo accounts keep their roles' full permissions, so visitors can try every workflow; the weekly reset (DM-03) undoes whatever they change.
 - **DM-02** Demo accounts cannot change their password or roles. Every seeded account (SD-01) is a demo account, since they all share the seed password.
-- **DM-03** A nightly scheduled job restores prod demo data to its baseline, so visitors can't leave it broken. This is part of the product, not a test hook.
+- **DM-03** A weekly scheduled job (Mondays 05:00 UTC, an hour before that day's JOB-01 run) restores prod demo data to its baseline, so visitors can't leave it broken for long. This is part of the product, not a test hook: it's the app's job mode, `--job demo-reset` (JOB-03), which refuses to run unless demo mode is on, so it can never wipe an environment that isn't the demo site. It can also be started by hand (`az containerapp job start`). Weekly rather than nightly: visitors' changes stay visible for a few days, and dev and QA need no scheduled reset, since their tests reset data on every run.
 
 ### 10.5 Continuous integration
 
@@ -609,7 +609,10 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). The migration tool signs in with that identity's Azure CLI login only, never an implicit credential chain, because a hosted runner may run in any cloud ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)). GitHub's runners are outside the app's network, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
   3. point the Container App at the digest
   4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. Azure must also report that the revision named in `/version` runs exactly the deployed digest, so a rebuilt image with the same commit can't pass
-  5. record the deployment in the E2E tests' environment file (DEP-08), whose history is the environment's release history (DEP-09)
+  5. point the environment's scheduled Jobs (JOB-03, DM-03; prod only) at the same digest, and check Azure reports it. A Job left on the old image would run old code against the new schema, so a failure here fails the deploy
+  6. record the deployment in the E2E tests' environment file (DEP-08), whose history is the environment's release history (DEP-09)
+
+  After a prod deploy, `promote-prod.yml` runs the Bruno requests tagged `smoke` against prod (TH-02, DM-01). They are read-only, so a failure marks the promotion failed without undoing it: a person decides whether to roll back (DEP-06).
 - **DEP-05** **Deployment record:** every deploy job runs in a GitHub Environment (`dev`, `qa`, `prod`), so GitHub records each deployment with its commit, time and who started it. The job summary records the digest. Prod's deployment history is the list of rollback targets.
 - **DEP-06** **Rollback:** `promote-prod.yml` accepts an optional digest. When it's given, that digest must have run in prod before: it must appear in the history of prod's deployment record (DEP-08), which every prod deploy commits. It goes through the same deploy steps as a normal promotion. Rollback replaces the image only, never the database: it's safe because migrations are backward compatible (DB-03).
 - **DEP-07** **Image retention:** images that have been deployed to prod are never deleted from GHCR, so every rollback target stays available.
@@ -654,7 +657,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 2. Should Reviewers also see Drafts (e.g. to help Authors prepare), or keep Drafts private to the owner? Currently private.
 3. Is a dashboard needed in MVP, or can it come after the contract list?
 4. Should the $50,000 threshold be configurable per environment (useful for tests) or fixed in code?
-5. Should prod demo accounts be able to create and transition contracts (more fun for visitors, reset nightly) or be read-only?
+5. ~~Should prod demo accounts be able to create and transition contracts (more fun for visitors, reset nightly) or be read-only?~~ Resolved in v0.40: they keep full permissions, and the reset is weekly (DM-01, DM-03). Admin1 can't deactivate itself, so an Admin account always stays usable.
 
 ---
 
@@ -701,3 +704,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.37 | 2026-12-17 | DEP-09 replaced: no more `qa-<version>`/`prod-<version>` tags (and no release GitHub App); each published image gets a `<version>` image tag and a `v<version>` git tag from CI (CI-04), and each environment's release history is its deployment record's git history, printed by `scripts/release-history.sh`. DEP-04 step 5 no longer tags |
 | 0.38 | 2026-12-17 | DEP-03: the prod gate ignores cancelled and skipped test runs. A duplicate QA test run, cancelled after the real one passed, had become the newest run for 0.2.17 and would have blocked it |
 | 0.39 | 2026-12-17 | New CI-10: gitleaks scans the whole git history on every change. The first full scan (74 commits) found 7 matches, all public placeholders or a secret's name, now allowlisted by exact value; no real secret |
+| 0.40 | 2026-12-17 | Prod demo data ([ADR 0021](adr/0021-scheduled-jobs-run-the-app-image.md)). DM-01: the sign-in page lists one demo account per role and the shared password, in prod only (demo mode); demo accounts keep full permissions (open question 5 resolved). DM-03 and DB-11: the demo reset is weekly (Mondays 05:00 UTC), not nightly. JOB-01 and JOB-03: the daily job runs at 06:00 UTC as a scheduled Container Apps Job in prod only, using the app image in job mode (`--job daily`); dev and QA keep using the test hook. DEP-04 gains a step that moves the scheduled Jobs to the new image, and prod promotions end with the Bruno smoke tests |

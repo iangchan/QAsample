@@ -19,4 +19,10 @@ module "environment" {
   # One warm copy, so visitors don't wait for the app to start (spec 10.1). The database can
   # still auto-pause, so the first visit after a quiet hour may still wait for it to resume.
   min_replicas = 1
+
+  # Prod is the public demo site: demo sign-ins on the sign-in page, data restored weekly
+  # (DM-01, DM-03), and the daily contract job on a schedule (JOB-03). Dev and QA do neither:
+  # their tests reset data and run the daily job through the test hooks.
+  demo_enabled      = true
+  daily_job_enabled = true
 }

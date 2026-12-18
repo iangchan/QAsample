@@ -36,6 +36,41 @@ public sealed class DataSeeder(
 
     private static readonly string[] ApproverUserNames = ["approver1", "approver2", "author.approver"];
 
+    /// <summary>
+    /// SD-01: an active and a deactivated account for every role and for the dual role, so every
+    /// combination the user list can show exists. Viewer, Author and Approver keep two active
+    /// accounts (the seeded contracts use author2 and approver2) and add a deactivated "3"; for
+    /// the others the "2" account is the deactivated one.
+    /// </summary>
+    public static readonly IReadOnlyList<SeededUser> BaselineUsers =
+    [
+        new("viewer1", "Vera Viewer", [Roles.Viewer], true),
+        new("viewer2", "Victor Viewer", [Roles.Viewer], true),
+        new("viewer3", "Vince Viewer", [Roles.Viewer], false),
+        new("author1", "Ada Author", [Roles.Author], true),
+        new("author2", "Arlo Author", [Roles.Author], true),
+        new("author3", "Abby Author", [Roles.Author], false),
+        new("reviewer1", "Rosa Reviewer", [Roles.Reviewer], true),
+        new("reviewer2", "Reed Reviewer", [Roles.Reviewer], false),
+        new("approver1", "Amara Approver", [Roles.Approver], true),
+        new("approver2", "Abel Approver", [Roles.Approver], true),
+        new("approver3", "Alma Approver", [Roles.Approver], false),
+        new("admin1", "Iris Admin", [Roles.Admin], true),
+        new("admin2", "Ivan Admin", [Roles.Admin], false),
+        new("author.approver", "Dana Dual-Role", [Roles.Author, Roles.Approver], true), // separation-of-duties tests
+        new("author.approver2", "Drew Dual-Role", [Roles.Author, Roles.Approver], false),
+    ];
+
+    /// <summary>
+    /// DM-01: the accounts the demo sign-in page lists, the first active baseline account for each
+    /// role combination (viewer1, author1, reviewer1, approver1, admin1, author.approver).
+    /// </summary>
+    public static IReadOnlyList<SeededUser> DemoSignIns { get; } = BaselineUsers
+        .Where(u => u.Active)
+        .GroupBy(u => string.Join('+', u.Roles))
+        .Select(g => g.First())
+        .ToList();
+
     private readonly Dictionary<string, string> _userIds = new(StringComparer.Ordinal);
 
     /// <summary>True when the database has no users yet.</summary>
@@ -94,30 +129,7 @@ public sealed class DataSeeder(
             throw new InvalidOperationException("Seed:Password must be configured to seed users.");
         }
 
-        (string UserName, string DisplayName, string[] Roles, bool Active)[] seed =
-        [
-            // SD-01: an active and a deactivated account for every role and for the dual role,
-            // so every combination the user list can show exists. Viewer, Author and Approver
-            // keep two active accounts (the seeded contracts use author2 and approver2) and
-            // add a deactivated "3"; for the others the "2" account is the deactivated one.
-            ("viewer1", "Vera Viewer", [Roles.Viewer], true),
-            ("viewer2", "Victor Viewer", [Roles.Viewer], true),
-            ("viewer3", "Vince Viewer", [Roles.Viewer], false),
-            ("author1", "Ada Author", [Roles.Author], true),
-            ("author2", "Arlo Author", [Roles.Author], true),
-            ("author3", "Abby Author", [Roles.Author], false),
-            ("reviewer1", "Rosa Reviewer", [Roles.Reviewer], true),
-            ("reviewer2", "Reed Reviewer", [Roles.Reviewer], false),
-            ("approver1", "Amara Approver", [Roles.Approver], true),
-            ("approver2", "Abel Approver", [Roles.Approver], true),
-            ("approver3", "Alma Approver", [Roles.Approver], false),
-            ("admin1", "Iris Admin", [Roles.Admin], true),
-            ("admin2", "Ivan Admin", [Roles.Admin], false),
-            ("author.approver", "Dana Dual-Role", [Roles.Author, Roles.Approver], true), // separation-of-duties tests
-            ("author.approver2", "Drew Dual-Role", [Roles.Author, Roles.Approver], false),
-        ];
-
-        foreach (var (userName, displayName, roles, active) in seed)
+        foreach (var (userName, displayName, roles, active) in BaselineUsers)
         {
             var user = new AppUser
             {
@@ -316,3 +328,6 @@ public sealed class DataSeeder(
         }
     }
 }
+
+/// <summary>A baseline user (SD-01). Every seeded user is a demo account (DM-02).</summary>
+public sealed record SeededUser(string UserName, string DisplayName, string[] Roles, bool Active);

@@ -25,5 +25,6 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0018](0018-playwright-typescript.md) | Write the UI end-to-end tests in Playwright TypeScript | Accepted | 2026-12-11 |
 | [0019](0019-record-deployments-in-environment-files.md) | Record each deployment in a committed environment file that the E2E tests read | Accepted | 2026-12-12 |
 | [0020](0020-content-addressed-images.md) | Decide whether to build an image by whether one exists for the app's content | Accepted | 2026-12-17 |
+| [0021](0021-scheduled-jobs-run-the-app-image.md) | Run prod's scheduled jobs from the app's own image, in job mode | Accepted | 2026-12-17 |
 
 **Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.

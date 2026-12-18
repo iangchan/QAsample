@@ -28,6 +28,7 @@ var testHooksEnabled = TestHookOptions.IsEnabled(config, env);
 var versionInfo = VersionInfo.FromConfiguration(config, env);
 var jwtOptions = config.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
 var dbStartup = config.GetSection(DatabaseStartupOptions.Section).Get<DatabaseStartupOptions>() ?? new DatabaseStartupOptions();
+var demo = config.GetSection(DemoOptions.Section).Get<DemoOptions>() ?? new DemoOptions();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
@@ -36,6 +37,7 @@ builder.Services.AddInfrastructure(config, testHooksEnabled);
 builder.Services.AddSingleton(versionInfo);
 builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton(dbStartup);
+builder.Services.AddSingleton(demo);
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<SignInAuditor>();
 builder.Services.AddHostedService<DatabaseInitializer>();
@@ -136,6 +138,15 @@ if (!env.IsProduction())
 }
 
 var app = builder.Build();
+
+// Job mode (JOB-03, DM-03, ADR 0021): `--job <name>` runs one job and exits, without starting the
+// web server or the startup migrations and seeding. The exit code tells Container Apps the result.
+if (config["job"] is { Length: > 0 } job)
+{
+    Environment.ExitCode = await JobRunner.RunAsync(app.Services, job, CancellationToken.None);
+    await app.DisposeAsync(); // flushes the console logger before the process exits
+    return;
+}
 
 app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeadersMiddleware>();

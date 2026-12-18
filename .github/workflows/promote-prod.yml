@@ -191,3 +191,49 @@ jobs:
       environment: prod
       digest: ${{ needs.resolve.outputs.digest }}
       reason: ${{ needs.resolve.outputs.reason }}
+
+  # After the deploy has checked /version and /health/ready, run the Bruno requests tagged
+  # smoke against prod (DEP-05): read-only checks that sign nobody in and change nothing, so
+  # they're safe on the public site. They include the prod-only ones: no test hooks (TH-02)
+  # and the demo sign-ins on the sign-in page (DM-01). A failure here doesn't undo the
+  # deploy; it marks the promotion failed, so a person decides whether to roll back (DEP-06).
+  smoke:
+    name: Smoke tests on prod (Bruno)
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      API_DIR: tests/api
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.API_DIR }}/package-lock.json
+
+      - name: Install the API test dependencies
+        working-directory: ${{ env.API_DIR }}
+        run: npm ci
+
+      # No secrets: prod runs only the smoke requests, which need none (run.mjs).
+      - name: Run the smoke tests (Bruno)
+        working-directory: ${{ env.API_DIR }}
+        run: node run.mjs prod
+
+      - name: Keep the Bruno report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bruno-report-prod-smoke
+          path: ${{ env.API_DIR }}/results/
+          if-no-files-found: ignore
+          retention-days: 30

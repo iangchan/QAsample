@@ -40,7 +40,10 @@ request:
         // Requests with bearer auth use {{<user>Token}}. Each test user signs in once per run, from
         // this script rather than as a request of its own, so tokens never appear in a report.
         // Sign-in is rate limited per client IP (AUTH-06), which this stays well under.
-        if (req.getAuthMode() === 'bearer' && !bru.getVar('tokensReady')) {
+        // Without a seed password, sign nobody in: that's prod's smoke run, whose requests need no
+        // token, though Bruno counts a literal "Authorization: Bearer ..." header (malformed-token)
+        // as bearer auth. run.mjs won't start any other environment without the password.
+        if (req.getAuthMode() === 'bearer' && !bru.getVar('tokensReady') && bru.getEnvVar('seedPassword')) {
           const users = {
             viewer: 'viewer1',
             author: 'author1',
