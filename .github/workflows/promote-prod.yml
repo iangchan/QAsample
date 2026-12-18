@@ -186,3 +186,6 @@ jobs:
       environment: prod
       digest: ${{ needs.resolve.outputs.digest }}
       reason: ${{ needs.resolve.outputs.reason }}
+    # Only for the release tag (DEP-09): GITHUB_TOKEN can't tag commits that change workflows.
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

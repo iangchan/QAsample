@@ -182,6 +182,8 @@ Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): si
 git diff qa-0.2.16 qa-0.2.18
 ```
 
+The tags are made by a small GitHub App with write access to this repository's contents and workflows, because GitHub won't let a workflow's own token tag a commit that changes a workflow file. A tag is a bookmark, not a gate: if tagging fails, the run warns and the tests still start. The app's client ID is the repository variable `RELEASE_APP_CLIENT_ID`, and its private key the repository secret `RELEASE_APP_PRIVATE_KEY`.
+
 ## End-to-end tests
 
 UI tests use Playwright TypeScript in [`tests/ContractDemo.E2E/`](tests/ContractDemo.E2E) ([ADR 0018](docs/adr/0018-playwright-typescript.md)). With Node.js 22:
