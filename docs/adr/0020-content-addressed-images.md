@@ -25,7 +25,7 @@ Every stand-in has its own edge cases, and each fix only moved the gap somewhere
 Option 4.
 
 - **Content key:** a SHA-256 of `git ls-tree HEAD` over the image inputs, which lists the git object IDs of exactly the files the Dockerfile copies (`scripts/ci/image-inputs.sh`, now the one list of inputs). It changes only when the app's inputs change, and it is the same on every machine and in every run.
-- **Tagging:** a published image is tagged `content-<key>` as well as with the commit SHA.
+- **Tagging:** a published image is tagged `content-<key>` as well as with the commit SHA (and, since spec 0.37, its version: DEP-09).
 - **Build rule:** CI builds the image when no `content-<key>` image exists in GHCR. This applies to pushes, pull requests and manual runs alike, so there is no base commit and no run-history lookup. If the registry lookup fails, CI builds anyway.
 - **Publishing:** manual runs on `main` publish like pushes; pull requests still never publish. A manual run that finds the image missing repairs the gap.
 - **Rebuilding on purpose:** a manual run of CI has a `force` input that builds even when the image exists. The new image replaces the old one under the content tag.

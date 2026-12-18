@@ -39,7 +39,7 @@ The QA test gate is a strong default, not an absolute block. Test results inform
 - Each environment moves when it should: dev on every merge, QA and prod when a person decides.
 - QA tests exactly what prod receives: the prod promotion deploys QA's running digest and checks that QA's tests passed for it.
 - Urgent fixes aren't held hostage by unrelated failing tests, but every bypass is deliberate and auditable. Prod's history shows how often the gate is overridden; frequent overrides would mean the suites are flaky or too strict, and need fixing rather than bypassing.
-- No environment has a branch, so "the code QA is running" is found through the build's commit: every image reports it at `/version`, each environment's deployment record holds it, and builds that reach QA or prod get `qa-<version>` and `prod-<version>` tags (spec DEP-09).
+- No environment has a branch, so "the code QA is running" is found through the build's commit: every image reports it at `/version`, each environment's deployment record holds it, and that record's git history is the environment's release history (spec DEP-09). (Builds that reached QA or prod were tagged `qa-<version>` and `prod-<version>` until spec 0.37; each image now gets one `v<version>` tag instead.)
 - Rollback is not a special procedure: it's the normal prod promotion with an older digest, through the same checks and steps.
 - Every deployment is recorded in GitHub's deployment history per environment, with its digest, so prod's previous digests are always available for rollback.
 - Rollback replaces the image, not the database. It's only safe because migrations are backward compatible (DB-03). A release whose migration can't support the previous version must not be rolled back by image alone.

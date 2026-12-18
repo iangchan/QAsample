@@ -221,6 +221,7 @@ jobs:
       packages: write # push to GHCR (main only)
     outputs:
       digest: ${{ steps.push.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
     env:
       LOCAL_TAG: contractdemo:ci
       CONTENT_KEY: ${{ needs.changes.outputs.key }}
@@ -303,8 +304,9 @@ jobs:
 
       # Same Dockerfile, build args and layer cache as the scanned image, so this reuses
       # the cached layers rather than rebuilding. Tagged with the commit SHA (the dev deploy
-      # finds the run's image by it) and the content key (the next runs check for it, ADR
-      # 0020). Environments deploy by digest (ADR 0004), never by tag.
+      # finds the run's image by it), the content key (the next runs check for it, ADR 0020)
+      # and the version (DEP-09), so people can find a build by the version /version reports.
+      # Environments deploy by digest (ADR 0004), never by tag.
       - name: Publish image
         id: push
         if: ${{ env.PUBLISH == 'true' }}
@@ -315,6 +317,7 @@ jobs:
           tags: |
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
             ${{ env.IMAGE_NAME }}:content-${{ env.CONTENT_KEY }}
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
           build-args: *build-args
           labels: *labels
           cache-from: type=gha
@@ -336,9 +339,60 @@ jobs:
             echo "| Commit | \`$GITHUB_SHA\` |"
             echo "| Content key | \`$CONTENT_KEY\` |"
             if [ "$PUBLISH" = "true" ]; then
-              echo "| Image | \`$IMAGE_NAME:$GITHUB_SHA\` |"
+              echo "| Image | \`$IMAGE_NAME:$VERSION\` |"
               echo "| Digest | \`$DIGEST\` |"
             else
               echo "| Published | No (pull request) |"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # DEP-09: a git tag v<version> on the commit each published image was built from, so
+  # `git checkout v0.2.17` gives the source of the image that reports 0.2.17. One tag per
+  # image, made here rather than at each promotion; what each environment runs is in its
+  # deployment record, whose git history is the release history (scripts/release-history.sh).
+  #
+  # A separate job, so the image job never gets write access to the repo. Made with
+  # GITHUB_TOKEN, which GitHub refuses (403) for a commit that changes a workflow file once
+  # that commit is no longer a branch head. A tag is a label, not a gate, so if it fails the
+  # job warns and says how to add it by hand. CI ignores tag pushes, so the tag starts nothing.
+  tag:
+    name: Tag the version
+    needs: image
+    if: ${{ needs.image.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the tag
+    steps:
+      - name: Tag the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.image.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          not_tagged() {
+            echo "::warning::$TAG wasn't created: $1 The image is published either way."
+            {
+              echo "### $TAG wasn't created"
+              echo ""
+              echo "$1 To add it by hand:"
+              echo ""
+              echo "\`gh api repos/$GITHUB_REPOSITORY/git/refs -f ref=refs/tags/$TAG -f sha=$COMMIT\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" \
+              --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha"); then
+            not_tagged "Couldn't check for an existing $TAG."
+          fi
+          if [ -z "$existing" ]; then
+            if ! gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" > /dev/null; then
+              not_tagged "GitHub refused to create it."
+            fi
+            echo "Tagged ${COMMIT:0:7} as $TAG."
+          elif [ "$existing" = "$COMMIT" ]; then
+            echo "$TAG already marks ${COMMIT:0:7}."
+          else
+            echo "::warning::$TAG already exists on ${existing:0:7}, not ${COMMIT:0:7}. Left as it is."
+          fi

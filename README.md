@@ -21,7 +21,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
-| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are live (one shared Terraform module). The first release, 0.2.16, went dev → QA → prod through the test gate with no override, and builds that reach QA or prod are tagged (`qa-0.2.16`, `prod-0.2.16`). Still to come: prod smoke tests, the scheduled daily job, and prod's demo data with its nightly restore |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are live (one shared Terraform module). The first release, 0.2.16, went dev → QA → prod through the test gate with no override, each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Still to come: prod smoke tests, the scheduled daily job, and prod's demo data with its nightly restore |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (634 tests in Chromium, Firefox and WebKit) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (124 requests, including security) run first in the same run, so the prod gate needs both. Still to come: the Bruno smoke run on prod |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy and CodeQL scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
@@ -176,13 +176,13 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, then the Playwright suite, against QA as `Tests on qa: <digest>` |
 | 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand** | Deploys the build QA is running, only if step 4 passed for that digest (or with a recorded override) |
 
-Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, and record the deployment in the E2E tests' environment file. Builds that reach QA or prod are tagged `qa-<version>` and `prod-<version>`, so any released build can be checked out or compared:
+Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, and record the deployment in the E2E tests' environment file. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
 
 ```bash
-git diff qa-0.2.16 qa-0.2.18
+scripts/release-history.sh prod     # every build deployed to prod, newest first
 ```
 
-The tags are made by a small GitHub App with write access to this repository's contents and workflows, because GitHub won't let a workflow's own token tag a commit that changes a workflow file. A tag is a bookmark, not a gate: if tagging fails, the run warns and the tests still start. The app's client ID is the repository variable `RELEASE_APP_CLIENT_ID`, and its private key the repository secret `RELEASE_APP_PRIVATE_KEY`.
+The git tag is a label, not a gate: GitHub won't let a workflow's own token tag a commit that changes a workflow file once it's no longer the newest commit, so in that case CI warns and shows the command to add the tag by hand.
 
 ## End-to-end tests
 

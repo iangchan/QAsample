@@ -99,9 +99,6 @@ jobs:
       environment: qa
       digest: ${{ needs.resolve.outputs.digest }}
       reason: ${{ needs.resolve.outputs.reason }}
-    # Only for the release tag (DEP-09): GITHUB_TOKEN can't tag commits that change workflows.
-    secrets:
-      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # QA's tests run as their own workflow run, not as a job here: Promote to prod finds them by
   # the run name "Tests on qa: <digest>" (DEP-03). Starts after the deploy has been verified and

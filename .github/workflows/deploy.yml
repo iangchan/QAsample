@@ -8,8 +8,8 @@
 #   4. verify /version reports the image's commit, Azure reports the revision answering it
 #      runs the deployed digest, and /health/ready returns 200
 #   5. record what was deployed in the E2E tests' environments/<env>.json and commit it
-#      (DEP-08, ADR 0019), so the tests know which build to expect, and tag the image's
-#      commit for QA and prod releases (qa-<version>, prod-<version>; DEP-09)
+#      (DEP-08, ADR 0019), so the tests know which build to expect. The file's git history
+#      is each environment's release history (DEP-09; scripts/release-history.sh)
 #
 # Each environment's settings come from variables on its GitHub Environment (Settings ->
 # Environments), which Terraform prints as the github_environment_variables output.
@@ -31,10 +31,6 @@ on:
         description: Why this deployment happened, for the deployment record.
         type: string
         required: true
-    secrets:
-      RELEASE_APP_PRIVATE_KEY:
-        description: Private key of the release GitHub App, for tagging QA and prod releases.
-        required: false
 
 permissions:
   contents: read
@@ -242,6 +238,8 @@ jobs:
   # Write what was deployed into the E2E tests' environment file and commit it to main
   # (DEP-08, ADR 0019). The tests compare the app against this record, never against what
   # the app reports about itself, so a deploy that didn't take effect fails the tests.
+  # One commit per deployment, so the file's history is the environment's release history
+  # (DEP-09): no per-environment git tags.
   #
   # A separate job so that only this job, which runs no deploy tooling, can write to the repo.
   # Pushes made with GITHUB_TOKEN don't start other workflows, so this commit can't trigger
@@ -308,66 +306,3 @@ jobs:
           done
           echo "::error::Couldn't push the deployment record after 3 attempts."
           exit 1
-
-      # A release tag on the image's commit for each build that reaches QA or prod, e.g.
-      # qa-0.2.16 and prod-0.2.16 (DEP-09), so `git checkout prod-0.2.16` or a diff between two
-      # QA builds works directly. Tags never move: redeploying a version keeps its tag. Dev isn't
-      # tagged, because every image goes there. Created through the API, which needs only the
-      # commit's SHA, not its history in this shallow checkout.
-      #
-      # GITHUB_TOKEN can't tag a commit that changes a workflow file: GitHub refuses it with a
-      # 403 unless the token has the workflows permission, which GITHUB_TOKEN never gets.
-      # So the tag is made with a one-hour token from the repo's release GitHub
-      # App, which has only Contents and Workflows write on this repository. CI ignores tag
-      # pushes, so the tag starts no workflow.
-      #
-      # The tag is a bookmark, not a gate: the prod gate checks test runs by digest. So if
-      # tagging fails, the job warns and the tests still start; the summary says how to add it.
-      - name: Get a token that can tag workflow changes
-        id: app-token
-        if: ${{ (inputs.environment == 'qa' || inputs.environment == 'prod') && vars.RELEASE_APP_CLIENT_ID != '' }}
-        continue-on-error: true
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-workflows: write
-
-      - name: Tag the release
-        if: ${{ inputs.environment == 'qa' || inputs.environment == 'prod' }}
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          TAG: ${{ inputs.environment }}-${{ needs.deploy.outputs.version }}
-          COMMIT: ${{ needs.deploy.outputs.commit }}
-        run: |
-          not_tagged() {
-            echo "::warning::$TAG wasn't created: $1 The deploy and tests aren't affected."
-            {
-              echo "### $TAG wasn't created"
-              echo ""
-              echo "$1 To add it by hand:"
-              echo ""
-              echo "\`gh api repos/$GITHUB_REPOSITORY/git/refs -f ref=refs/tags/$TAG -f sha=$COMMIT\`"
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          }
-
-          if [ -z "$GH_TOKEN" ]; then
-            not_tagged "No release app token (is RELEASE_APP_CLIENT_ID set, and RELEASE_APP_PRIVATE_KEY passed in?)."
-          fi
-
-          if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" \
-              --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha"); then
-            not_tagged "Couldn't check for an existing $TAG."
-          fi
-          if [ -z "$existing" ]; then
-            if ! gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT" > /dev/null; then
-              not_tagged "GitHub refused to create it."
-            fi
-            echo "Tagged ${COMMIT:0:7} as $TAG."
-          elif [ "$existing" = "$COMMIT" ]; then
-            echo "$TAG already marks ${COMMIT:0:7}."
-          else
-            echo "::warning::$TAG already exists on ${existing:0:7}, not ${COMMIT:0:7}. Left as it is."
-          fi
