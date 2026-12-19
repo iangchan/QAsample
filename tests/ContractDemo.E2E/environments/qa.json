@@ -3,10 +3,10 @@
   "baseURL": "https://ca-contractdemo-qa.ambitiousground-878873ec.centralus.azurecontainerapps.io",
   "appEnvironment": "qa",
   "deployment": {
-    "version": "0.2.19",
-    "commitSha": "8bcb9bddd0d94288a31d633126a6bd21a772ccf1",
-    "digest": "sha256:a6520f2510a1ca6f6fb718dd17c9a5ca10141c080c3406e7ef17cc8221605d0a",
-    "deployedAt": "2026-12-19T07:04:38Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50457492012"
+    "version": "0.2.21",
+    "commitSha": "6427764cf4ea4879bff5c481c150ee6d8ebf9adf",
+    "digest": "sha256:785e6980e4ee11cf8f22371d8c5683c395f6f154bf812172adcbe394a878593d",
+    "deployedAt": "2026-12-19T07:26:05Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50459501867"
   }
 }
