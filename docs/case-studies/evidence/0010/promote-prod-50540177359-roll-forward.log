@@ -1,0 +1,17 @@
+# Excerpt from https://github.com/iangchan/QAsample/actions/runs/50540177359 (Promote to prod,
+# 2026-12-19), the roll-forward from 0.2.18 back to 0.2.21: a normal promotion of what QA runs.
+# Step setup, script echoes and most output removed; every line below is verbatim.
+Find the digest and check the gate	Set up job	2026-12-19T21:10:53.0649909Z Complete job name: Find the digest and check the gate
+Find the digest and check the gate	Check QA's test results (the gate)	2026-12-19T21:11:04.9839700Z   SOURCE: what QA is running (commit 6427764)
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:22:51.3373758Z   reason: Promoted to prod: what QA is running (commit 6427764). QA's tests: success (https://github.com/iangchan/QAsample/actions/runs/50533545507)
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:22:51.3378058Z Complete job name: Deploy / Deploy to prod
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:23:07.9212988Z Migrations applied.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:24:11.8262579Z /version reports commit 6427764cf4ea4879bff5c481c150ee6d8ebf9adf.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:24:33.7250652Z Job caj-contractdemo-reset-prod runs ghcr.io/iangchan/contractdemo@sha256:785e6980e4ee11cf8f22371d8c5683c395f6f154bf812172adcbe394a878593d.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:24:52.5536707Z Job caj-contractdemo-daily-prod runs ghcr.io/iangchan/contractdemo@sha256:785e6980e4ee11cf8f22371d8c5683c395f6f154bf812172adcbe394a878593d.
+Deploy / Record the deployment in prod.json	UNKNOWN STEP	2026-12-19T21:24:59.8576578Z Complete job name: Deploy / Record the deployment in prod.json
+Smoke tests on prod (Bruno)	Set up job	2026-12-19T21:25:09.1818640Z Complete job name: Smoke tests on prod (Bruno)
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:25:27.9508289Z │ Status        │     ✓ PASS     │
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:25:27.9509238Z │ Requests      │ 14 (14 Passed) │
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:25:27.9510101Z │ Tests         │     28/28      │
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:25:27.9510940Z │ Assertions    │     17/17      │

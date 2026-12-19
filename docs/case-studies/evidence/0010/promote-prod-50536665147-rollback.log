@@ -1,0 +1,22 @@
+# Excerpt from https://github.com/iangchan/QAsample/actions/runs/50536665147 (Promote to prod,
+# 2026-12-19), the rollback from 0.2.21 to 0.2.18. Step setup, script echoes and most output
+# removed; every line below is verbatim.
+Find the digest and check the gate	Set up job	2026-12-19T20:35:29.5867290Z Complete job name: Find the digest and check the gate
+Find the digest and check the gate	Check QA's test results (the gate)	2026-12-19T20:35:31.5139173Z   SOURCE: rollback to a build prod ran before (recorded in 0c78bff)
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T20:58:09.4611527Z   reason: Promoted to prod: rollback to a build prod ran before (recorded in 0c78bff). QA's tests: not checked: rollback
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T20:58:09.4613363Z Complete job name: Deploy / Deploy to prod
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T20:58:41.0702464Z mssql: Database 'sqldb-contractdemo-prod' on server 'sql-contractdemo-prod-centralus-07cl.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{04990F51-5230-42C3-8270-ECA858FFCEC8}'. (40613)
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T20:58:41.0705475Z mssql: Database 'sqldb-contractdemo-prod' on server 'sql-contractdemo-prod-centralus-07cl.database.windows.net' is not currently available.  Please retry the connection later.  If the problem persists, contact customer support, and provide them the session tracing ID of '{04990F51-5230-42C3-8270-ECA858FFCEC8}'. (40613)
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T20:58:41.0735147Z ##[warning]Attempt 1 failed (see the error above: often the database resuming). Retrying in 30 seconds.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T20:59:12.3471063Z Migrations applied.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:00:14.2820740Z /version reports commit 34670c4008deb19f9a82b7c3317da095b7c0b7a9.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:00:35.5602216Z Job caj-contractdemo-reset-prod runs ghcr.io/iangchan/contractdemo@sha256:e2dcc41d929d4f5c359c3da5f83a0fa04f192ab86fc4e77d247b033a95852d48.
+Deploy / Deploy to prod	UNKNOWN STEP	2026-12-19T21:00:53.8321772Z Job caj-contractdemo-daily-prod runs ghcr.io/iangchan/contractdemo@sha256:e2dcc41d929d4f5c359c3da5f83a0fa04f192ab86fc4e77d247b033a95852d48.
+Deploy / Record the deployment in prod.json	UNKNOWN STEP	2026-12-19T21:01:00.6967087Z Complete job name: Deploy / Record the deployment in prod.json
+Smoke tests on prod (Bruno)	Set up job	2026-12-19T21:01:11.9098470Z Complete job name: Smoke tests on prod (Bruno)
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:01:29.0398476Z smoke/version (200 OK) - 172 ms
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:01:29.1169784Z    ✓ res.body.commitSha: isNotEmpty
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:01:31.7730169Z │ Status        │     ✓ PASS     │
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:01:31.7730934Z │ Requests      │ 14 (14 Passed) │
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:01:31.7731586Z │ Tests         │     28/28      │
+Smoke tests on prod (Bruno)	Run the smoke tests (Bruno)	2026-12-19T21:01:31.7732210Z │ Assertions    │     17/17      │

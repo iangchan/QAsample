@@ -1,0 +1,7 @@
+# Excerpt from https://github.com/iangchan/QAsample/actions/runs/50536595224 (Promote to prod,
+# 2026-12-19), the guard-rail check: a rollback asking for 0.2.19, which passed QA but never ran
+# in prod. Step setup and script echoes removed; every line below is verbatim.
+Find the digest and check the gate	Set up job	2026-12-19T20:34:47.6860700Z Complete job name: Find the digest and check the gate
+Find the digest and check the gate	Resolve the digest	2026-12-19T20:34:49.2868123Z   INPUT_DIGEST: sha256:a6520f2510a1ca6f6fb718dd17c9a5ca10141c080c3406e7ef17cc8221605d0a
+Find the digest and check the gate	Resolve the digest	2026-12-19T20:34:49.3000408Z ##[error]sha256:a6520f2510a1ca6f6fb718dd17c9a5ca10141c080c3406e7ef17cc8221605d0a has never run in prod, so it can't be a rollback target. To ship a new build, promote it through QA.
+Find the digest and check the gate	Resolve the digest	2026-12-19T20:34:49.3011014Z ##[error]Process completed with exit code 1.

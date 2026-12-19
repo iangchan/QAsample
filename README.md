@@ -160,6 +160,8 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 > On 2026-12-13 a dev deploy failed at its migration step because GitHub ran the job on an AWS-hosted runner, where the Azure SDK's default sign-in chain stops at AWS's metadata service. Dev stayed on the last good version, and the step now names the identity it signs in with. See [case study 0003](docs/case-studies/0003-deploy-failed-on-aws-hosted-runner.md).
 >
 > On 2026-12-15 the first promotion to prod tested the pipeline's own guardrail: the build had deployed cleanly to QA but had no QA test run, and the gate refused it as specified, before any Azure sign-in. Prod takes only builds with a passing QA test run for their exact digest, or an override with a written, recorded reason. See [case study 0007](docs/case-studies/0007-prod-gate-blocked-untested-build.md).
+>
+> On 2026-12-19 a planned drill rolled prod back to the previous build and forward again. Once approved, the rollback was verified and smoke-tested in 3½ minutes, with no change to the database. A "rollback" to a build that had passed QA but never run in prod was refused, so rollback can't be used to skip the test gate. See [case study 0010](docs/case-studies/0010-prod-rollback-drill.md).
 
 The smoke check also runs locally. Build an image, then pass it the commit and version you built it with:
 

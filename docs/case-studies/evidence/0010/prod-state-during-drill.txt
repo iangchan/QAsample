@@ -1,0 +1,79 @@
+# Prod's state during the rollback drill, 2026-12-19 (UTC). Commands and output verbatim.
+
+## Before the drill (20:33:39)
+$ curl -s https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io/version
+{"version":"0.2.21","commitSha":"6427764cf4ea4879bff5c481c150ee6d8ebf9adf","environment":"prod","revision":"ca-contractdemo-prod--0000005","buildTime":"2026-12-19T07:07:43Z","ciRunNumber":"49"}
+/health/ready: 200
+
+## Timeline
+20:33:39  prod on 0.2.21, healthy
+20:34:43  guard rail: rollback asking for 0.2.19 (never ran in prod) started, run 50536595224
+20:34:49  refused in "Resolve the digest"; deploy and smoke skipped, no approval requested
+20:35:21  rollback to 0.2.18 started, run 50536665147
+20:35:34  digest found in prod's history, test gate skipped (rollback)
+20:35:50  deploy job waiting for the prod reviewer
+20:58:08  approved; deploy job starts (22 min 34 s after the gate job finished)
+20:58:41  migrations: database asleep (40613), retried after 30 s
+20:59:12  migrations applied (nothing new: schema unchanged)
+21:00:14  /version reports 34670c4 (0.2.18)
+21:00:53  both scheduled jobs moved to the 0.2.18 image
+21:01:02  prod.json records 0.2.18
+21:01:36  smoke tests passed (14 requests, 28 tests, 17 assertions)
+          Approval to green: 3 min 28 s. Start to green: 26 min 15 s.
+21:10:48  roll-forward started (no digest: promote what QA runs), run 50540177359
+21:11:09  gate passed: QA's tests succeeded for 0.2.21 (run 50533545507); waiting for the reviewer
+21:22:48  approved; deploy job starts (database awake, no retry)
+21:24:11  /version reports 6427764 (0.2.21), revision ca-contractdemo-prod--0000007
+21:24:52  both scheduled jobs moved back to the 0.2.21 image
+21:25:01  prod.json records 0.2.21 (commit fe3970b)
+21:25:32  smoke tests passed (14 requests, 28 tests, 17 assertions)
+          Approval to green: 2 min 44 s.
+
+## Approval recorded by GitHub
+$ gh api repos/iangchan/QAsample/actions/runs/50536665147/approvals
+{"comment":"","environments":["prod"],"state":"approved","user":"iangchan"}
+
+## After the rollback
+$ curl -s https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io/version
+{"version":"0.2.18","commitSha":"34670c4008deb19f9a82b7c3317da095b7c0b7a9","environment":"prod","revision":"ca-contractdemo-prod--0000006","buildTime":"2026-12-18T14:41:54Z","ciRunNumber":"43"}
+
+$ cat tests/ContractDemo.E2E/environments/prod.json   (main, commit 7ce5a76)
+{
+  "name": "prod",
+  "baseURL": "https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io",
+  "appEnvironment": "prod",
+  "deployment": {
+    "version": "0.2.18",
+    "commitSha": "34670c4008deb19f9a82b7c3317da095b7c0b7a9",
+    "digest": "sha256:e2dcc41d929d4f5c359c3da5f83a0fa04f192ab86fc4e77d247b033a95852d48",
+    "deployedAt": "2026-12-19T21:01:02Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50536665147"
+  }
+}
+
+$ scripts/release-history.sh prod
+2026-12-19T21:01:02Z  0.2.18   34670c4  e2dcc41d929d  https://github.com/iangchan/QAsample/actions/runs/50536665147
+2026-12-19T17:53:28Z  0.2.21   6427764  785e6980e4ee  https://github.com/iangchan/QAsample/actions/runs/50517311997
+2026-12-19T01:10:33Z  0.2.18   34670c4  e2dcc41d929d  https://github.com/iangchan/QAsample/actions/runs/50423064879
+2026-12-18T23:19:38Z  0.2.18   34670c4  e2dcc41d929d  https://github.com/iangchan/QAsample/actions/runs/50408686980
+2026-12-18T16:45:11Z  0.2.17   dbbb610  5d0a73ef4bf1  https://github.com/iangchan/QAsample/actions/runs/50340984616
+2026-12-18T05:10:46Z  0.2.17   dbbb610  5d0a73ef4bf1  https://github.com/iangchan/QAsample/actions/runs/50229839177
+2026-12-16T00:35:20Z  0.2.16   cde5c78  0b5f8d019ed2  https://github.com/iangchan/QAsample/actions/runs/49684366938
+
+## After the roll-forward
+$ curl -s https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io/version
+{"version":"0.2.21","commitSha":"6427764cf4ea4879bff5c481c150ee6d8ebf9adf","environment":"prod","revision":"ca-contractdemo-prod--0000007","buildTime":"2026-12-19T07:07:43Z","ciRunNumber":"49"}
+
+$ gh api repos/iangchan/QAsample/actions/runs/50540177359/approvals
+{"comment":"","environments":["prod"],"state":"approved","user":"iangchan"}
+
+$ scripts/release-history.sh prod   (first three lines)
+2026-12-19T21:25:01Z  0.2.21   6427764  785e6980e4ee  https://github.com/iangchan/QAsample/actions/runs/50540177359
+2026-12-19T21:01:02Z  0.2.18   34670c4  e2dcc41d929d  https://github.com/iangchan/QAsample/actions/runs/50536665147
+2026-12-19T17:53:28Z  0.2.21   6427764  785e6980e4ee  https://github.com/iangchan/QAsample/actions/runs/50517311997
+
+## Things the records don't show
+- The record commit's message ("Record prod deployment: 0.2.18 (34670c4)") is the same as for a
+  normal promotion; only the run summary's Reason says "rollback".
+- GitHub's deployment entry for the rollback (id 8693460941) has sha a67b929, the commit the
+  workflow ran from, not 0.2.18's commit 34670c4.
