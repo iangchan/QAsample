@@ -4,6 +4,8 @@
 
 A contract lifecycle management app, built as the **system under test** for a QA automation and DevOps portfolio.
 
+**[Try the live demo](https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io)**: the sign-in page lists a demo account for each role and the shared password. The data is fictional and restored every Monday. The first visit after a quiet spell may take up to a minute while the free-tier database wakes up.
+
 The business rules were chosen to be worth testing:
 - a state machine with role-based transitions
 - separation of duties
@@ -21,8 +23,8 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | In progress (integration tests still to come) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
-| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | In progress: QA and prod are live (one shared Terraform module). The first release, 0.2.16, went dev → QA → prod through the test gate with no override, each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod demo data is built but not yet applied: prod lists its demo accounts on the sign-in page, scheduled jobs restore the demo data every Monday and run the daily job, and the deploy keeps them on the app's image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)) |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (634 tests in Chromium, Firefox and WebKit) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (124 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Still to come: blue/green deploys |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (634 tests in Chromium, Firefox and WebKit) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (126 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy, CodeQL and gitleaks scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
 
 ## Tech stack
@@ -248,7 +250,7 @@ TEST_ENV=dev npm run test:isolated
 
 ## API tests
 
-The REST API has its own suite: a [Bruno](https://www.usebruno.com) collection in YAML in [`tests/api/`](tests/api), run with the Bruno CLI and independent of the Playwright project ([ADR 0011](docs/adr/0011-test-tooling.md)). Its 124 requests check the API's own contract: status codes and problem details on every error (API-01, API-02), `If-Match` concurrency, who may see and do what, every lifecycle transition and the ones that must be refused, approval thresholds and separation of duties, the audit trail, notifications, and that there is no admin API. A security folder sends SQL injection payloads through every text input that reaches the database and checks they're treated as plain text, and also covers mass assignment, unsigned tokens and the security headers. Each request is named for the requirement it checks. With Node.js 22:
+The REST API has its own suite: a [Bruno](https://www.usebruno.com) collection in YAML in [`tests/api/`](tests/api), run with the Bruno CLI and independent of the Playwright project ([ADR 0011](docs/adr/0011-test-tooling.md)). Its 126 requests check the API's own contract: status codes and problem details on every error (API-01, API-02), `If-Match` concurrency, who may see and do what, every lifecycle transition and the ones that must be refused, approval thresholds and separation of duties, the audit trail, notifications, and that there is no admin API. A security folder sends SQL injection payloads through every text input that reaches the database and checks they're treated as plain text, and also covers mass assignment, unsigned tokens and the security headers. Each request is named for the requirement it checks. With Node.js 22:
 
 ```bash
 cd tests/api
