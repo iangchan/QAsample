@@ -173,7 +173,7 @@ scripts/ci/smoke-check-image.sh contractdemo:local local 0.1.0-local
 
 ## Deployment
 
-The image CI built is the image every environment runs: it's promoted by digest, never rebuilt ([ADR 0004](docs/adr/0004-promote-one-image-digest.md), [ADR 0016](docs/adr/0016-separate-promotion-workflows.md), spec §10.6). A release goes through five workflows; the two promotions are the only steps a person starts, because they're the two release decisions:
+The image CI built is the image every environment runs: it's promoted by digest, never rebuilt ([ADR 0004](docs/adr/0004-promote-one-image-digest.md), [ADR 0016](docs/adr/0016-separate-promotion-workflows.md), spec §10.6). A release goes through five workflows; the two promotions are the only steps a person starts, because they're the two release decisions. A prod deploy also waits for a required reviewer's approval, given after the test gate passes (spec DEP-11):
 
 | # | Workflow | Starts | Does |
 |---|---|---|---|
@@ -181,7 +181,7 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 2 | [Deploy to dev](.github/workflows/deploy-dev.yml) | When CI publishes an image, or a revert brings back an earlier build | Migrates, deploys and verifies the image on dev |
 | 3 | [Promote to QA](.github/workflows/promote-qa.yml) | **By hand** | Deploys the build dev is running to QA, then starts step 4 |
 | 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, then the Playwright suite, against QA as `Tests on qa: <digest>` |
-| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand** | Deploys the build QA is running, only if step 4 passed for that digest (or with a recorded override), then runs the Bruno smoke tests against prod |
+| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it, then runs the Bruno smoke tests against prod |
 
 Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, move any scheduled jobs (prod only) to the same digest, and record the deployment in the E2E tests' environment file. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
 

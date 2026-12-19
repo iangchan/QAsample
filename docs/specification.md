@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.41 · **Last updated:** 2026-12-17
+> **Status:** Draft v0.42 · **Last updated:** 2026-12-19
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -595,7 +595,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   - `promote-qa.yml` is started manually and deploys the digest **dev is running**, then starts `test-environment.yml` against QA (DEP-10).
   - `promote-prod.yml` is started manually and deploys the digest **QA is running**.
 
-  A release from a push to prod: CI and the dev deploy run on their own, a person starts the QA promotion, QA's tests run on their own, and a person starts the prod promotion once they pass. The two manual steps are the two release decisions.
+  A release from a push to prod: CI and the dev deploy run on their own, a person starts the QA promotion, QA's tests run on their own, and a person starts the prod promotion once they pass, which a reviewer approves before it deploys (DEP-11). The manual steps are the release decisions.
 - **DEP-02** **What gets promoted:** the promotion workflow reads the digest from the source environment's deployment record (DEP-08), which is written only after that deploy passed verification. It then checks that the source's `/version` still reports the record's commit, and refuses to promote if not, so a stale record can't promote the wrong build. This needs no Azure sign-in, so promoting to QA never signs in as dev's deploy identity. A digest can also be passed explicitly (to deploy from a known build, or to roll back). Images are only ever deployed by `sha256` digest, never by tag.
 - **DEP-03** **Prod gate:** by default, `promote-prod.yml` refuses a digest unless QA's test suites (Bruno and Playwright) passed against that same digest. The suites run in `test-environment.yml` (DEP-10), whose runs are named `Tests on <env>: <digest>`; the latest finished run for the digest, started from `main`, decides. Cancelled and skipped runs are ignored, since they tested nothing; any other result than a pass (a failure, a timeout) blocks, and so does having no run. Runs from other branches don't count, so an edited copy of the test workflow can't vouch for a build. The tests inform the release decision; they don't replace it. A person can override the gate, for example to ship an urgent security or database fix while a known minor bug is still failing:
   - the override is an explicit workflow input (`override_test_gate`), never a default
@@ -626,6 +626,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   5. uploads Bruno's HTML and JUnit reports, and Playwright's HTML report and failure traces, as artifacts
 
   Prod isn't tested this way: the Playwright suite resets data through test hooks, which prod doesn't have (TH-01). Prod gets smoke tests instead (TH-02).
+- **DEP-11** **Prod approval** ([ADR 0016](adr/0016-separate-promotion-workflows.md), updated 2026-12-19): the `prod` GitHub Environment has a required reviewer, so the deploy job of `promote-prod.yml` waits until a reviewer approves it, and GitHub records who approved and when. GitHub can't limit who may start a workflow, so the reviewer list is what decides who can release to prod. The gate (DEP-03) runs before the job enters the environment: the approver sees QA's test result first, and a build the gate refuses never asks for approval. An override (DEP-03) and a rollback (DEP-06) need the same approval. Admin bypass is off, so the rule applies to repository admins too. Self-review is allowed, because on a one-person project whoever starts a promotion is the only possible approver. `qa` has no reviewer: its test job (DEP-10) runs in the `qa` environment, so a reviewer would also hold every QA test run.
 
 ---
 
@@ -706,3 +707,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.39 | 2026-12-17 | New CI-10: gitleaks scans the whole git history on every change. The first full scan (74 commits) found 7 matches, all public placeholders or a secret's name, now allowlisted by exact value; no real secret |
 | 0.40 | 2026-12-17 | Prod demo data ([ADR 0021](adr/0021-scheduled-jobs-run-the-app-image.md)). DM-01: the sign-in page lists one demo account per role and the shared password, in prod only (demo mode); demo accounts keep full permissions (open question 5 resolved). DM-03 and DB-11: the demo reset is weekly (Mondays 05:00 UTC), not nightly. JOB-01 and JOB-03: the daily job runs at 06:00 UTC as a scheduled Container Apps Job in prod only, using the app image in job mode (`--job daily`); dev and QA keep using the test hook. DEP-04 gains a step that moves the scheduled Jobs to the new image, and prod promotions end with the Bruno smoke tests |
 | 0.41 | 2026-12-18 | DB-05, AU-03, DM-03: the demo reset signs in as a separate maintenance identity, the only database user allowed to delete audit entries, so it can clear audit history while the app's identity keeps its DENY. The first reset in prod failed on that DENY, as AU-03 intends |
+| 0.42 | 2026-12-19 | New DEP-11: the `prod` GitHub Environment has a required reviewer, so every prod deploy, including overrides and rollbacks, waits for approval after the gate passes. Admin bypass is off; self-review is allowed (one-person project). `qa` has none, since its test runs share the environment. DEP-01 mentions the approval |

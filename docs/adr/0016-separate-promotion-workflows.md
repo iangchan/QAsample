@@ -1,7 +1,7 @@
 # 0016. Deploy with three separate workflows: dev on merge, QA and prod by manual promotion
 
 - **Status:** Accepted
-- **Date:** 2026-12-11
+- **Date:** 2026-12-11 (updated 2026-12-19: a required reviewer on prod)
 - **Related:** §10.1, §10.6 (DEP-01 to DEP-07), DB-02, DB-03, OPS-03. Replaces the deployment mechanism in [0004](0004-promote-one-image-digest.md); 0004's build-once, promote-the-digest decision still stands.
 
 ## Context
@@ -46,3 +46,11 @@ The QA test gate is a strong default, not an absolute block. Test results inform
 - Images that have run in prod must never be deleted from GHCR, or rollback to them becomes impossible (DEP-07).
 - Promotion depends on the source environment being healthy and reachable. If dev is broken, QA can still be deployed from a known digest by passing it explicitly.
 - Approval gates (GitHub Environment required reviewers) become optional: starting a promotion is already a deliberate act. They can be added to `prod` later if more people deploy.
+
+## Update (2026-12-19): a required reviewer on prod
+
+`prod` now has a required reviewer. GitHub can't limit who may start a particular workflow (anyone with write access can run any manual workflow), so the reviewer list is what decides who can release: anyone can start `promote-prod.yml`, but its deploy job waits until a reviewer approves, and GitHub records who approved and when. The gate job runs before the environment is entered, so the approver sees QA's test result first, and a build that fails the gate never asks for approval. Admin bypass is off, so the rule applies to repository admins too. Self-review is allowed: on a one-person project the person who starts a promotion is also its only possible approver.
+
+`qa` has no reviewer. Its test job (`test-environment.yml`) also runs in the `qa` environment for its secrets, so a reviewer there would hold every QA test run, including the automatic one after each promotion, and add a second approval to every QA release without adding judgment.
+
+The reviewer is set on the GitHub Environment by hand, like the environments' branch rules; GitHub configuration isn't in Terraform.
