@@ -164,6 +164,17 @@ jobs:
           --coverage-output-format cobertura
           --coverage-output coverage.cobertura.xml
 
+      # CI-11, NFR-07: shows coverage for every assembly in the job summary, and fails if Domain or
+      # Application drop below their floors (lines / branches). The floors sit a few points under
+      # the levels measured on 2026-12-19 (Domain 97.0 / 91.4, Application 82.8 / 75.5); raise
+      # them when coverage rises, never lower them to get a change through.
+      - name: Coverage summary and floors
+        run: >-
+          python3 -I scripts/ci/coverage.py
+          "${{ runner.temp }}/test-results/coverage.cobertura.xml"
+          ContractDemo.Domain=95/88
+          ContractDemo.Application=80/72
+
       - name: Upload test results and coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -573,6 +573,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
   - EF Core must report no model changes without a migration
   - all unit tests pass
   - TRX, JUnit and Cobertura coverage files are kept as artifacts
+  - unit-test coverage meets its floors (CI-11)
 - **CI-02** **Image smoke check:** the built image is started as Production with no database. `/health/live` must be 200, `/health/ready` 503, `/version` must report the commit and version being built, and every test-hook route must be 404 (TH-02).
 - **CI-03** **Image scan:** Trivy fails the build on any high or critical vulnerability (NFR-03). The full report is kept as an artifact.
 - **CI-04** **Publish:** on `main` only (pushes and manual runs, never pull requests), the image is pushed to GHCR tagged with the full commit SHA, its content key (`content-<key>`, CI-07) and its version (`<version>`, DEP-09), and the commit is tagged `v<version>`, with an SBOM and provenance attestation. The job outputs the image digest for the dev deployment (§10.6).
@@ -583,6 +584,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 
 - **CI-09** **Terraform checks:** on every change, `terraform fmt -check` must report no changes under `infra/`, and every root module (`bootstrap`, `envs/dev`, `envs/qa`, `envs/prod`) must pass `terraform validate`. Init runs with no backend and with the lock files read-only, so the job needs no Azure credentials and fails if a lock file is out of date. The envs use the shared module, so validating them checks it too. Plans and applies stay manual ([ADR 0003](adr/0003-use-terraform.md)).
 - **CI-10** **Secret scan:** on every change, gitleaks (pinned by version and checksum, ADR 0015) scans every commit in the repository's history, so a secret that was committed and later deleted is still found. `.gitleaks.toml` uses the default rules plus an allowlist of exact values that are public on purpose (the local test hooks key, the CI smoke check's placeholders, and the name of the Key Vault secret for the GHCR token); anything else fails the build. Findings are logged with their values redacted.
+- **CI-11** **Coverage floors** (NFR-07): after the unit tests, `scripts/ci/coverage.py` reads their Cobertura report, writes line and branch coverage for every assembly to the job summary, and fails the build if an assembly with a floor is below it or missing from the report. Floors are set for **Domain** (95% lines, 88% branches) and **Application** (80% lines, 72% branches), a few points under the levels measured on 2026-12-19 (Domain 97.0% / 91.4%, Application 82.8% / 75.5%), so a real drop fails without every small change having to add tests. Web and Infrastructure have no floor: they're mostly wiring and data access, covered by the API and UI suites, which this report doesn't measure. Coverage shows which code the unit tests ran, not whether they checked it, so the floors catch untested code creeping in and don't replace reviewing the tests. Floors are raised when coverage rises, and never lowered to get a change through.
 
 Integration tests (§2) are not in CI yet.
 
@@ -640,7 +642,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | **NFR-04** | WCAG 2.2 AA with zero axe-core serious/critical violations on all screens |
 | **NFR-05** | Latest Chromium, Firefox and WebKit |
 | **NFR-06** | No secrets in the repository. Runtime secrets come from Key Vault through managed identity |
-| **NFR-07** | Unit + integration test line coverage ≥ 80% for Domain and Application |
+| **NFR-07** | Unit + integration test line coverage ≥ 80% for Domain and Application, enforced in CI with higher floors where coverage is already higher (CI-11) |
 
 ---
 
@@ -707,4 +709,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.39 | 2026-12-17 | New CI-10: gitleaks scans the whole git history on every change. The first full scan (74 commits) found 7 matches, all public placeholders or a secret's name, now allowlisted by exact value; no real secret |
 | 0.40 | 2026-12-17 | Prod demo data ([ADR 0021](adr/0021-scheduled-jobs-run-the-app-image.md)). DM-01: the sign-in page lists one demo account per role and the shared password, in prod only (demo mode); demo accounts keep full permissions (open question 5 resolved). DM-03 and DB-11: the demo reset is weekly (Mondays 05:00 UTC), not nightly. JOB-01 and JOB-03: the daily job runs at 06:00 UTC as a scheduled Container Apps Job in prod only, using the app image in job mode (`--job daily`); dev and QA keep using the test hook. DEP-04 gains a step that moves the scheduled Jobs to the new image, and prod promotions end with the Bruno smoke tests |
 | 0.41 | 2026-12-18 | DB-05, AU-03, DM-03: the demo reset signs in as a separate maintenance identity, the only database user allowed to delete audit entries, so it can clear audit history while the app's identity keeps its DENY. The first reset in prod failed on that DENY, as AU-03 intends |
-| 0.42 | 2026-12-19 | New DEP-11: the `prod` GitHub Environment has a required reviewer, so every prod deploy, including overrides and rollbacks, waits for approval after the gate passes. Admin bypass is off; self-review is allowed (one-person project). `qa` has none, since its test runs share the environment. DEP-01 mentions the approval |
+| 0.42 | 2026-12-19 | New DEP-11: the `prod` GitHub Environment has a required reviewer, so every prod deploy, including overrides and rollbacks, waits for approval after the gate passes. Admin bypass is off; self-review is allowed (one-person project). `qa` has none, since its test runs share the environment. DEP-01 mentions the approval. New CI-11: CI shows unit-test coverage per assembly in the job summary and fails if Domain (95% lines, 88% branches) or Application (80%, 72%) drop below their floors, enforcing NFR-07 |
