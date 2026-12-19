@@ -15,7 +15,7 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0008](0008-no-admin-api.md) | Keep admin functions out of the REST API | Accepted | 2026-11-26 |
 | [0009](0009-injectable-clock-and-test-hooks.md) | Control time and test data through an injectable clock and test hooks | Accepted | 2026-11-26 |
 | [0010](0010-configuration-from-environment.md) | Configure the app from the environment and Key Vault only | Accepted | 2026-11-26 |
-| [0011](0011-test-tooling.md) | Choose a tool for each test layer | Accepted (UI tool replaced by [0018](0018-playwright-typescript.md)) | 2026-11-26 |
+| [0011](0011-test-tooling.md) | Choose a tool for each test layer | Accepted (UI tool replaced by [0018](0018-playwright-typescript.md); integration layer dropped by [0022](0022-no-integration-test-layer.md)) | 2026-11-26 |
 | [0012](0012-prometheus-and-grafana-cloud.md) | Expose Prometheus metrics and use Grafana Cloud for dashboards | Accepted | 2026-11-24 |
 | [0013](0013-chiseled-runtime-image.md) | Use a chiseled, non-root runtime image pinned by digest | Accepted (distribution replaced by [0017](0017-azure-linux-distroless-runtime.md)) | 2026-11-27 |
 | [0014](0014-ai-at-development-time-only.md) | Use AI at development time only | Accepted | 2026-11-24 |
@@ -26,5 +26,6 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0019](0019-record-deployments-in-environment-files.md) | Record each deployment in a committed environment file that the E2E tests read | Accepted | 2026-12-12 |
 | [0020](0020-content-addressed-images.md) | Decide whether to build an image by whether one exists for the app's content | Accepted | 2026-12-17 |
 | [0021](0021-scheduled-jobs-run-the-app-image.md) | Run prod's scheduled jobs from the app's own image, in job mode | Accepted | 2026-12-17 |
+| [0022](0022-no-integration-test-layer.md) | Don't build a separate integration-test layer for now | Accepted | 2026-12-19 |
 
 **Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.

@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.43 · **Last updated:** 2026-12-19
+> **Status:** Draft v0.44 · **Last updated:** 2026-12-19
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -53,10 +53,11 @@ Test layers:
 | Layer | Tool | Runs against | When |
 |---|---|---|---|
 | Unit | xUnit / NUnit (`UnitTests`) | Domain and Application, in memory | Every PR |
-| Integration | xUnit / NUnit + Testcontainers (`IntegrationTests`) | The API in-process, with a real SQL Server container | Every PR |
 | API functional | **Bruno CLI** (collection in `tests/api/`) | A deployed environment over HTTP | After deploy to dev; full run before the QA → prod gate |
 | UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/ContractDemo.E2E/`; [ADR 0018](adr/0018-playwright-typescript.md)). Expects the build recorded in its environment file (DEP-08) | A deployed environment through the browser | After deploy to QA |
 | Load | **Apache JMeter** (test plans in `tests/load/`) | QA | Before the prod gate |
+
+There is no separate integration-test layer ([ADR 0022](adr/0022-no-integration-test-layer.md)). One was planned (xUnit + Testcontainers, the API in-process against a SQL Server container), but the API and UI layers already exercise the real Azure SQL engine for the risks it was meant to cover. The two gaps left, the `CHECK` constraints (§5.3) and reference numbers under simultaneous creates (CT-01), each have a second safety net. ADR 0022 lists what would bring the layer back.
 
 The Bruno collection is plain-text YAML (Bruno's OpenCollection format, its default since v3.1) versioned with the code, with one environment file per environment. Each request is named for the requirement it checks (e.g. `LC-02 …`), and every folder creates the contracts it needs, so the collection never resets data or moves the clock and can share an environment with the Playwright suite. A collection-wide test checks API-02 on every error response. A security folder sends SQL injection payloads (tautologies, UNION, stacked queries, a time delay, LIKE wildcards) through every text input that reaches the database and checks the outcome: results contain the text literally, typed inputs reject it, nothing slows down or changes. It also checks mass assignment, unsigned (`alg: none`) tokens and OPS-07 headers. Secrets reach Bruno as overrides of secret environment variables, which Bruno masks in its reports, and tokens are fetched by a script rather than by a reported request, so no report contains a password, key or token. Requests tagged `smoke` change nothing and sign nobody in; they are all that runs against prod, after every prod promotion (DEP-04), including TH-02 and DM-01. The Bruno CLI writes JUnit and HTML results.
 
@@ -64,7 +65,7 @@ JMeter test plans (`.jmx`) are versioned in `tests/load/`. CI runs them in non-G
 
 Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 
-- **ARCH-01** Business rules live only in Domain/Application, and controllers stay thin. **Contract** use cases are shared by the MVC and API controllers, so Bruno and Playwright tests exercise identical rules. **Admin** use cases (user management, roles, global audit log) are wired only to MVC controllers (RB-08). Their rules still live in Application, so they're covered by unit, integration and Playwright tests, but not by Bruno.
+- **ARCH-01** Business rules live only in Domain/Application, and controllers stay thin. **Contract** use cases are shared by the MVC and API controllers, so Bruno and Playwright tests exercise identical rules. **Admin** use cases (user management, roles, global audit log) are wired only to MVC controllers (RB-08). Their rules still live in Application, so they're covered by unit and Playwright tests, but not by Bruno.
 - **ARCH-02** All "current time" comes from `IClock`. Nothing calls `DateTime.UtcNow` directly.
 - **ARCH-03** Every entity carries an `OrganizationId` from day one (single seeded organization in MVP) so multi-tenancy is an additive change.
 - **ARCH-04** Schema changes are EF Core migrations, applied by the deployment pipeline before traffic shifts.
@@ -163,7 +164,7 @@ Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 
 ### 5.1 Platform and conventions
 
-- **DB-01** **Engine:** Azure SQL Database (serverless, free offer) in Azure. Locally and in integration tests, a SQL Server 2022 Linux container. Each environment has its own database; nothing is shared between environments.
+- **DB-01** **Engine:** Azure SQL Database (serverless, free offer) in Azure. Locally, a SQL Server 2022 Linux container. Each environment has its own database; nothing is shared between environments.
 - **DB-02** **Schema management:** EF Core code-first migrations, committed to the repo. The image build generates an idempotent SQL script (`dotnet ef migrations script --idempotent`) and ships it inside the image as `/app/migrations.sql`, so every digest carries the schema changes it needs, including when it's promoted or rolled back long after CI ran. The deploy pipeline applies it before the Container App moves to the new image (ARCH-04, DEP-04). The app never migrates itself at startup in Azure.
 - **DB-03** **Backward-compatible migrations (expand/contract):** during a blue/green deploy, the old and new revisions run against the same database at the same time. A migration must therefore never break the previous release. Dropping or renaming a column happens in a later release, once no running code uses it. The same rule makes prod rollback safe: rolling back replaces the image but keeps the newer schema (DEP-06).
 - **DB-04** **Identical schema everywhere:** dev, QA and prod have the same schema, including tables only used by test hooks (`TestClock`). Only data and configuration differ (ARCH-05).
@@ -251,7 +252,7 @@ Indexes:
 - `(OrganizationId, UpdatedAt DESC)` for the default list sort
 - `(OrganizationId, CounterpartyName)` for the counterparty filter
 
-The database `CHECK` constraints duplicate the application's validation on purpose. If a bug lets bad data past the app, the database still rejects it, and integration tests can verify both layers.
+The database `CHECK` constraints duplicate the application's validation on purpose. If a bug lets bad data past the app, the database still rejects it. The app's validation is tested at every layer; the constraints themselves aren't tested, since only a test that bypasses the app could reach them ([ADR 0022](adr/0022-no-integration-test-layer.md)).
 
 **`Approvals`**
 
@@ -586,7 +587,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-10** **Secret scan:** on every change, gitleaks (pinned by version and checksum, ADR 0015) scans every commit in the repository's history, so a secret that was committed and later deleted is still found. `.gitleaks.toml` uses the default rules plus an allowlist of exact values that are public on purpose (the local test hooks key, the CI smoke check's placeholders, and the name of the Key Vault secret for the GHCR token); anything else fails the build. Findings are logged with their values redacted.
 - **CI-11** **Coverage floors** (NFR-07): after the unit tests, `scripts/ci/coverage.py` reads their Cobertura report, writes line and branch coverage for every assembly to the job summary, and fails the build if an assembly with a floor is below it or missing from the report. Floors are set for **Domain** (95% lines, 88% branches) and **Application** (80% lines, 72% branches), a few points under the levels measured on 2026-12-19 (Domain 97.0% / 91.4%, Application 82.8% / 75.5%), so a real drop fails without every small change having to add tests. Web and Infrastructure have no floor: they're mostly wiring and data access, covered by the API and UI suites, which this report doesn't measure. Coverage shows which code the unit tests ran, not whether they checked it, so the floors catch untested code creeping in and don't replace reviewing the tests. Floors are raised when coverage rises, and never lowered to get a change through.
 
-Integration tests (§2) are not in CI yet.
+There is no integration-test job: the layer isn't built ([ADR 0022](adr/0022-no-integration-test-layer.md), §2).
 
 ### 10.6 Deployment, promotion and rollback
 
@@ -642,7 +643,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | **NFR-04** | WCAG 2.2 AA with zero axe-core serious/critical violations on all screens |
 | **NFR-05** | Latest Chromium, Firefox and WebKit |
 | **NFR-06** | No secrets in the repository. Runtime secrets come from Key Vault through managed identity |
-| **NFR-07** | Unit + integration test line coverage ≥ 80% for Domain and Application, enforced in CI with higher floors where coverage is already higher (CI-11) |
+| **NFR-07** | Unit test line coverage ≥ 80% for Domain and Application, enforced in CI with higher floors where coverage is already higher (CI-11). Integration tests were dropped ([ADR 0022](adr/0022-no-integration-test-layer.md)); the API and UI suites cover Web and Infrastructure but don't feed this measure |
 
 ---
 
@@ -711,3 +712,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.41 | 2026-12-18 | DB-05, AU-03, DM-03: the demo reset signs in as a separate maintenance identity, the only database user allowed to delete audit entries, so it can clear audit history while the app's identity keeps its DENY. The first reset in prod failed on that DENY, as AU-03 intends |
 | 0.42 | 2026-12-19 | New DEP-11: the `prod` GitHub Environment has a required reviewer, so every prod deploy, including overrides and rollbacks, waits for approval after the gate passes. Admin bypass is off; self-review is allowed (one-person project). `qa` has none, since its test runs share the environment. DEP-01 mentions the approval. New CI-11: CI shows unit-test coverage per assembly in the job summary and fails if Domain (95% lines, 88% branches) or Application (80%, 72%) drop below their floors, enforcing NFR-07 |
 | 0.43 | 2026-12-19 | §9.2: Playwright tests for the Swagger UI page (renders with no policy violations or script errors, documents exactly this table's operations and no test hooks, "Try it out" works). Added after the Swashbuckle 11 upgrade, which nothing tested |
+| 0.44 | 2026-12-19 | ADR 0022: no separate integration-test layer. §2 drops the Integration row and says why; ARCH-01, DB-01, §5.3, §10.5 and NFR-07 no longer mention integration tests. NFR-07's coverage is unit tests only. The `CHECK` constraints and simultaneous reference numbers (CT-01) are recorded as untested |

@@ -1,6 +1,6 @@
 # 0011. Choose a tool for each test layer
 
-- **Status:** Accepted. The UI end-to-end choice is replaced by [0018](0018-playwright-typescript.md): Playwright TypeScript instead of Playwright for .NET.
+- **Status:** Accepted. The UI end-to-end choice is replaced by [0018](0018-playwright-typescript.md): Playwright TypeScript instead of Playwright for .NET. The integration layer was never built, and [0022](0022-no-integration-test-layer.md) drops it.
 - **Date:** 2026-11-26 (unit test runner confirmed 2026-11-27)
 - **Related:** §2 (test layers), §11 (NFRs)
 

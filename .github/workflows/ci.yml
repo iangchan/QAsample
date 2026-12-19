@@ -13,8 +13,8 @@
 # separately, so a rebuild of the same commit can still be told apart (OPS-03).
 #
 # The Terraform job (CI-09) checks formatting and validates every root module, with no
-# Azure credentials. The secrets job (CI-10) runs gitleaks over the whole git history. Integration tests (spec §2, Testcontainers + SQL Server) are not part
-# of this pipeline yet.
+# Azure credentials. The secrets job (CI-10) runs gitleaks over the whole git history. There is
+# no integration-test job: that layer was dropped (ADR 0022).
 #
 # Third-party actions are pinned to full commit SHAs, with the release tag in a comment.
 # Dependabot (.github/dependabot.yml) keeps them current. Trivy runs from its container

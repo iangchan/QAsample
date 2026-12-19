@@ -26,7 +26,7 @@ When a database's monthly allowance runs out:
 ## Consequences
 
 - The database costs $0 within the allowance, and dev, QA and prod have identical schemas (DB-04).
-- Integration tests run against the real engine, not an in-memory substitute.
+- Integration tests run against the real engine, not an in-memory substitute. (That layer was never built: [0022](0022-no-integration-test-layer.md). The API and UI tests run against the real Azure SQL engine instead.)
 - **Auto-pause:** after a period of inactivity the database pauses and takes time to resume. The app retries the connection for up to 90 seconds at startup, and `/health/ready` returns 503 until the database is reachable (OPS-06).
 - About 28 hours of active compute per database per month. A heavy load test can use a noticeable share, so load tests run against QA only, and not on every commit.
 - Revisit if the allowance runs out regularly. Upgrading to paid serverless is a configuration change, not a migration.

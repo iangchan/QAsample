@@ -17,7 +17,6 @@
 ## Testing
 
 - [ ] Unit tests added or updated
-- [ ] Integration tests added or updated
 - [ ] API (Bruno) or UI (Playwright) tests added or updated
 - [ ] Tests reviewed for missing categories, not just failures: validation, security (injection, mass assignment, headers), accessibility, concurrency (case studies 0006, 0008)
 - [ ] Ran locally with `docker compose`

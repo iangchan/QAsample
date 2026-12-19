@@ -15,5 +15,5 @@ Admin functions are available **only through the web UI**. The REST API has no a
 ## Consequences
 
 - A stolen or leaked API token can't be used to grant roles or deactivate users.
-- The admin rules still live in the Application layer, so unit, integration and Playwright tests cover them. Bruno doesn't.
+- The admin rules still live in the Application layer, so unit and Playwright tests cover them. Bruno doesn't. (Integration tests were planned here too; [0022](0022-no-integration-test-layer.md) dropped them.)
 - A test asserts that admin-style API paths return 404 (API-04), so the boundary can't regress silently.
