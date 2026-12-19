@@ -3,10 +3,10 @@
   "baseURL": "https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io",
   "appEnvironment": "prod",
   "deployment": {
-    "version": "0.2.21",
-    "commitSha": "6427764cf4ea4879bff5c481c150ee6d8ebf9adf",
-    "digest": "sha256:785e6980e4ee11cf8f22371d8c5683c395f6f154bf812172adcbe394a878593d",
-    "deployedAt": "2026-12-19T17:53:28Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50517311997"
+    "version": "0.2.18",
+    "commitSha": "34670c4008deb19f9a82b7c3317da095b7c0b7a9",
+    "digest": "sha256:e2dcc41d929d4f5c359c3da5f83a0fa04f192ab86fc4e77d247b033a95852d48",
+    "deployedAt": "2026-12-19T21:01:02Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50536665147"
   }
 }
