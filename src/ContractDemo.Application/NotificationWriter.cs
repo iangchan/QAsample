@@ -18,12 +18,11 @@ public sealed class NotificationWriter(INotificationRepository notifications, IU
     public async Task NotifyRoleAsync(Contract contract, string role, string type, string message, IEnumerable<string?> exclude, CancellationToken ct)
     {
         var excluded = exclude.Where(e => e is not null).ToHashSet(StringComparer.Ordinal);
-        foreach (var userId in await users.ActiveUserIdsInRoleAsync(contract.OrganizationId, role, ct))
+        var recipients = (await users.ActiveUserIdsInRoleAsync(contract.OrganizationId, role, ct))
+            .Where(userId => !excluded.Contains(userId));
+        foreach (var userId in recipients)
         {
-            if (!excluded.Contains(userId))
-            {
-                NotifyUser(userId, contract, type, message);
-            }
+            NotifyUser(userId, contract, type, message);
         }
     }
 }

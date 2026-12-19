@@ -157,7 +157,7 @@ else
                     @foreach (var col in sortable)
                     {
                         var active = f.Sort == col.Sort;
-                        var desc = active && (f.Desc ?? false) == false;
+                        var desc = active && !(f.Desc ?? false);
                         <th scope="col" class="@(col.Right ? "text-end" : "")" aria-sort="@(active ? ((f.Desc ?? false) ? "descending" : "ascending") : "none")">
                             <a asp-action="Index" asp-all-route-data="f.RouteValues(page: 1, sort: col.Sort, desc: desc)" data-testid="sort-@col.Sort.ToString().ToLowerInvariant()">@col.Label</a>
                         </th>

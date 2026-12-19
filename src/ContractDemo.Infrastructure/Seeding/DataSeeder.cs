@@ -106,19 +106,23 @@ public sealed class DataSeeder(
     public async Task SeedScenarioAsync(string scenario, CancellationToken ct)
     {
         await LoadUserIdsAsync(ct);
+        // Logs the matched constant, never the caller's text, so nothing from the request reaches the log.
+        string seeded;
         switch (scenario)
         {
             case "expiring-contracts":
                 await SeedExpiringAsync(ct);
+                seeded = "expiring-contracts";
                 break;
             case "large-dataset":
                 await SeedLargeDatasetAsync(5000, ct);
+                seeded = "large-dataset";
                 break;
             default:
                 throw new NotFoundException($"Unknown scenario '{scenario}'.");
         }
 
-        logger.LogInformation("Seeded scenario {Scenario}", scenario);
+        logger.LogInformation("Seeded scenario {Scenario}", seeded);
     }
 
     private async Task SeedUsersAsync()
