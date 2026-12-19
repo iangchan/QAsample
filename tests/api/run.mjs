@@ -52,6 +52,21 @@ if (needsSecrets && !secrets.seedPassword) {
   process.exit(2);
 }
 
+// Deployed environments: the address comes from the deployment record the deploy commits
+// (DEP-08), the same file the Playwright suite reads, so a rebuilt environment with a new address
+// needs no edit here. The baseUrl in environments/<env>.yml is only for opening the collection in
+// the Bruno app. The local stack has no record and keeps its fixed address.
+let baseUrl = '';
+if (env !== 'local') {
+  const recordFile = path.resolve(here, '..', 'ContractDemo.E2E', 'environments', `${env}.json`);
+  baseUrl = existsSync(recordFile) ? JSON.parse(readFileSync(recordFile, 'utf8')).baseURL ?? '' : '';
+  if (!baseUrl) {
+    console.error(`No baseURL in ${path.relative(process.cwd(), recordFile)}. Has ${env} been deployed?`);
+    process.exit(2);
+  }
+  console.log(`Testing ${env} at ${baseUrl} (from its deployment record).`);
+}
+
 const resultsDir = path.join(here, 'results');
 mkdirSync(resultsDir, { recursive: true });
 
@@ -65,6 +80,9 @@ const args = [
   '--reporter-skip-headers', 'Authorization',
   '--reporter-skip-headers', 'X-Test-Key',
 ];
+if (baseUrl) {
+  args.push('--env-var', `baseUrl=${baseUrl}`);
+}
 if (needsSecrets) {
   args.push('--env-var', `seedPassword=${secrets.seedPassword}`);
   if (secrets.testHooksKey) {
