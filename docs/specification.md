@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.42 · **Last updated:** 2026-12-19
+> **Status:** Draft v0.43 · **Last updated:** 2026-12-19
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -454,7 +454,7 @@ stateDiagram-v2
 
 ### 9.2 REST API (`/api/v1`)
 
-Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committed to the repo as `docs/openapi.json` on each release.
+Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committed to the repo as `docs/openapi.json` on each release. The Playwright suite checks the Swagger UI page wherever it runs: it renders with no content security policy violations or script errors (its policy is the one exception in OPS-07), it lists exactly the operations in this table plus `/version` and none of the test hooks, and "Try it out" can send a request.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -710,3 +710,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.40 | 2026-12-17 | Prod demo data ([ADR 0021](adr/0021-scheduled-jobs-run-the-app-image.md)). DM-01: the sign-in page lists one demo account per role and the shared password, in prod only (demo mode); demo accounts keep full permissions (open question 5 resolved). DM-03 and DB-11: the demo reset is weekly (Mondays 05:00 UTC), not nightly. JOB-01 and JOB-03: the daily job runs at 06:00 UTC as a scheduled Container Apps Job in prod only, using the app image in job mode (`--job daily`); dev and QA keep using the test hook. DEP-04 gains a step that moves the scheduled Jobs to the new image, and prod promotions end with the Bruno smoke tests |
 | 0.41 | 2026-12-18 | DB-05, AU-03, DM-03: the demo reset signs in as a separate maintenance identity, the only database user allowed to delete audit entries, so it can clear audit history while the app's identity keeps its DENY. The first reset in prod failed on that DENY, as AU-03 intends |
 | 0.42 | 2026-12-19 | New DEP-11: the `prod` GitHub Environment has a required reviewer, so every prod deploy, including overrides and rollbacks, waits for approval after the gate passes. Admin bypass is off; self-review is allowed (one-person project). `qa` has none, since its test runs share the environment. DEP-01 mentions the approval. New CI-11: CI shows unit-test coverage per assembly in the job summary and fails if Domain (95% lines, 88% branches) or Application (80%, 72%) drop below their floors, enforcing NFR-07 |
+| 0.43 | 2026-12-19 | §9.2: Playwright tests for the Swagger UI page (renders with no policy violations or script errors, documents exactly this table's operations and no test hooks, "Try it out" works). Added after the Swashbuckle 11 upgrade, which nothing tested |

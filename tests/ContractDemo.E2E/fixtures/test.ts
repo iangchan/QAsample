@@ -7,6 +7,7 @@ import { ContractListPage } from '@pages/ContractListPage';
 import { DashboardPage } from '@pages/DashboardPage';
 import { LoginPage } from '@pages/LoginPage';
 import { NotificationsPage } from '@pages/NotificationsPage';
+import { SwaggerUiPage } from '@pages/SwaggerUiPage';
 import { AuditLogPage } from '@pages/admin/AuditLogPage';
 import { NewUserPage } from '@pages/admin/NewUserPage';
 import { UserEditPage } from '@pages/admin/UserEditPage';
@@ -29,6 +30,7 @@ type Fixtures = {
   newUserPage: NewUserPage;
   userEditPage: UserEditPage;
   auditLogPage: AuditLogPage;
+  swaggerUiPage: SwaggerUiPage;
   testHooks: TestHooks;
 };
 
@@ -63,6 +65,9 @@ export const test = base.extend<Fixtures>({
   },
   auditLogPage: async ({ page }, use) => {
     await use(new AuditLogPage(page));
+  },
+  swaggerUiPage: async ({ page }, use) => {
+    await use(new SwaggerUiPage(page));
   },
 
   // Helpers. `request` already uses baseURL from the config.
