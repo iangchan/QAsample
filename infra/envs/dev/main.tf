@@ -66,10 +66,6 @@ moved {
   to   = module.environment.azurerm_key_vault_secret.seed_password
 }
 moved {
-  from = azurerm_key_vault_secret.ghcr_pull_token
-  to   = module.environment.azurerm_key_vault_secret.ghcr_pull_token
-}
-moved {
   from = azurerm_mssql_server.main
   to   = module.environment.azurerm_mssql_server.main
 }

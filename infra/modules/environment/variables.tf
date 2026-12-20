@@ -25,12 +25,6 @@ variable "github_oidc_subject_prefix" {
   default     = "repo:iangchan@253379696/QAsample@1473967979"
 }
 
-variable "ghcr_username" {
-  type        = string
-  description = "GitHub account that owns the GHCR image. Used to pull while the image is private."
-  default     = "iangchan"
-}
-
 variable "sql_admin_object_id" {
   type        = string
   description = "Entra object ID of the SQL server's admin (a person or group). Not taken from the signed-in identity, so a pipeline run can't replace the admin."

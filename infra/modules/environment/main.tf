@@ -136,26 +136,6 @@ resource "azurerm_key_vault_secret" "seed_password" {
   depends_on       = [azurerm_role_assignment.kv_terraform_writer]
 }
 
-# The GHCR pull token. Terraform only creates the secret, holding a placeholder, so the
-# Container App can reference it from the first apply. You then replace the value by hand
-# with a GitHub token that has read:packages only, so the real token never appears in code
-# or state:
-#   az keyvault secret set --vault-name <key_vault_name output> --name ghcr-pull-token --value <token>
-# Write-only values are never read back, so Terraform won't notice or undo your change.
-# Don't increase value_wo_version here: that would overwrite your token with the placeholder.
-resource "azurerm_key_vault_secret" "ghcr_pull_token" {
-  name             = "ghcr-pull-token"
-  value_wo         = "replace-with-a-github-token-by-hand"
-  value_wo_version = 1
-  key_vault_id     = azurerm_key_vault.main.id
-  depends_on       = [azurerm_role_assignment.kv_terraform_writer]
-
-  lifecycle {
-    # az keyvault secret set adds a "file-encoding" tag when you set the token by hand.
-    ignore_changes = [tags]
-  }
-}
-
 # ------------------------------------------------------------------------------------------
 # SQL
 # ------------------------------------------------------------------------------------------
@@ -255,17 +235,9 @@ resource "azurerm_container_app" "main" {
     key_vault_secret_id = azurerm_key_vault_secret.seed_password.versionless_id
     identity            = azurerm_user_assigned_identity.app.id
   }
-  secret {
-    name                = "ghcr-pull-token"
-    key_vault_secret_id = azurerm_key_vault_secret.ghcr_pull_token.versionless_id
-    identity            = azurerm_user_assigned_identity.app.id
-  }
-
-  registry {
-    server               = "ghcr.io"
-    username             = var.ghcr_username
-    password_secret_name = "ghcr-pull-token" # remove once the repo and image are public
-  }
+  # No registry block: the image on GHCR is public, so Azure pulls it anonymously (ADR 0006).
+  # Don't add credentials "just in case": GHCR refuses a pull with bad credentials even for a
+  # public image (case study 0011).
 
   ingress {
     external_enabled = true

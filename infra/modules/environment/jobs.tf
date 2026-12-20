@@ -3,7 +3,7 @@
 #
 # Azure Container Apps Jobs that run the app's own image in job mode (`--job <name>`): the
 # same build as the web app, which the deploy points them at after each verified deploy. They
-# use the same secrets and registry credentials as the app.
+# use the same secrets as the app, and pull the public image the same way, with no credentials.
 #
 # The daily job signs in as the app's identity: it changes data the way the app does. The demo
 # reset signs in as a separate maintenance identity, the only one allowed to delete audit
@@ -113,17 +113,7 @@ resource "azurerm_container_app_job" "scheduled" {
     key_vault_secret_id = azurerm_key_vault_secret.seed_password.versionless_id
     identity            = each.value.identity.id
   }
-  secret {
-    name                = "ghcr-pull-token"
-    key_vault_secret_id = azurerm_key_vault_secret.ghcr_pull_token.versionless_id
-    identity            = each.value.identity.id
-  }
-
-  registry {
-    server               = "ghcr.io"
-    username             = var.ghcr_username
-    password_secret_name = "ghcr-pull-token" # remove once the repo and image are public
-  }
+  # No registry block: the image is public (ADR 0006), as for the app in main.tf.
 
   template {
     container {

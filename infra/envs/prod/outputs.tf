@@ -8,7 +8,7 @@ output "resource_group_name" {
 }
 
 output "key_vault_name" {
-  description = "Add the ghcr-pull-token secret to this vault by hand."
+  description = "Holds the generated secrets (JWT signing key, seed password, test-hooks key)."
   value       = module.environment.key_vault_name
 }
 
