@@ -25,7 +25,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
 | 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Still to come: blue/green deploys |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (644 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (126 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
-| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy, CodeQL and gitleaks scans run in CI, and the Playwright suite scans every page for accessibility. Still to come: load tests, Prometheus/Grafana |
+| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility, and JMeter load tests run against QA by hand and every Sunday. Still to come: OWASP ZAP, Prometheus/Grafana |
 
 ## Tech stack
 
@@ -38,7 +38,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | Unit tests | xUnit v3 on Microsoft Testing Platform |
 | API tests | Bruno CLI *(Phase 5)* |
 | UI tests | Playwright TypeScript, axe-core |
-| Load tests | Apache JMeter *(Phase 6)* |
+| Load tests | Apache JMeter |
 | Infrastructure | Terraform on Azure Container Apps, Azure SQL, Key Vault |
 | Observability | Prometheus + Grafana *(Phase 6)* |
 
@@ -190,6 +190,8 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, then the Playwright suite, against QA as `Tests on qa: <digest>` |
 | 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it, then runs the Bruno smoke tests against prod |
 
+The [load tests](#load-tests) aren't one of these steps: they run against QA by hand or every Sunday, and only report.
+
 Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, move any scheduled jobs (prod only) to the same digest, and record the deployment in the E2E tests' environment file. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
 
 ```bash
@@ -294,6 +296,21 @@ It reads the same secrets files as the Playwright suite, and `npm run test:dev` 
 >
 > Their first run against dev found a server misconfiguration: dev ran as ASP.NET's `Development` profile, which drops HSTS and shows stack traces on errors. QA and prod were correct. Dev now uses `Staging`, and Terraform rejects `Development` for any deployed environment. See [case study 0009](docs/case-studies/0009-security-tests-found-dev-misconfiguration.md).
 
+## Load tests
+
+[Apache JMeter](https://jmeter.apache.org) test plans in [`tests/load/`](tests/load) check two things against QA (spec §2, LT-01 and LT-02):
+
+- **The contract list under load** (NFR-01): 50 users searching with no pause between requests, the heaviest load 50 users can make, for 5 minutes after a 1-minute ramp-up, over the 5,000-contract `large-dataset` scenario. Each request is one of ten real searches, and the users sign in as eight accounts across the roles. Target: 95% of requests answered in under 300 ms, and under 1% errors.
+- **Simultaneous creates** (CT-01): 30 authors create a contract at the same moment, three times. Every create must succeed, and no two contracts may get the same reference number.
+
+`tests/load/run.sh` first checks one sign-in and one create work, then seeds the data, warms the app up, runs both plans, resets the data afterwards and checks the results. It stops early if the first check or the warm-up fails. With Java and JMeter installed:
+
+```bash
+tests/load/run.sh qa
+```
+
+It reads the same secrets files as the Playwright suite, and leaves JMeter's HTML reports in `tests/load/results/`. In the pipeline, [Load test](.github/workflows/load-test.yml) runs it by hand or every Sunday, keeps the reports as an artifact, and writes the results to the job summary. Load tests aren't part of the prod gate and don't run on every change: a run takes about 12 minutes, needs QA to itself, and a slow result can come from the network or a waking database rather than the code. So they report, and a missed target turns the run red without blocking a release. Run one before a release, or after a change that could affect speed.
+
 ## Repository layout
 
 ```text
@@ -307,6 +324,7 @@ tests/
   ContractDemo.E2E/            UI end-to-end tests (Playwright TypeScript)
     environments/              per-environment settings and last deployment (DEP-08)
   api/                         API tests (Bruno collection, YAML)
+  load/                        load tests (JMeter test plans, runner, results check)
 docs/
   specification.md             requirements with IDs
   openapi.json                 the API description, checked against every image CI builds
@@ -321,7 +339,7 @@ scripts/
   e2e-secrets.sh               E2E secrets for a deployed environment, from its Key Vault
   release-history.sh           what ran where, from the deployment records
 .github/
-  workflows/                   CI, deploy and CodeQL
+  workflows/                   CI, deploy, tests, load tests and CodeQL
   dependabot.yml               weekly dependency updates
 ```
 

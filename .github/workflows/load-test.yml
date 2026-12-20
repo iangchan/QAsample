@@ -1,0 +1,88 @@
+# Load tests (spec NFR-01, CT-01): runs tests/load/run.sh against QA, by hand or every Sunday.
+# It reports and doesn't gate: nothing waits for it and the prod gate doesn't look at it, so a
+# slow run never blocks a release. A missed target fails this run, so it shows up in red.
+#
+# Load tests aren't run on every change: they take about 12 minutes, use the database's free
+# monthly allowance, and need the environment to themselves. Run one by hand before a release,
+# or after a change that could affect speed (a query, an index, a package upgrade).
+#
+# Tests always come from main. Prod is never load-tested: it has no test hooks (TH-01) and
+# holds the public demo data.
+
+name: Load test
+run-name: "Load test on ${{ inputs.environment || 'qa' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to test.
+        type: choice
+        options: [qa, dev]
+        default: qa
+      users:
+        description: Concurrent users for the contract list test.
+        type: number
+        default: 50
+  schedule:
+    - cron: "0 9 * * 0" # Sundays 09:00 UTC
+
+permissions:
+  contents: read
+
+env:
+  JMETER_VERSION: "5.6.3"
+  # From https://downloads.apache.org/jmeter/binaries/apache-jmeter-5.6.3.tgz.sha512
+  JMETER_SHA512: 5978a1a35edb5a7d428e270564ff49d2b1b257a65e17a759d259a9283fc17093e522fe46f474a043864aea6910683486340706d745fcdf3db1505fd71e689083
+
+jobs:
+  load-test:
+    name: JMeter on ${{ inputs.environment || 'qa' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # For the environment's secrets (SEED_PASSWORD, TEST_HOOKS_KEY). deployment: false keeps
+    # load test runs out of the environment's deployment history.
+    environment:
+      name: ${{ inputs.environment || 'qa' }}
+      deployment: false
+    # Shares the deploy and test runs' lock: the load test resets the data and floods the app,
+    # so it must not overlap a deploy or the Bruno and Playwright suites.
+    concurrency:
+      group: deploy-${{ inputs.environment || 'qa' }}
+      cancel-in-progress: false
+    env:
+      TEST_ENV: ${{ inputs.environment || 'qa' }}
+      LOAD_USERS: ${{ inputs.users || 50 }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      # From the Apache archive, whose address never changes, checked against the release's
+      # published SHA-512 before it's used. The runner's preinstalled Java runs it.
+      - name: Install JMeter ${{ env.JMETER_VERSION }}
+        run: |
+          java -version
+          archive="apache-jmeter-$JMETER_VERSION.tgz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://archive.apache.org/dist/jmeter/binaries/$archive"
+          echo "$JMETER_SHA512  $RUNNER_TEMP/$archive" | sha512sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "JMETER=$RUNNER_TEMP/apache-jmeter-$JMETER_VERSION/bin/jmeter" >> "$GITHUB_ENV"
+
+      - name: Run the load tests
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
+        run: tests/load/run.sh "$TEST_ENV"
+
+      - name: Upload the results and reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-test-${{ inputs.environment || 'qa' }}
+          path: tests/load/results/
+          if-no-files-found: ignore
+          retention-days: 30
