@@ -1,0 +1,28 @@
+# terraform apply on QA, started 2026-12-19 23:58:39 UTC, finished about 2026-12-20 00:03:25. Verbatim lines: what was created, how long each took, and the outputs.
+Plan: 22 to add, 0 to change, 0 to destroy.
+module.environment.random_string.suffix: Creation complete after 0s
+module.environment.azurerm_resource_group.main: Creation complete after 22s
+module.environment.azurerm_user_assigned_identity.app: Creation complete after 28s
+module.environment.azurerm_user_assigned_identity.deploy: Creation complete after 28s
+module.environment.azurerm_log_analytics_workspace.main: Creation complete after 44s
+module.environment.azurerm_federated_identity_credential.github_environment: Creation complete after 28s
+module.environment.azurerm_role_assignment.deploy_reader: Creation complete after 35s
+module.environment.azurerm_role_assignment.deploy_assign_app_identity: Creation complete after 35s
+module.environment.azurerm_mssql_server.main: Creation complete after 1m19s
+module.environment.azurerm_mssql_firewall_rule.allow_azure_services: Creation complete after 1s
+module.environment.azurerm_role_assignment.deploy_sql_firewall: Creation complete after 34s
+module.environment.azurerm_container_app_environment.main: Creation complete after 1m34s
+module.environment.azapi_resource.database: Creation complete after 1m2s
+module.environment.azurerm_key_vault.main: Creation complete after 2m28s
+module.environment.azurerm_role_assignment.kv_app_reader: Creation complete after 28s
+module.environment.azurerm_role_assignment.kv_terraform_writer: Creation complete after 30s
+module.environment.azurerm_key_vault_secret.test_hooks_key[0]: Creation complete after 1s
+module.environment.azurerm_key_vault_secret.seed_password: Creation complete after 1s
+module.environment.azurerm_key_vault_secret.ghcr_pull_token: Creation complete after 2s
+module.environment.azurerm_key_vault_secret.jwt_signing_key: Creation complete after 2s
+module.environment.azurerm_container_app.main: Creation complete after 17s
+module.environment.azurerm_role_assignment.deploy_container_app: Creation complete after 36s
+Apply complete! Resources: 22 added, 0 changed, 0 destroyed.
+app_url = "https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io"
+key_vault_name = "kvcontractdemoqaalf6"
+sql_server_fqdn = "sql-contractdemo-qa-centralus-alf6.database.windows.net"

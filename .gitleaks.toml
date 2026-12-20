@@ -16,7 +16,8 @@ regexes = [
 ]
 
 # The Terraform rule reads `password_secret_name = "ghcr-pull-token"` as a password. It's the
-# name of the Key Vault secret that holds the GHCR pull token, not the token itself.
+# name of the Key Vault secret that held the GHCR pull token, not the token itself. The code no
+# longer has it (the image is public), but gitleaks scans the whole history, where it remains.
 [[allowlists]]
 description = "Key Vault secret name in Terraform"
 targetRules = ["hashicorp-tf-password"]

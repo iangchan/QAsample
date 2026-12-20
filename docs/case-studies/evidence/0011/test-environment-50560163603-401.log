@@ -1,0 +1,15 @@
+# Test environment, run 50560163603: Bruno on the rebuilt QA's empty database, before run.mjs reset the data.
+# The first request, then the summary. Every request that signs in failed the same way.
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:06.1970928Z Testing qa at https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io (from its deployment record).
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:08.2130185Z auth/valid-credentials (401 Unauthorized) - 432 ms
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:08.3131447Z    ✕ the token is a signed JWT
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:08.3132436Z    ✕ it expires in 60 minutes
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:08.3134636Z    ✕ res.status: eq 200
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:08.3135348Z    ✕ res.body.tokenType: eq Bearer
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:33.4476601Z    ✕ res.status: eq 401
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:33.4477403Z    ✕ res.body.code: eq auth.invalid_credentials
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:36.5715776Z │ Status        │           ✗ FAIL            │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:36.5716904Z │ Requests      │ 125 (13 Passed, 112 Failed) │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:36.5717969Z │ Tests         │            27/29            │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:36.5719258Z │ Assertions    │            23/27            │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T00:36:36.6170923Z ##[error]Process completed with exit code 1.

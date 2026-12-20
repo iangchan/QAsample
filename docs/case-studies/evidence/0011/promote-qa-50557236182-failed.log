@@ -1,0 +1,6 @@
+# Promote to QA, run 50557236182, 2026-12-20. The first deploy to the rebuilt QA: migrations applied and the image update was accepted,
+# but the new revision never started (Azure could not pull the image: see qa-system-log-image-pull.jsonl).
+Deploy / Deploy to qa	UNKNOWN STEP	2026-12-20T00:06:23.5114389Z Migrations applied.
+Deploy / Deploy to qa	UNKNOWN STEP	2026-12-20T00:06:24.4823021Z ##[group]Run az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+Deploy / Deploy to qa	UNKNOWN STEP	2026-12-20T00:16:48.6682170Z ##[error]https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io/version never reported commit 6427764cf4ea4879bff5c481c150ee6d8ebf9adf.
+Deploy / Deploy to qa	UNKNOWN STEP	2026-12-20T00:16:48.6689538Z ##[error]Process completed with exit code 1.

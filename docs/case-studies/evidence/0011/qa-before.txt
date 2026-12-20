@@ -1,0 +1,33 @@
+# QA before the teardown, 2026-12-19 23:32:47 UTC. Commands and output verbatim
+# (the subscription and tenant IDs are replaced with placeholders).
+
+$ curl -s https://ca-contractdemo-qa.ambitiousground-878873ec.centralus.azurecontainerapps.io/version
+{"version":"0.2.21","commitSha":"6427764cf4ea4879bff5c481c150ee6d8ebf9adf","environment":"qa","revision":"ca-contractdemo-qa--0000005","buildTime":"2026-12-19T07:07:43Z","ciRunNumber":"49"}
+
+$ az resource list -g rg-contractdemo-qa --query "[].{type:type, name:name}" -o tsv
+Microsoft.ManagedIdentity/userAssignedIdentities	id-contractdemo-qa-centralus
+Microsoft.ManagedIdentity/userAssignedIdentities	id-contractdemo-deploy-qa-centralus
+Microsoft.Sql/servers	sql-contractdemo-qa-centralus-7iop
+Microsoft.KeyVault/vaults	kvcontractdemoqa7iop
+Microsoft.OperationalInsights/workspaces	log-contractdemo-qa-centralus
+Microsoft.App/managedEnvironments	cae-contractdemo-qa-centralus
+Microsoft.Sql/servers/databases	sql-contractdemo-qa-centralus-7iop/master
+Microsoft.Sql/servers/databases	sql-contractdemo-qa-centralus-7iop/sqldb-contractdemo-qa
+Microsoft.App/containerApps	ca-contractdemo-qa
+
+$ gh variable list --repo iangchan/QAsample --env qa   (identifiers, not secrets)
+AZURE_CLIENT_ID	5d61de52-5d1e-4e6e-b6e0-ea6d0f1c319f
+AZURE_RESOURCE_GROUP	rg-contractdemo-qa
+AZURE_SUBSCRIPTION_ID	<subscription-id>
+AZURE_TENANT_ID	<tenant-id>
+CONTAINER_APP_NAME	ca-contractdemo-qa
+SQL_DATABASE_NAME	sqldb-contractdemo-qa
+SQL_SERVER_NAME	sql-contractdemo-qa-centralus-7iop
+
+$ gh secret list --repo iangchan/QAsample --env qa   (names and dates only)
+SEED_PASSWORD	2026-12-15T23:41:05Z
+TEST_HOOKS_KEY	2026-12-15T23:41:07Z
+
+## Drift found by `terraform plan` before the drill
+The Container App lacked the Demo__Enabled setting, added to the shared module (for prod's demo
+mode) after QA was last applied. Plan: 0 to add, 1 to change, 0 to destroy.

@@ -193,6 +193,8 @@ scripts/release-history.sh prod     # every build deployed to prod, newest first
 
 The git tag is a label, not a gate: GitHub won't let a workflow's own token tag a commit that changes a workflow file once it's no longer the newest commit, so in that case CI warns and shows the command to add the tag by hand.
 
+> **In practice:** on 2026-12-19 a drill deleted QA completely and rebuilt it from Terraform. The 22 resources came back in under 5 minutes, but getting QA's tests green took nearly two hours: the rebuild found a registry sign-in that only worked because of a token set by hand, a failed revision the deploy couldn't retry, and API tests that relied on data from an earlier UI test run. All three were fixed. See [case study 0011](docs/case-studies/0011-qa-teardown-and-rebuild-drill.md).
+
 ## End-to-end tests
 
 UI tests use Playwright TypeScript in [`tests/ContractDemo.E2E/`](tests/ContractDemo.E2E) ([ADR 0018](docs/adr/0018-playwright-typescript.md)). With Node.js 22:

@@ -22,3 +22,4 @@ Push images to GHCR, tagged with the git SHA, and deploy them by digest.
 - No registry cost, and no registry credentials stored in GitHub.
 - Images sit next to the code, so anyone reading the repo can see what each build produced.
 - While the repo is private, the images are private too, so Container Apps needs a read-only pull credential. That credential lives in Key Vault. Once the repo and images are public, it's no longer needed.
+- **Update, 2026-12-20:** the image is public, and the pull credential is gone: every environment pulls anonymously. Leaving it in place wasn't harmless. A rebuilt QA had only the placeholder value, and GHCR refuses a pull with bad credentials even for a public image ([case study 0011](../case-studies/0011-qa-teardown-and-rebuild-drill.md)).

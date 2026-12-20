@@ -1,0 +1,43 @@
+# QA after the rebuild, 2026-12-20 about 02:05 UTC. Commands and output verbatim
+# (the subscription and tenant IDs are replaced with placeholders, as in qa-before.txt).
+
+$ curl -s https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io/version
+{"version":"0.2.21","commitSha":"6427764cf4ea4879bff5c481c150ee6d8ebf9adf","environment":"qa","revision":"ca-contractdemo-qa--drill-retry","buildTime":"2026-12-19T07:07:43Z","ciRunNumber":"49"}
+
+$ az resource list -g rg-contractdemo-qa --query "[].{type:type, name:name}" -o tsv
+Microsoft.OperationalInsights/workspaces	log-contractdemo-qa-centralus
+Microsoft.App/managedEnvironments	cae-contractdemo-qa-centralus
+Microsoft.Sql/servers	sql-contractdemo-qa-centralus-alf6
+Microsoft.ManagedIdentity/userAssignedIdentities	id-contractdemo-qa-centralus
+Microsoft.ManagedIdentity/userAssignedIdentities	id-contractdemo-deploy-qa-centralus
+Microsoft.KeyVault/vaults	kvcontractdemoqaalf6
+Microsoft.Sql/servers/databases	sql-contractdemo-qa-centralus-alf6/master
+Microsoft.Sql/servers/databases	sql-contractdemo-qa-centralus-alf6/sqldb-contractdemo-qa
+Microsoft.App/containerApps	ca-contractdemo-qa
+
+$ az containerapp revision list -g rg-contractdemo-qa -n ca-contractdemo-qa --all -o table
+Name                             Created                    Running            Traffic
+-------------------------------  -------------------------  -----------------  ---------
+ca-contractdemo-qa--drill-retry  2026-12-20T00:32:44+00:00  RunningAtMaxScale  100
+
+$ gh variable list --repo iangchan/QAsample --env qa   (identifiers, not secrets)
+AZURE_CLIENT_ID	3b8caa18-d90e-40ba-a8dd-646d019dd229	2026-12-20T00:04:17Z
+AZURE_RESOURCE_GROUP	rg-contractdemo-qa	2026-12-20T00:04:18Z
+AZURE_SUBSCRIPTION_ID	<subscription-id>	2026-12-20T00:04:19Z
+AZURE_TENANT_ID	<tenant-id>	2026-12-20T00:04:21Z
+CONTAINER_APP_NAME	ca-contractdemo-qa	2026-12-20T00:04:22Z
+SQL_DATABASE_NAME	sqldb-contractdemo-qa	2026-12-20T00:04:23Z
+SQL_SERVER_NAME	sql-contractdemo-qa-centralus-alf6	2026-12-20T00:04:24Z
+
+$ gh secret list --repo iangchan/QAsample --env qa   (names and dates only)
+SEED_PASSWORD	2026-12-20T00:04:28Z
+TEST_HOOKS_KEY	2026-12-20T00:04:30Z
+
+## What changed
+- New suffix (7iop -> alf6), so a new SQL server and Key Vault name.
+- New address: ambitiousground-878873ec -> yellowocean-d9fb981c. The deploy recorded it in
+  environments/qa.json, and both test suites read it from there.
+- New deploy identity (AZURE_CLIENT_ID 5d61de52-... -> 3b8caa18-...), so the GitHub variables had to be set again.
+- New generated secrets (seed password, test-hooks key, JWT signing key), copied to GitHub by hand.
+- The Demo__Enabled drift is gone: the rebuild used the current module.
+- No ghcr-pull-token: removed from the module during the drill (commit c35cffb).

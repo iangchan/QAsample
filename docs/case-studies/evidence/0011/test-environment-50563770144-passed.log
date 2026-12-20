@@ -1,0 +1,12 @@
+# Test environment, run 50563770144: the full QA test run on the rebuilt QA, after both fixes.
+# Bruno's summary, then Playwright's. The two flaky WebKit tests failed once and passed on retry.
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T01:15:36.2252072Z Testing qa at https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io (from its deployment record).
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T01:15:43.0353024Z Reset qa's data to the baseline.
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T01:16:30.8248846Z │ Status        │      ✓ PASS      │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T01:16:30.8249946Z │ Requests      │ 125 (125 Passed) │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T01:16:30.8251196Z │ Tests         │     186/186      │
+Bruno and Playwright on qa	Run the API tests (Bruno)	2026-12-20T01:16:30.8252034Z │ Assertions    │     226/226      │
+Bruno and Playwright on qa	Run the UI tests (Playwright)	2026-12-20T01:27:17.5191462Z   2 flaky
+Bruno and Playwright on qa	Run the UI tests (Playwright)	2026-12-20T01:27:17.5192386Z     [webkit] › tests/contracts/contract-form-validation.spec.ts:151:3 › New contract form: the limits themselves are accepted › spaces around the title and counterparty are trimmed 
+Bruno and Playwright on qa	Run the UI tests (Playwright)	2026-12-20T01:27:17.5193592Z     [webkit] › tests/contracts/contract-search.spec.ts:111:3 › Search for an audit (SR-01) › filters combine to find an old contract 
+Bruno and Playwright on qa	Run the UI tests (Playwright)	2026-12-20T01:27:17.5194179Z   642 passed (10.0m)
