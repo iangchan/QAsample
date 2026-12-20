@@ -67,6 +67,32 @@ if (env !== 'local') {
   console.log(`Testing ${env} at ${baseUrl} (from its deployment record).`);
 }
 
+// Start from the baseline seed data (users included), the same reset the Playwright setup does,
+// so a brand-new database works and the results don't depend on what ran before. Prod has no test hooks.
+if (env !== 'prod') {
+  if (!secrets.testHooksKey) {
+    console.error(`TEST_HOOKS_KEY is not set. Set it in the environment or in ${path.relative(process.cwd(), envFile)}.`);
+    process.exit(2);
+  }
+  const resetUrl = new URL('/api/test/reset', baseUrl || 'http://localhost:8080');
+  let response;
+  try {
+    response = await fetch(resetUrl, {
+      method: 'POST',
+      headers: { 'X-Test-Key': secrets.testHooksKey },
+      signal: AbortSignal.timeout(90_000), // recreating the accounts is slow on the free tier
+    });
+  } catch (error) {
+    console.error(`Could not reach ${resetUrl.origin} to reset ${env}'s data (${error.cause?.code ?? error.message}).`);
+    process.exit(2);
+  }
+  if (!response.ok) {
+    console.error(`Resetting ${env}'s data failed (${response.status} ${response.statusText}).`);
+    process.exit(2);
+  }
+  console.log(`Reset ${env}'s data to the baseline.`);
+}
+
 const resultsDir = path.join(here, 'results');
 mkdirSync(resultsDir, { recursive: true });
 
