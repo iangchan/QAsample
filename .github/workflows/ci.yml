@@ -313,6 +313,11 @@ jobs:
       - name: Smoke check the image
         run: scripts/ci/smoke-check-image.sh "$LOCAL_TAG" "$GITHUB_SHA" "${{ steps.meta.outputs.version }}" "$GITHUB_RUN_NUMBER"
 
+      # Spec §6: docs/openapi.json is the API description of each release. Fail if this image
+      # serves a different one, so an API change can't ship without the file being updated.
+      - name: Check docs/openapi.json matches the image
+        run: scripts/ci/check-openapi.sh "$LOCAL_TAG"
+
       # NFR-03: fail on any high or critical vulnerability. The full report (all
       # severities) is kept as an artifact.
       - name: Scan image with Trivy

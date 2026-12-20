@@ -80,7 +80,7 @@ test.describe('Draft (LC-01, LC-12, LC-15)', () => {
     });
 
     await test.step('other users can\'t open it; an Admin can, but can\'t act on it', async () => {
-      const contract = { id: contractDetailsPage.contractId(), referenceNumber: ref, status: 'Draft' };
+      const contract = { id: await contractDetailsPage.contractId(), referenceNumber: ref, status: 'Draft' };
       for (const role of ['viewer', 'reviewer', 'approver'] as Role[]) {
         const other = await openAs(browser, baseURL, role, contract);
         await expect.soft(other.page.getByTestId('status-title'), `${role} opens the draft`).toHaveText('Not found');

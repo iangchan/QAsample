@@ -91,7 +91,12 @@ export class ContractListPage extends Layout {
   /** Picks a status (by its label, e.g. 'Pending approval') and presses +. */
   async addStatus(label: string): Promise<void> {
     await this.statusPicker.selectOption({ label });
-    await this.addStatusButton.click();
+    await this.submitWith(this.addStatusButton);
+  }
+
+  /** Presses Apply, and waits for the filtered page. */
+  async apply(): Promise<void> {
+    await this.submitWith(this.applyFilters);
   }
 
   /** A selected status's entry beside the picker. */
@@ -101,7 +106,7 @@ export class ContractListPage extends Layout {
 
   /** Presses × on a selected status. */
   async removeStatus(label: string): Promise<void> {
-    await this.selectedStatus(label).getByRole('button', { name: `Remove ${label}` }).click();
+    await this.submitWith(this.selectedStatus(label).getByRole('button', { name: `Remove ${label}` }));
   }
 
   /** Every date input on the page. */
@@ -109,16 +114,26 @@ export class ContractListPage extends Layout {
     return [this.startFrom, this.startTo, this.endFrom, this.endTo];
   }
 
-  /**
-   * Searches, and waits until the page for this search has loaded. Apply submits a GET form,
-   * so without the wait, a read straight after it can still see the previous search's rows
-   * (seen in WebKit on CI).
-   */
+  /** Types in the search box, presses Apply, and waits for the results. */
   async searchFor(text: string): Promise<void> {
     await this.search.fill(text);
+    await this.apply();
+  }
+
+  /**
+   * Presses one of the filter form's submit buttons (Apply, + or ×) and waits until the page it
+   * asks for has loaded. Each submits a GET form, so without the wait a read straight after it
+   * can still see the previous page's rows, or act on a page that is being replaced (seen in
+   * WebKit on CI, case study 0011). The server doesn't redirect, so the new page's query is
+   * exactly the form's data, including the button pressed.
+   */
+  private async submitWith(button: Locator): Promise<void> {
+    const query = await button.evaluate((b: HTMLButtonElement) =>
+      new URLSearchParams(new FormData(b.form!, b) as unknown as Record<string, string>).toString(),
+    );
     await Promise.all([
-      this.page.waitForURL((url) => url.searchParams.get('Q') === text),
-      this.applyFilters.click(),
+      this.page.waitForURL((url) => url.search.replace(/^\?/, '') === query),
+      button.click(),
     ]);
   }
 }

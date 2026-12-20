@@ -133,8 +133,8 @@ Moving Bruno after Playwright would have hidden this, but Bruno would then have 
 
 ## Gaps and follow-ups
 
-- **A deploy can't retry over a failed revision.** Have the deploy always create a new revision (finding 2).
-- **The manual steps are scratch scripts.** Granting the identities database access and copying the settings to GitHub worked first time, but they ran from scripts outside the repository. They belong in `scripts/`, with the steps in the README.
+- **A deploy can't retry over a failed revision** (finding 2). Done 2026-12-20: every deploy now creates a new revision named after its run (`<app>--run-<run id>-<attempt>`), and the check waits for that revision to answer (DEP-04).
+- **The manual steps are scratch scripts.** Granting the identities database access and copying the settings to GitHub worked first time, but they ran from scripts outside the repository. Done 2026-12-20: they're [`scripts/grant-sql-identities.sh`](../../scripts/grant-sql-identities.sh) and [`scripts/github-environment.sh`](../../scripts/github-environment.sh), with the steps in the README, and both were rerun on QA.
 - **The Container Apps environment takes 22 minutes to delete.** Most of the delete. Nothing to fix, but worth knowing before rebuilding prod.
-- **Two WebKit tests were flaky** on the passing run: one didn't find the form's title field within 5 seconds, and the other read the search results before the filters had applied. Both passed on retry. They don't look related to the rebuild, but they're worth watching.
+- **Two WebKit tests were flaky** on the passing run: one didn't find the form's title field within 5 seconds, and the other read the search results before the filters had applied. Both passed on retry. They weren't related to the rebuild: both tests read the page before a form submission had finished loading the next one. Fixed 2026-12-20 by waiting for the new page's address first.
 - **Not tested: prod.** This drill rebuilt QA. Rebuilding prod would also lose its demo data (the weekly demo reset recreates it) and change its public address, which the landing page reads from prod's deployment record.

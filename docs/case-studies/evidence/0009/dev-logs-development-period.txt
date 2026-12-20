@@ -1,0 +1,39 @@
+Dev's console logs while it ran as Development, searched 2026-12-20 for developer exception
+pages (case study 0009, "What isn't known"). Source: dev's Log Analytics workspace
+(log-contractdemo-dev-centralus, 30-day retention), table ContainerAppConsoleLogs_CL.
+Queries run with `az monitor log-analytics query`; results trimmed to the columns shown.
+
+1. How far back the logs go
+   ContainerAppConsoleLogs_CL | summarize Rows=count(), Earliest=min(TimeGenerated), Latest=max(TimeGenerated)
+   -> 649 rows, 2026-12-11T02:02:05Z to 2026-12-20T01:46:04Z
+   (dev ran a placeholder image from 2026-12-09; the app's first log line is 2026-12-11)
+
+2. Which profile each start used
+   ... | where Log_s has 'Hosting environment' | extend Env=extract('Hosting environment: ([A-Za-z]+)', 1, Log_s)
+       | summarize Starts=count(), Earliest=min(TimeGenerated), Latest=max(TimeGenerated) by Env
+   Env          Starts  Earliest              Latest
+   Development  55      2026-12-11T02:02:05Z  2026-12-18T01:43:48Z
+   Staging      21      2026-12-18T01:43:12Z  2026-12-20T01:37:52Z
+   So the logs cover the whole time the app ran as Development.
+
+3. Unhandled request exceptions (what the developer exception page logs when it shows a page:
+   category Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware, level Error,
+   "An unhandled exception has occurred while executing the request.")
+   ... | where Log_s has_any ('DeveloperExceptionPage', 'unhandled exception', 'ExceptionHandlerMiddleware')
+   -> no rows
+   The app's logging settings keep Warning and above for Microsoft.AspNetCore, so these would
+   have been logged.
+
+4. Every Error in the Development period (before 2026-12-18T01:44Z), by category and message
+   Category                                                            Rows  Message
+   Microsoft.EntityFrameworkCore.Database.Connection                   19    An error occurred using the connection to database 'sqldb-contractdemo-dev' ...
+   Microsoft.AspNetCore.DataProtection.KeyManagement.KeyRingProvider   19    An error occurred while reading the key ring.
+   Microsoft.Extensions.Diagnostics.HealthChecks.DefaultHealthCheckService  4  Health check database/migrations ... Unhealthy ('A task was canceled.' / 'Database unreachable.')
+   The connection and key-ring errors come in pairs with the same timestamps: the app reading
+   its key ring while the serverless database was still waking up. The health-check errors are
+   the readiness probe during the same wake-ups. None is a request that failed with an
+   unhandled exception. The 84 lines that aren't JSON are the older plain-text log format and
+   the SQL client's stack trace for those same connection errors.
+
+Conclusion: no developer exception page was served on dev while it ran as Development.
+Limit: the app doesn't log each request, so this rests on the middleware's own log line.

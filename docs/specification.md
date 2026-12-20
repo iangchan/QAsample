@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.46 · **Last updated:** 2026-12-20
+> **Status:** Draft v0.47 · **Last updated:** 2026-12-20
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -455,7 +455,7 @@ stateDiagram-v2
 
 ### 9.2 REST API (`/api/v1`)
 
-Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committed to the repo as `docs/openapi.json` on each release. The Playwright suite checks the Swagger UI page wherever it runs: it renders with no content security policy violations or script errors (its policy is the one exception in OPS-07), it lists exactly the operations in this table plus `/version` and none of the test hooks, and "Try it out" can send a request.
+Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committed to the repo as [`docs/openapi.json`](openapi.json); CI fails any image whose API differs from it (CI-12), so the file always describes each release. The Playwright suite checks the Swagger UI page wherever it runs: it renders with no content security policy violations or script errors (its policy is the one exception in OPS-07), it lists exactly the operations in this table plus `/version` and none of the test hooks, and "Try it out" can send a request.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -586,6 +586,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-09** **Terraform checks:** on every change, `terraform fmt -check` must report no changes under `infra/`, and every root module (`bootstrap`, `envs/dev`, `envs/qa`, `envs/prod`) must pass `terraform validate`. Init runs with no backend and with the lock files read-only, so the job needs no Azure credentials and fails if a lock file is out of date. The envs use the shared module, so validating them checks it too. Plans and applies stay manual ([ADR 0003](adr/0003-use-terraform.md)).
 - **CI-10** **Secret scan:** on every change, gitleaks (pinned by version and checksum, ADR 0015) scans every commit in the repository's history, so a secret that was committed and later deleted is still found. `.gitleaks.toml` uses the default rules plus an allowlist of exact values that are public on purpose (the local test hooks key, the CI smoke check's placeholders, and the name of the Key Vault secret that held the GHCR pull token, which older commits still contain); anything else fails the build. Findings are logged with their values redacted.
 - **CI-11** **Coverage floors** (NFR-07): after the unit tests, `scripts/ci/coverage.py` reads their Cobertura report, writes line and branch coverage for every assembly to the job summary, and fails the build if an assembly with a floor is below it or missing from the report. Floors are set for **Domain** (95% lines, 88% branches) and **Application** (80% lines, 72% branches), a few points under the levels measured on 2026-12-19 (Domain 97.0% / 91.4%, Application 82.8% / 75.5%), so a real drop fails without every small change having to add tests. Web and Infrastructure have no floor: they're mostly wiring and data access, covered by the API and UI suites, which this report doesn't measure. Coverage shows which code the unit tests ran, not whether they checked it, so the floors catch untested code creeping in and don't replace reviewing the tests. Floors are raised when coverage rises, and never lowered to get a change through.
+- **CI-12** **API description:** after the smoke check (CI-02), the built image is started as Staging with no database, and the OpenAPI description it serves (without its `servers` entry, which only echoes the request's address) must equal the committed `docs/openapi.json` (§6), or the build fails. So every published image, and so every release, has its API description in the repo. `scripts/ci/check-openapi.sh <image> --write` updates the file after an API change. The file isn't an image input (CI-07), so a change to it alone is checked by the next image build.
 
 There is no integration-test job: the layer isn't built ([ADR 0022](adr/0022-no-integration-test-layer.md), §2).
 
@@ -610,8 +611,8 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 - **DEP-04** **Deploy steps**, the same for every environment:
   1. sign in to Azure with OIDC (no stored Azure credentials)
   2. apply the image's migration script with the deploy identity, which is also the migration identity (DB-02, DB-05). The migration tool signs in with that identity's Azure CLI login only, never an implicit credential chain, because a hosted runner may run in any cloud ([case study 0003](case-studies/0003-deploy-failed-on-aws-hosted-runner.md)). GitHub's runners are outside the app's network, so the job opens a SQL firewall rule for the runner's IP and always removes it afterwards
-  3. point the Container App at the digest
-  4. verify: `/version` reports the commit the image was built from (OPS-03) and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. Azure must also report that the revision named in `/version` runs exactly the deployed digest, so a rebuilt image with the same commit can't pass
+  3. point the Container App at the digest, always as a new revision named after the workflow run (`<app>--run-<run id>-<attempt>`). Redeploying the image already on the app would otherwise reuse its revision, and a revision that failed to start stays failed, so a retry could never succeed ([case study 0011](case-studies/0011-qa-teardown-and-rebuild-drill.md))
+  4. verify: `/version` is answered by this run's revision and reports the commit the image was built from (OPS-03), and `/health/ready` returns 200 (OPS-02) within 10 minutes, otherwise the deployment fails. Azure must also report that the revision named in `/version` runs exactly the deployed digest, so a rebuilt image with the same commit can't pass
   5. point the environment's scheduled Jobs (JOB-03, DM-03; prod only) at the same digest, and check Azure reports it. A Job left on the old image would run old code against the new schema, so a failure here fails the deploy
   6. record the deployment in the E2E tests' environment file (DEP-08), whose history is the environment's release history (DEP-09)
 
@@ -715,3 +716,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.44 | 2026-12-19 | ADR 0022: no separate integration-test layer. §2 drops the Integration row and says why; ARCH-01, DB-01, §5.3, §10.5 and NFR-07 no longer mention integration tests. NFR-07's coverage is unit tests only. The `CHECK` constraints and simultaneous reference numbers (CT-01) are recorded as untested |
 | 0.45 | 2026-12-19 | DEP-06 records the first rollback drill on prod (case study 0010): back to 0.2.18 and forward to 0.2.21, and a refused rollback to a build prod never ran |
 | 0.46 | 2026-12-20 | §2: the Bruno runner resets the data before a run (not in prod), so the collection no longer depends on an earlier Playwright run. CI-10: the GHCR secret name in the gitleaks allowlist is now only in history. Every environment pulls the public image without registry credentials (ADR 0006 updated). All three found by a teardown and rebuild of QA (case study 0011) |
+| 0.47 | 2026-12-20 | DEP-04: every deploy creates a new revision named after its run, and verification waits for that revision, so a deploy can be retried over a failed one (case study 0011). New CI-12: CI fails an image whose OpenAPI description differs from the committed `docs/openapi.json`, which §6 now links |

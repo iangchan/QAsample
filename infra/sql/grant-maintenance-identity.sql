@@ -1,6 +1,7 @@
 -- One-time database setup for the demo reset's maintenance identity (spec DB-05, DM-03).
 -- Prod only, where Terraform creates the identity (demo_enabled). Run it once, after
--- terraform apply, as the SQL admin, the same way as grant-identities.sql.
+-- terraform apply, as the SQL admin, the same way as grant-identities.sql
+-- (scripts/grant-sql-identities.sh prod runs both).
 --
 -- The maintenance identity is the only database user allowed to delete audit entries: the
 -- weekly demo reset clears all data, audit history included. The app's identity keeps

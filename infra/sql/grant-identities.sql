@@ -6,7 +6,10 @@
 --   app identity     data rights only (read and write rows)
 --   deploy identity  also DDL rights, to apply migrations (used only by the pipeline)
 --
--- Run with go-sqlcmd, signed in to the Azure CLI as yourself. Your IP must be allowed through
+-- Easiest: scripts/grant-sql-identities.sh <env>, which does all of the below for you (and, for
+-- prod, grant-maintenance-identity.sql and the audit DENY too).
+--
+-- By hand: run with go-sqlcmd, signed in to the Azure CLI as yourself. Your IP must be allowed through
 -- the SQL server's firewall first (portal: SQL server -> Networking -> Add your client IP).
 -- Take the names from terraform output (app_identity_name, deploy_identity_name):
 --

@@ -71,8 +71,13 @@ export class ContractDetailsPage extends Layout {
     await this.page.goto(`/Contracts/Details/${contractId}`);
   }
 
-  /** The contract's id, from the page URL (/Contracts/Details/{id}). */
-  contractId(): string {
+  /**
+   * The contract's id, from the page URL (/Contracts/Details/{id}). Waits for that URL first:
+   * straight after Save, the browser can still be on the form's URL (seen in WebKit on CI,
+   * case study 0011).
+   */
+  async contractId(): Promise<string> {
+    await this.page.waitForURL(/\/Contracts\/Details\/[^/?#]+(?:[?#]|$)/);
     return new URL(this.page.url()).pathname.split('/').pop() ?? '';
   }
 

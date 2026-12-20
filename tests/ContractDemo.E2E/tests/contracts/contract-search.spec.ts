@@ -96,7 +96,7 @@ test.describe('Dates (UI-06)', () => {
     await contractListPage.goto();
     await contractListPage.endFrom.fill('2027-01-01');
     await contractListPage.endTo.fill('2027-12-31');
-    await contractListPage.applyFilters.click();
+    await contractListPage.apply();
 
     await expect(contractListPage.endFrom).toHaveValue('2027-01-01');
     await expect(contractListPage.endTo).toHaveValue('2027-12-31');
@@ -115,7 +115,7 @@ test.describe('Search for an audit (SR-01)', () => {
     await contractListPage.ownerFilter.selectOption({ label: 'Arlo Author' });
     await contractListPage.endFrom.fill('2020-01-01');
     await contractListPage.endTo.fill(isoDate(0));
-    await contractListPage.applyFilters.click();
+    await contractListPage.apply();
 
     await expect(contractListPage.rows.first()).toBeVisible();
     for (const owner of await contractListPage.column('contract-owner')) {
@@ -144,7 +144,7 @@ test.describe('Search for an audit (SR-01)', () => {
 
     await contractListPage.endFrom.fill(isoDate(0));
     await contractListPage.endTo.fill(isoDate(-1));
-    await contractListPage.applyFilters.click();
+    await contractListPage.apply();
 
     await expect(contractListPage.filterErrors).toContainText('The end date range ends before it begins.');
     await expect(contractListPage.endFrom).toHaveValue(isoDate(0));
@@ -164,7 +164,7 @@ test.describe('Filter values that can\'t be used (SR-01, SR-04, UI-06)', () => {
     await contractListPage.goto();
     await contractListPage.valueMin.fill('5000');
     await contractListPage.valueMax.fill('100');
-    await contractListPage.applyFilters.click();
+    await contractListPage.apply();
 
     await expect(contractListPage.filterErrors).toHaveText('The minimum value can\'t be greater than the maximum.');
     await expect(contractListPage.valueMin).toHaveValue('5000');

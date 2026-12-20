@@ -102,7 +102,12 @@ Then call the API with the `accessToken` from the response:
 curl -s http://localhost:8080/api/v1/contracts -H "Authorization: Bearer <accessToken>"
 ```
 
-The OpenAPI description is at http://localhost:8080/openapi/v1.json, with Swagger UI at http://localhost:8080/swagger. Both are disabled in production.
+The OpenAPI description is at http://localhost:8080/openapi/v1.json, with Swagger UI at http://localhost:8080/swagger. Both are disabled in production. A copy is committed as [`docs/openapi.json`](docs/openapi.json), and CI fails any image whose API doesn't match it, so after changing the API, build the image and update the file:
+
+```bash
+docker build -t contractdemo:local .
+scripts/ci/check-openapi.sh contractdemo:local --write
+```
 
 ### Test hooks
 
@@ -149,7 +154,7 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 [`ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main` ([spec §10.5](docs/specification.md)):
 
 1. **Build and unit test:** formatting check, Release build with warnings as errors, a check for EF Core model changes without a migration, and the unit tests. Coverage for each assembly is shown in the job summary, and the build fails if the Domain or Application layer drops below its floor (spec CI-11). Test results (TRX, JUnit) and Cobertura coverage are uploaded as artifacts.
-2. **Image:** only when GHCR has no image yet for what goes into it (`src/`, the Dockerfile, build props), so docs, test, workflow and infrastructure changes get no new image, version or deploy (spec CI-07). Images are content-addressed: each is tagged with a hash of its inputs ([`scripts/ci/image-inputs.sh`](scripts/ci/image-inputs.sh)), and CI checks the registry for that tag, so a run that failed or was rejected can't leave an app change unbuilt ([ADR 0020](docs/adr/0020-content-addressed-images.md)). A manual run with `force` rebuilds anyway. The version is `0.2.<number of commits that changed the image>`, and `/version` also reports the CI run that built it (CI-08). Builds the container image, then smoke-checks it with [`scripts/ci/smoke-check-image.sh`](scripts/ci/smoke-check-image.sh). The check confirms it starts, reports the right version and commit, and has no test hooks in Production. Trivy then fails the build on any high or critical vulnerability. On `main`, the image is pushed to GHCR, tagged with the commit SHA, its content hash and its version, with an SBOM and provenance attestation, and the commit is tagged `v<version>` (DEP-09).
+2. **Image:** only when GHCR has no image yet for what goes into it (`src/`, the Dockerfile, build props), so docs, test, workflow and infrastructure changes get no new image, version or deploy (spec CI-07). Images are content-addressed: each is tagged with a hash of its inputs ([`scripts/ci/image-inputs.sh`](scripts/ci/image-inputs.sh)), and CI checks the registry for that tag, so a run that failed or was rejected can't leave an app change unbuilt ([ADR 0020](docs/adr/0020-content-addressed-images.md)). A manual run with `force` rebuilds anyway. The version is `0.2.<number of commits that changed the image>`, and `/version` also reports the CI run that built it (CI-08). Builds the container image, then smoke-checks it with [`scripts/ci/smoke-check-image.sh`](scripts/ci/smoke-check-image.sh). The check confirms it starts, reports the right version and commit, and has no test hooks in Production. [`scripts/ci/check-openapi.sh`](scripts/ci/check-openapi.sh) then checks that the API it serves matches `docs/openapi.json` (CI-12). Trivy then fails the build on any high or critical vulnerability. On `main`, the image is pushed to GHCR, tagged with the commit SHA, its content hash and its version, with an SBOM and provenance attestation, and the commit is tagged `v<version>` (DEP-09).
 3. **Terraform:** `terraform fmt -check` and `terraform validate` on every root module under `infra/`, with no Azure credentials (CI-09). `plan` and `apply` are run by hand; [ADR 0003](docs/adr/0003-use-terraform.md) explains why CI doesn't plan.
 4. **Secret scan:** gitleaks scans every commit in the history, with values redacted in the log (CI-10). [`.gitleaks.toml`](.gitleaks.toml) allowlists only exact values that are public on purpose, such as the local test hooks key.
 
@@ -194,6 +199,21 @@ scripts/release-history.sh prod     # every build deployed to prod, newest first
 The git tag is a label, not a gate: GitHub won't let a workflow's own token tag a commit that changes a workflow file once it's no longer the newest commit, so in that case CI warns and shows the command to add the tag by hand.
 
 > **In practice:** on 2026-12-19 a drill deleted QA completely and rebuilt it from Terraform. The 22 resources came back in under 5 minutes, but getting QA's tests green took nearly two hours: the rebuild found a registry sign-in that only worked because of a token set by hand, a failed revision the deploy couldn't retry, and API tests that relied on data from an earlier UI test run. All three were fixed. See [case study 0011](docs/case-studies/0011-qa-teardown-and-rebuild-drill.md).
+
+### Setting up or rebuilding an environment
+
+Terraform creates everything in Azure. Two steps happen outside it, once per environment, and again after it's rebuilt:
+
+```bash
+cp infra/.env.example infra/.env                  # once: fill in the subscription and tenant IDs
+set -a; source infra/.env; set +a
+terraform -chdir=infra/envs/qa init
+terraform -chdir=infra/envs/qa apply
+scripts/grant-sql-identities.sh qa                # database users for the app and the deploy (go-sqlcmd)
+scripts/github-environment.sh qa                  # the qa GitHub Environment's variables and secrets
+```
+
+Then promote a build to it as usual. The grants script opens the SQL server's firewall to your IP only while it runs. The GitHub script copies the secrets from the environment's Key Vault without printing them. For prod, the grants script also sets up the demo reset's maintenance identity and denies the app any change to audit history; run it again after the first deploy if it says the audit table doesn't exist yet.
 
 ## End-to-end tests
 
@@ -289,11 +309,17 @@ tests/
   api/                         API tests (Bruno collection, YAML)
 docs/
   specification.md             requirements with IDs
+  openapi.json                 the API description, checked against every image CI builds
   adr/                         architecture decision records
   case-studies/                real incidents the pipeline caught, with saved evidence
 scripts/
   dotnet.sh                    run the .NET SDK in a container
   ci/smoke-check-image.sh      smoke check a built image (used by CI)
+  ci/check-openapi.sh          compare a built image's API with docs/openapi.json, or update it
+  grant-sql-identities.sh      database users after an environment is created
+  github-environment.sh        a GitHub Environment's variables and secrets, from Terraform and Key Vault
+  e2e-secrets.sh               E2E secrets for a deployed environment, from its Key Vault
+  release-history.sh           what ran where, from the deployment records
 .github/
   workflows/                   CI, deploy and CodeQL
   dependabot.yml               weekly dependency updates

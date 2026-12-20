@@ -1,7 +1,7 @@
 # Case study 0009: the security tests found a misconfigured server
 
 > **Date:** 2026-12-17 · **Status:** fixed and verified on dev (`310f563`, applied with Terraform); QA and prod were already correct
-> **Evidence:** [first run against dev (excerpt)](evidence/0009/bruno-dev-before-fix-excerpt.txt) · [response headers from every environment](evidence/0009/response-headers.txt) · [full run after the fix](evidence/0009/bruno-dev-after-fix.log)
+> **Evidence:** [first run against dev (excerpt)](evidence/0009/bruno-dev-before-fix-excerpt.txt) · [response headers from every environment](evidence/0009/response-headers.txt) · [full run after the fix](evidence/0009/bruno-dev-after-fix.log) · [dev's logs while it ran as Development](evidence/0009/dev-logs-development-period.txt)
 
 ## Summary
 
@@ -54,7 +54,7 @@ The guardrail matters more than the one-line fix. The environment module's valid
 
 - Dev sends HSTS, and stops showing stack traces on errors. Verified with `curl` and the full Bruno suite (evidence above).
 - QA (Staging) and prod (Production) were checked and were already correct.
-- **What isn't known:** whether anyone saw the developer exception page on dev while it was on. Dev's logs haven't been searched for server errors in that period. The collection's "no stack trace" check passed only because no request caused a server error.
+- **No stack traces were shown.** Whether anyone saw the developer exception page on dev while it was on was first left open. Dev's logs were searched on 2026-12-20 ([evidence](evidence/0009/dev-logs-development-period.txt)). They cover the whole time dev ran as Development, from its first app start on 2026-12-11 to the fix on 2026-12-18. In that time the app logged no unhandled request exception, which is what the page logs whenever it's shown. The only errors were the database waking up from auto-pause. The collection's "no stack trace" check passed only because no request caused a server error, and the logs show none did.
 
 ## What this demonstrates
 
@@ -67,4 +67,4 @@ The guardrail matters more than the one-line fix. The environment module's valid
 
 - **Bruno still isn't in the pipeline.** This was found because someone ran it by hand after a deploy. Running the `smoke` requests (which include the headers check) after every deploy, including prod, would catch the next one automatically.
 - **The HSTS check should say when it's skipped**, as described above.
-- **Dev's logs weren't checked** for developer exception pages served while it ran as Development.
+- ~~**Dev's logs weren't checked** for developer exception pages served while it ran as Development.~~ Done 2026-12-20: none were served (see Outcome).

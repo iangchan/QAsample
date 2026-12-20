@@ -154,7 +154,7 @@ test.describe('New contract form: the limits themselves are accepted', () => {
     await contractFormPage.submit({ ...input, title: `   ${input.title}   ` });
 
     // The page collapses spaces anyway; the edit form shows the stored value exactly.
-    await contractFormPage.gotoEdit(contractDetailsPage.contractId());
+    await contractFormPage.gotoEdit(await contractDetailsPage.contractId());
     await expect(contractFormPage.title).toHaveValue(input.title);
   });
 });

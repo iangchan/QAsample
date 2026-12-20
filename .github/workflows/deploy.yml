@@ -4,7 +4,7 @@
 #
 #   1. sign in to Azure with OIDC: no stored Azure credentials
 #   2. apply the database migrations that ship inside the image (DB-02)
-#   3. point the Container App at the digest
+#   3. point the Container App at the digest, as a new revision named after the run
 #   4. verify /version reports the image's commit, Azure reports the revision answering it
 #      runs the deployed digest, and /health/ready returns 200
 #   5. record what was deployed in the E2E tests' environments/<env>.json and commit it
@@ -162,10 +162,17 @@ jobs:
           az sql server firewall-rule delete \
             --resource-group "$RESOURCE_GROUP" --server "$SQL_SERVER" --name "$FIREWALL_RULE" --output none
 
+      # Every deploy gets a new revision, named after the run (e.g. ca-contractdemo-qa--run-123-1).
+      # Without a suffix, redeploying the image already on the app reuses its revision, and a
+      # revision that failed to start stays failed, so a retry could never succeed (case
+      # study 0011). The name also says which run deployed it.
       - name: Deploy the image
+        env:
+          REVISION_SUFFIX: run-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-            --image "$IMAGE" --output none
+            --image "$IMAGE" --revision-suffix "$REVISION_SUFFIX" --output none
+          echo "Deployed $IMAGE as revision $CONTAINER_APP--$REVISION_SUFFIX."
 
       # The new revision must report the commit the image was built from, and be ready
       # (database reachable, migrations current). Allow time for a cold start.
@@ -173,29 +180,35 @@ jobs:
         id: verify
         env:
           EXPECTED_COMMIT: ${{ steps.image.outputs.commit }}
+          EXPECTED_REVISION: ${{ vars.CONTAINER_APP_NAME }}--run-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
             --query "properties.configuration.ingress.fqdn" --output tsv)
           url="https://$fqdn"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
+          # Wait for this run's revision to answer, not just the right commit: when the same
+          # image is redeployed, the old revision reports that commit too until it's replaced.
           deadline=$((SECONDS + 600))
-          until [ "$(curl -fsS --max-time 30 "$url/version" | jq -r '.commitSha // empty')" = "$EXPECTED_COMMIT" ]; do
+          until [ "$(curl -fsS --max-time 30 "$url/version" | jq -r '.revision // empty')" = "$EXPECTED_REVISION" ]; do
             if [ $SECONDS -ge $deadline ]; then
-              echo "::error::$url/version never reported commit $EXPECTED_COMMIT."
+              echo "::error::$url/version never reported revision $EXPECTED_REVISION."
               exit 1
             fi
             sleep 15
           done
+          revision=$EXPECTED_REVISION
+          echo "/version is answered by revision $revision."
+
+          commit=$(curl -fsS --max-time 30 "$url/version" | jq -r '.commitSha // empty')
+          if [ "$commit" != "$EXPECTED_COMMIT" ]; then
+            echo "::error::$url/version reports commit '$commit', expected $EXPECTED_COMMIT."
+            exit 1
+          fi
           echo "/version reports commit $EXPECTED_COMMIT."
 
           # The image can't report its own digest, so ask Azure: the revision that answered
           # /version must be running exactly the digest this job deployed.
-          revision=$(curl -fsS --max-time 30 "$url/version" | jq -r '.revision // empty')
-          if [ -z "$revision" ]; then
-            echo "::error::$url/version did not report a revision."
-            exit 1
-          fi
           running=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
             --revision "$revision" --query "properties.template.containers[0].image" --output tsv)
           if [ "$running" != "$IMAGE" ]; then
