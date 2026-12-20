@@ -1,0 +1,35 @@
+QA during the load tests, per minute (UTC). Source: Azure Monitor metrics, fetched 2026-12-20.
+Database: sqldb-contractdemo-qa, serverless GP_S_Gen5, 2 vCores max, free offer.
+App: ca-contractdemo-qa, 0.5 CPU and 1 GiB, one replica.
+
+Run from this machine (local JMeter, QA)
+minute db cpu % db data read % app cpu (cores of 0.5) app memory MB requests
+ 17:57      0.0            0.0                      -             -        0
+ 17:58      0.0            0.0                   0.00           152        0
+ 17:59     14.2            2.5                   0.19           202      150
+ 18:00     71.5           10.8                   0.25           259     2068
+ 18:01    100.0            6.5                   0.21           281     2630
+ 18:02    100.0            4.2                   0.21           306     2623
+ 18:03     99.8            5.0                   0.20           307     2578
+ 18:04    100.0            4.5                   0.20           308     2616
+ 18:05     99.8            5.0                   0.20           309     2689
+ 18:06     86.5            4.8                   0.21           311     2508
+ 18:07      0.5            0.0                   0.13           315       94
+ 18:08      0.0            0.0                   0.01           328        0
+
+GitHub Actions run 50669520023
+minute db cpu % db data read % app cpu (cores of 0.5) app memory MB requests
+ 19:27      0.0            0.0                      -             -        0
+ 19:28      0.0            0.0                      -             -        0
+ 19:29      7.0            0.3                   0.09           177        5
+ 19:30     88.2            0.0                   0.32           263     2253
+ 19:31     95.2            0.0                   0.23           270     2475
+ 19:32    100.0            0.0                   0.21           299     2667
+ 19:33     99.8            0.0                   0.22           302     2629
+ 19:34    100.0            0.0                   0.22           303     2709
+ 19:35    100.0            0.0                   0.21           303     2757
+ 19:36    100.0            0.0                   0.20           304     2692
+ 19:37      3.8            0.0                   0.19           310      642
+
+Note: Azure's minutes appear about a minute later than the test's own clock. In the GitHub run, JMeter's log shows the warm-up at 19:28:47-19:29:50 and the contract list at 19:29:52-19:35:56, while the requests above start at 19:29-19:30 and end at 19:37. Read the shape, not the exact minute.
+The app's CPU is UsageNanoCores divided by 10^9. Requests counts every request the app received, including health probes.

@@ -309,7 +309,9 @@ It reads the same secrets files as the Playwright suite, and `npm run test:dev` 
 tests/load/run.sh qa
 ```
 
-It reads the same secrets files as the Playwright suite, and leaves JMeter's HTML reports in `tests/load/results/`. In the pipeline, [Load test](.github/workflows/load-test.yml) runs it by hand or every Sunday, keeps the reports as an artifact, and writes the results to the job summary. Load tests aren't part of the prod gate and don't run on every change: a run takes about 12 minutes, needs QA to itself, and a slow result can come from the network or a waking database rather than the code. So they report, and a missed target turns the run red without blocking a release. Run one before a release, or after a change that could affect speed.
+It reads the same secrets files as the Playwright suite, and leaves JMeter's HTML reports in `tests/load/results/`. In the pipeline, [Load test](.github/workflows/load-test.yml) runs it by hand or every Sunday, keeps the reports as an artifact, and writes the results to the job summary. Load tests aren't part of the prod gate and don't run on every change: a run takes about 10 minutes, needs QA to itself, and a slow result can come from the network or a waking database rather than the code. So they report, and a missed target turns the run red without blocking a release. Run one before a release, or after a change that could affect speed.
+
+> **In practice:** the first runs, on 2026-12-20, found the system's limit. The contract list missed its target (p95 1.9 s against 300 ms) with no errors, handling about 45 requests a second whether 5 or 50 users were sending them. Azure's metrics showed QA's free-tier database at 100% processor while the app used 40% of its CPU. Simultaneous creates passed. See [case study 0012](docs/case-studies/0012-load-test-found-database-limit.md).
 
 ## Repository layout
 

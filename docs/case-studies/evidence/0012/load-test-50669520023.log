@@ -1,0 +1,106 @@
+# Excerpt: GitHub Actions run 50669520023 (Load test, qa), step "Run the load tests".
+# JMeter startup warnings removed. Timestamps are UTC.
+2026-12-20T19:28:01.5589133Z Load testing qa, 0.2.21 (6427764) at https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io.
+2026-12-20T19:28:01.5815814Z Resetting the data.
+2026-12-20T19:28:16.2456502Z Smoke check: one sign-in and one create.
+2026-12-20T19:28:17.5130851Z Creating summariser <summary>
+2026-12-20T19:28:17.5175044Z Created the tree successfully using /home/runner/work/QAsample/QAsample/tests/load/concurrent-creates.jmx
+2026-12-20T19:28:17.5270940Z Starting standalone test @ 2026 Dec 20 19:28:17 UTC (1797794897520)
+2026-12-20T19:28:17.5392206Z Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+2026-12-20T19:28:19.8560363Z summary =      4 in 00:00:02 =    1.9/s Avg:   497 Min:   172 Max:  1005 Err:     0 (0.00%)
+2026-12-20T19:28:19.8561280Z Tidying up ...    @ 2026 Dec 20 19:28:19 UTC (1797794899855)
+2026-12-20T19:28:19.8561675Z ... end of run
+2026-12-20T19:28:21.4703388Z OK: 3 sign-ins and 1 'create contract' requests, 0 failed.
+2026-12-20T19:28:21.4747066Z Seeding the large-dataset scenario (5,000 contracts).
+2026-12-20T19:28:46.7196717Z Warming up: 5 users for 60 s (not counted).
+2026-12-20T19:28:47.6094286Z Creating summariser <summary>
+2026-12-20T19:28:47.6142246Z Created the tree successfully using /home/runner/work/QAsample/QAsample/tests/load/contract-list.jmx
+2026-12-20T19:28:47.6212503Z Starting standalone test @ 2026 Dec 20 19:28:47 UTC (1797794927616)
+2026-12-20T19:28:47.6291950Z Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+2026-12-20T19:29:00.0018858Z summary +    283 in 00:00:12 =   23.0/s Avg:   109 Min:    41 Max:   460 Err:     0 (0.00%) Active: 5 Started: 5 Finished: 0
+2026-12-20T19:29:30.0425423Z summary +   1333 in 00:00:30 =   44.4/s Avg:   112 Min:    42 Max:   297 Err:     0 (0.00%) Active: 5 Started: 5 Finished: 0
+2026-12-20T19:29:30.0426286Z summary =   1616 in 00:00:42 =   38.1/s Avg:   111 Min:    41 Max:   460 Err:     0 (0.00%)
+2026-12-20T19:29:50.2710602Z summary +    954 in 00:00:20 =   47.2/s Avg:   106 Min:    40 Max:   284 Err:     0 (0.00%) Active: 0 Started: 5 Finished: 5
+2026-12-20T19:29:50.2711583Z summary =   2570 in 00:01:03 =   41.1/s Avg:   109 Min:    40 Max:   460 Err:     0 (0.00%)
+2026-12-20T19:29:50.2713141Z Tidying up ...    @ 2026 Dec 20 19:29:50 UTC (1797794990271)
+2026-12-20T19:29:50.2715569Z ... end of run
+2026-12-20T19:29:51.6411021Z OK: 8 sign-ins and 2562 'list' requests, 0 failed.
+2026-12-20T19:29:51.6452204Z Contract list: 50 users, 60 s ramp-up, 360 s in all.
+2026-12-20T19:29:52.5937087Z Creating summariser <summary>
+2026-12-20T19:29:52.6125147Z Created the tree successfully using /home/runner/work/QAsample/QAsample/tests/load/contract-list.jmx
+2026-12-20T19:29:52.6198979Z Starting standalone test @ 2026 Dec 20 19:29:52 UTC (1797794992615)
+2026-12-20T19:29:52.6292965Z Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+2026-12-20T19:30:00.0105679Z summary +    203 in 00:00:07 =   27.7/s Avg:    80 Min:    39 Max:   406 Err:     0 (0.00%) Active: 5 Started: 5 Finished: 0
+2026-12-20T19:30:30.0453517Z summary +   1333 in 00:00:30 =   44.4/s Avg:   384 Min:    45 Max:  1319 Err:     0 (0.00%) Active: 30 Started: 30 Finished: 0
+2026-12-20T19:30:30.0454637Z summary =   1536 in 00:00:37 =   41.1/s Avg:   344 Min:    39 Max:  1319 Err:     0 (0.00%)
+2026-12-20T19:31:00.0200625Z summary +   1344 in 00:00:30 =   44.8/s Avg:   917 Min:   234 Max:  2508 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:31:00.0201597Z summary =   2880 in 00:01:07 =   42.8/s Avg:   611 Min:    39 Max:  2508 Err:     0 (0.00%)
+2026-12-20T19:31:30.0093404Z summary +   1336 in 00:00:30 =   44.5/s Avg:  1125 Min:   339 Max:  2443 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:31:30.0094293Z summary =   4216 in 00:01:37 =   43.3/s Avg:   774 Min:    39 Max:  2508 Err:     0 (0.00%)
+2026-12-20T19:32:00.0027828Z summary +   1307 in 00:00:30 =   43.6/s Avg:  1155 Min:   319 Max:  2742 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:32:00.0028695Z summary =   5523 in 00:02:07 =   43.4/s Avg:   864 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:32:30.0175994Z summary +   1335 in 00:00:30 =   44.5/s Avg:  1118 Min:   253 Max:  2395 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:32:30.0178908Z summary =   6858 in 00:02:37 =   43.6/s Avg:   914 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:33:00.0269426Z summary +   1348 in 00:00:30 =   44.9/s Avg:  1113 Min:   329 Max:  2598 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:33:00.0270377Z summary =   8206 in 00:03:07 =   43.8/s Avg:   947 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:33:30.0581257Z summary +   1347 in 00:00:30 =   44.9/s Avg:  1115 Min:   340 Max:  2467 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:33:30.0583908Z summary =   9553 in 00:03:37 =   43.9/s Avg:   970 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:34:00.0129910Z summary +   1380 in 00:00:30 =   46.1/s Avg:  1084 Min:   386 Max:  2532 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:34:00.0135447Z summary =  10933 in 00:04:07 =   44.2/s Avg:   985 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:34:30.0105972Z summary +   1362 in 00:00:30 =   45.4/s Avg:  1100 Min:   344 Max:  2159 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:34:30.0107242Z summary =  12295 in 00:04:37 =   44.3/s Avg:   997 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:35:00.0123366Z summary +   1374 in 00:00:30 =   45.8/s Avg:  1089 Min:   361 Max:  2257 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:35:00.0126387Z summary =  13669 in 00:05:07 =   44.5/s Avg:  1007 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:35:30.0144516Z summary +   1349 in 00:00:30 =   45.0/s Avg:  1110 Min:   355 Max:  2332 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-20T19:35:30.0146139Z summary =  15018 in 00:05:37 =   44.5/s Avg:  1016 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:35:55.5627731Z summary +   1141 in 00:00:26 =   44.7/s Avg:  1134 Min:   382 Max:  2498 Err:     0 (0.00%) Active: 0 Started: 50 Finished: 50
+2026-12-20T19:35:55.5628870Z summary =  16159 in 00:06:03 =   44.5/s Avg:  1024 Min:    39 Max:  2742 Err:     0 (0.00%)
+2026-12-20T19:35:55.5630567Z Tidying up ...    @ 2026 Dec 20 19:35:55 UTC (1797795355562)
+2026-12-20T19:35:56.7405124Z ... end of run
+2026-12-20T19:35:58.0868634Z Simultaneous creates: 30 users, 3 rounds.
+2026-12-20T19:35:59.0080794Z Creating summariser <summary>
+2026-12-20T19:35:59.0240808Z Created the tree successfully using /home/runner/work/QAsample/QAsample/tests/load/concurrent-creates.jmx
+2026-12-20T19:35:59.0314006Z Starting standalone test @ 2026 Dec 20 19:35:59 UTC (1797795359026)
+2026-12-20T19:35:59.0383955Z Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+2026-12-20T19:36:00.1759116Z summary +      4 in 00:00:01 =    3.7/s Avg:   228 Min:   153 Max:   427 Err:     0 (0.00%) Active: 30 Started: 30 Finished: 0
+2026-12-20T19:36:02.1867091Z summary +     89 in 00:00:02 =   44.2/s Avg:   432 Min:   168 Max:   827 Err:     0 (0.00%) Active: 0 Started: 30 Finished: 30
+2026-12-20T19:36:02.1868136Z summary =     93 in 00:00:03 =   30.2/s Avg:   423 Min:   153 Max:   827 Err:     0 (0.00%)
+2026-12-20T19:36:02.1871806Z Tidying up ...    @ 2026 Dec 20 19:36:02 UTC (1797795362186)
+2026-12-20T19:36:02.5679433Z ... end of run
+2026-12-20T19:36:04.0086169Z ### Load tests on qa, 0.2.21 (6427764)
+2026-12-20T19:36:04.0086508Z
+2026-12-20T19:36:04.0086756Z **Contract list (NFR-01):** 13471 requests in 300 s after a 60 s ramp-up, about 45 a second.
+2026-12-20T19:36:04.0087067Z
+2026-12-20T19:36:04.0087148Z | | Result | Target | |
+2026-12-20T19:36:04.0087434Z |---|---|---|---|
+2026-12-20T19:36:04.0087974Z | p95 | 1926 ms | under 300 ms | ❌ |
+2026-12-20T19:36:04.0088339Z | Errors | 0 (0.00%) | under 1% | ✅ |
+2026-12-20T19:36:04.0088531Z
+2026-12-20T19:36:04.0088663Z | Request | Count | Median | p95 | Max | Errors |
+2026-12-20T19:36:04.0088961Z |---|---|---|---|---|---|
+2026-12-20T19:36:04.0089290Z | 100 per page by counterparty | 1315 | 1268 ms | 1617 ms | 1969 ms | 0 |
+2026-12-20T19:36:04.0089956Z | counterparty contains | 1349 | 1169 ms | 1472 ms | 1817 ms | 0 |
+2026-12-20T19:36:04.0090350Z | expiring soon | 1320 | 616 ms | 796 ms | 946 ms | 0 |
+2026-12-20T19:36:04.0090702Z | first page | 1348 | 1087 ms | 1362 ms | 1601 ms | 0 |
+2026-12-20T19:36:04.0091068Z | page 150 by end date | 1389 | 1182 ms | 1493 ms | 2013 ms | 0 |
+2026-12-20T19:36:04.0091490Z | reference number prefix | 1349 | 1739 ms | 2152 ms | 2742 ms | 0 |
+2026-12-20T19:36:04.0091889Z | status Active | 1391 | 808 ms | 1028 ms | 1278 ms | 0 |
+2026-12-20T19:36:04.0092708Z | text search | 1389 | 1756 ms | 2204 ms | 2655 ms | 0 |
+2026-12-20T19:36:04.0093139Z | two statuses and a type | 1302 | 594 ms | 794 ms | 932 ms | 0 |
+2026-12-20T19:36:04.0093643Z | value range, highest first | 1319 | 784 ms | 1003 ms | 1251 ms | 0 |
+2026-12-20T19:36:04.0093934Z
+2026-12-20T19:36:04.0094026Z **Simultaneous creates (CT-01):**
+2026-12-20T19:36:04.0094160Z
+2026-12-20T19:36:04.0094228Z | Check | Result | |
+2026-12-20T19:36:04.0094396Z |---|---|---|
+2026-12-20T19:36:04.0094685Z | All creates were sent | 90 of 90 | ✅ |
+2026-12-20T19:36:04.0094946Z | Every create succeeded | 90 of 90 | ✅ |
+2026-12-20T19:36:04.0095251Z | No reference number repeated | 90 different numbers | ✅ |
+2026-12-20T19:36:04.0095440Z
+2026-12-20T19:36:04.0095531Z Create times: median 424 ms, slowest 827 ms.
+2026-12-20T19:36:04.0095688Z
+2026-12-20T19:36:04.0095764Z **Result: failed.**
+2026-12-20T19:36:04.0095863Z
+2026-12-20T19:36:04.0095969Z - contract list: p95 1926 ms, target under 300 ms
+2026-12-20T19:36:04.0096169Z
+2026-12-20T19:36:04.0147004Z Resetting qa's data to the baseline.

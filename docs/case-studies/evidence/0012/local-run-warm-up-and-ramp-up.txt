@@ -1,0 +1,56 @@
+# Run from this machine against QA, 2026-12-20 (17:59-18:06 UTC), 0.2.21 (6427764).
+# Computed from JMeter's result files (warm-up.jtl, contract-list.jtl): times in ms, p95 nearest-rank.
+# The ramp-up table groups the contract-list requests into 10-second buckets from the start of the test:
+# seconds from start, users running, requests per second, median and p95 response time.
+
+WARM-UP (5 users): 2144 requests
+  all: median 120.0 p95 200
+  list: 100 per page by counterparty: n=216 median=124.0 p95=202
+  list: counterparty contains: n=209 median=124 p95=192
+  list: expiring soon: n=214 median=92.0 p95=152
+  list: first page: n=235 median=172 p95=235
+  list: page 150 by end date: n=212 median=118.0 p95=175
+  list: reference number prefix: n=212 median=151.0 p95=212
+  list: status Active: n=216 median=101.0 p95=166
+  list: text search: n=213 median=152 p95=216
+  list: two statuses and a type: n=224 median=90.0 p95=137
+  list: value range, highest first: n=193 median=102 p95=151
+  rate per s: 35.7
+CONTRACT LIST by active users (10 s buckets): bucket_s users requests_per_s median p95
+     0   9   34.1     120    283
+    10  18   45.4     268    543
+    20  26   44.3     444    933
+    30  35   42.7     666   1292
+    40  44   44.8     798   1557
+    50  50   45.9     928   2082
+    60  50   42.4    1076   2039
+    70  50   44.1    1042   2002
+    80  50   44.4    1090   1904
+    90  50   44.1    1090   1989
+   100  50   43.8    1054   2017
+   110  50   42.9    1074   1976
+   120  50   43.1    1107   1971
+   130  50   41.6    1106   2134
+   140  50   44.1    1063   1956
+   150  50   42.9    1102   1907
+   160  50   45.4    1052   1944
+   170  50   43.0    1124   2055
+   180  50   44.4    1059   1929
+   190  50   42.8    1112   1969
+   200  50   42.3    1119   1992
+   210  50   43.9    1097   1922
+   220  50   43.9    1108   1912
+   230  50   44.9    1072   1913
+   240  50   41.8    1157   2006
+   250  50   44.5    1053   1822
+   260  50   43.5    1111   1851
+   270  50   46.3    1055   1823
+   280  50   44.9    1063   1878
+   290  50   46.0    1035   1901
+   300  50   44.9    1040   1789
+   310  50   45.6    1068   1850
+   320  50   42.3    1169   1907
+   330  50   42.3    1177   2000
+   340  50   42.6    1088   1905
+   350  50   43.4    1086   1916
+   360  23    0.2     553    659
