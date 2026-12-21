@@ -5,6 +5,7 @@ using ContractDemo.Application;
 using ContractDemo.Domain;
 using ContractDemo.Infrastructure;
 using ContractDemo.Infrastructure.Persistence;
+using ContractDemo.Infrastructure.Seeding;
 using ContractDemo.Web.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -180,7 +181,8 @@ app.UseAuthorization();
 if (metrics.Enabled)
 {
     app.UseMiddleware<VisitorCountingMiddleware>();
-    app.Lifetime.ApplicationStarted.Register(AppMetrics.ReportZeros); // the exporter is listening by then
+    // The exporter is listening by then. Every seeded account is a demo account (DM-02).
+    app.Lifetime.ApplicationStarted.Register(() => AppMetrics.ReportZeros(DataSeeder.BaselineUsers.Select(u => u.UserName)));
 }
 
 app.MapStaticAssets();
