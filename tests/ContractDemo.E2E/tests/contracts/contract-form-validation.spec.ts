@@ -7,7 +7,7 @@ import { type ContractField } from '@pages/ContractFormPage';
 import { type ContractInput } from '@helpers/contractsApi';
 
 /*
- * The New contract and Edit forms enforce the field rules in spec §4.1 (CT-02, CT-03, UI-06).
+ * The New Contract and Edit Contract forms enforce the field rules in spec §4.1 (CT-02, CT-03, UI-06).
  *
  * Every rule is checked twice:
  * - In the browser, as a user meets it: the field shows an error and no contract is created.
@@ -37,7 +37,7 @@ const rules: Rule[] = [
   { name: 'Value over 10,000,000.00 (CT-02)', input: { value: 10_000_000.01 }, field: 'value', message: 'Value must be between 0.00 and 10,000,000.00.' },
   { name: 'Value below 0 (CT-02)', input: { value: -1 }, field: 'value', message: 'Value must be between 0.00 and 10,000,000.00.' },
   { name: 'Value with more than 2 decimal places (CT-02)', input: { value: 1.005 }, field: 'value', message: 'Value can have at most 2 decimal places.' },
-  { name: 'Start date is required', input: { startDate: '' }, field: 'start-date', message: 'The Start date field is required.' },
+  { name: 'Start date is required', input: { startDate: '' }, field: 'start-date', message: 'The Start Date field is required.' },
   { name: 'Start date not in YYYY-MM-DD (UI-06)', input: { startDate: '01/02/2027' }, field: 'start-date', message: 'Enter the date as YYYY-MM-DD, for example 2026-12-13.' },
   { name: 'End date not in YYYY-MM-DD (UI-06)', input: { endDate: '2027-1-5' }, field: 'end-date', message: 'Enter the date as YYYY-MM-DD, for example 2026-12-13.' },
   { name: 'End date the same as the start date (CT-03)', input: { startDate: start, endDate: start }, field: 'end-date', message: 'End date must be after the start date.' },

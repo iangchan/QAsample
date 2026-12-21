@@ -9,15 +9,15 @@ import { authFile } from '@data/users';
  */
 test.use({ storageState: authFile('viewer') });
 
-const statusLabels = ['Draft', 'In review', 'Pending approval', 'Approved', 'Active', 'Expired', 'Terminated'];
+const statusLabels = ['Draft', 'In Review', 'Pending Approval', 'Approved', 'Active', 'Expired', 'Terminated'];
 
 test.describe('Status filter', () => {
   test('starts with any status, and offers every status', async ({ contractListPage }) => {
     await contractListPage.goto();
 
-    await expect(contractListPage.anyStatus).toHaveText('Any status');
+    await expect(contractListPage.anyStatus).toHaveText('Any Status');
     await expect(contractListPage.selectedStatuses).toHaveCount(0);
-    await expect(contractListPage.statusPicker.locator('option')).toHaveText(['Add a status…', ...statusLabels]);
+    await expect(contractListPage.statusPicker.locator('option')).toHaveText(['Add a Status…', ...statusLabels]);
   });
 
   test('+ adds a status: it is listed beside the picker, leaves the picker, and filters the list', async ({ contractListPage }) => {
@@ -75,7 +75,7 @@ test.describe('Status filter', () => {
     }
 
     await expect(contractListPage.selectedStatuses).toHaveText(statusLabels.map((l) => `${l} ×`));
-    await expect(contractListPage.statusPicker.locator('option')).toHaveText(['Add a status…']);
+    await expect(contractListPage.statusPicker.locator('option')).toHaveText(['Add a Status…']);
   });
 });
 
@@ -182,10 +182,10 @@ test.describe('Filter values that can\'t be used (SR-01, SR-04, UI-06)', () => {
   });
 
   for (const [filter, label, testId] of [
-    ['StartFrom', 'Starts on or after', 'filter-start-from'],
-    ['StartTo', 'Starts on or before', 'filter-start-to'],
-    ['EndFrom', 'Ends on or after', 'filter-end-from'],
-    ['EndTo', 'Ends on or before', 'filter-end-to'],
+    ['StartFrom', 'Starts on or After', 'filter-start-from'],
+    ['StartTo', 'Starts on or Before', 'filter-start-to'],
+    ['EndFrom', 'Ends on or After', 'filter-end-from'],
+    ['EndTo', 'Ends on or Before', 'filter-end-to'],
   ] as const) {
     test(`a ${label.toLowerCase()} date not in YYYY-MM-DD is named, and kept as typed`, async ({ page, contractListPage }) => {
       await page.goto(`/Contracts?${filter}=${encodeURIComponent('12/31/2030')}`);
@@ -199,7 +199,7 @@ test.describe('Filter values that can\'t be used (SR-01, SR-04, UI-06)', () => {
   test('a value filter that isn\'t a number is named', async ({ page, contractListPage }) => {
     await page.goto('/Contracts?ValueMin=lots&ValueMax=100');
 
-    await expect(contractListPage.filterErrors).toHaveText('Minimum value: Enter a number.');
+    await expect(contractListPage.filterErrors).toHaveText('Minimum Value: Enter a number.');
     await expect(contractListPage.valueMax).toHaveValue('100');
     await expect(contractListPage.rows.first()).toBeVisible();
   });

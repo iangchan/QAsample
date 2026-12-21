@@ -83,7 +83,7 @@ test.describe('Draft (LC-01, LC-12, LC-15)', () => {
       const contract = { id: await contractDetailsPage.contractId(), referenceNumber: ref, status: 'Draft' };
       for (const role of ['viewer', 'reviewer', 'approver'] as Role[]) {
         const other = await openAs(browser, baseURL, role, contract);
-        await expect.soft(other.page.getByTestId('status-title'), `${role} opens the draft`).toHaveText('Not found');
+        await expect.soft(other.page.getByTestId('status-title'), `${role} opens the draft`).toHaveText('Not Found');
         await other.context.close();
       }
       const admin = await openAs(browser, baseURL, 'admin', contract);
@@ -103,7 +103,7 @@ test.describe('Draft (LC-01, LC-12, LC-15)', () => {
     await contractListPage.searchFor(contract.referenceNumber);
     await expect(contractListPage.row(contract.referenceNumber)).toHaveCount(0);
     await contractDetailsPage.gotoContract(contract.id);
-    await expect(page.getByTestId('status-title')).toHaveText('Not found');
+    await expect(page.getByTestId('status-title')).toHaveText('Not Found');
   });
 
   test('a draft whose start date has passed can\'t be submitted (LC-02)', async ({ request, contractDetailsPage }) => {
@@ -127,7 +127,7 @@ test.describe('Review and approval (LC-02 to LC-07)', () => {
     await test.step('the owner submits it for review (LC-02)', async () => {
       await owner.details.submitForReview();
       await expect(owner.details.flashSuccess).toHaveText('Submitted for review.');
-      await expect(owner.details.status).toHaveText('In review');
+      await expect(owner.details.status).toHaveText('In Review');
       await expect(owner.details.noActions).toBeVisible();
     });
 
@@ -136,7 +136,7 @@ test.describe('Review and approval (LC-02 to LC-07)', () => {
       await expectActions(reviewer.details, ['forward', 'return'], 'the Reviewer');
       await reviewer.details.forward('Terms checked.');
       await expect(reviewer.details.flashSuccess).toHaveText('Forwarded for approval.');
-      await expect(reviewer.details.status).toHaveText('Pending approval');
+      await expect(reviewer.details.status).toHaveText('Pending Approval');
       await expect(reviewer.details.reviewer).toHaveText(displayNames.reviewer);
       await expect(reviewer.details.reviewComments).toHaveCount(1);
       await expect(reviewer.details.reviewComments.first()).toContainText('forwarded for approval');
@@ -186,7 +186,7 @@ test.describe('Review and approval (LC-02 to LC-07)', () => {
     const first = await openAs(browser, baseURL, 'approver', contract);
     await first.details.approve();
     await expect(first.details.flashSuccess).toHaveText('Approval recorded.');
-    await expect(first.details.status).toHaveText('Pending approval');
+    await expect(first.details.status).toHaveText('Pending Approval');
     await expect(first.details.approvalProgress).toHaveText('1 of 2');
     // An Approver can't approve the same contract twice, nor reject what they approved.
     await expect(first.details.noActions).toBeVisible();
@@ -230,7 +230,7 @@ test.describe('Sending a contract back (LC-03, LC-05, BR-05)', () => {
 
     await reviewer.details.returnForChanges('');
     await expect(reviewer.details.flashError).toContainText('comment');
-    await expect(reviewer.details.status).toHaveText('In review');
+    await expect(reviewer.details.status).toHaveText('In Review');
 
     await reviewer.details.returnForChanges('The end date should match the quote.');
     // It's a draft again, which only its owner can see: the Reviewer goes to their dashboard (UI-07).
@@ -247,7 +247,7 @@ test.describe('Sending a contract back (LC-03, LC-05, BR-05)', () => {
     await expect(owner.details.reviewComments.first()).toContainText('The end date should match the quote.');
     await expectActions(owner.details, ['edit', 'submit', 'delete'], 'the owner of a returned draft');
     await owner.details.submitForReview();
-    await expect(owner.details.status).toHaveText('In review');
+    await expect(owner.details.status).toHaveText('In Review');
 
     await closeAll(reviewer, owner);
   });
@@ -264,7 +264,7 @@ test.describe('Sending a contract back (LC-03, LC-05, BR-05)', () => {
     await expect(rejecter.details.approvalProgress).toHaveText('1 of 2');
     await rejecter.details.reject('');
     await expect(rejecter.details.flashError).toContainText('comment');
-    await expect(rejecter.details.status).toHaveText('Pending approval');
+    await expect(rejecter.details.status).toHaveText('Pending Approval');
 
     await rejecter.details.reject('Value is over the approved budget.');
     const dashboard = new DashboardPage(rejecter.page);
@@ -297,7 +297,7 @@ test.describe('Separation of duties (BR-01, BR-02)', () => {
     contract = await (await api(request, 'reviewer')).forward(contract);
 
     const ownerPage = await openAs(browser, baseURL, 'authorApprover', contract);
-    await expect(ownerPage.details.status).toHaveText('Pending approval');
+    await expect(ownerPage.details.status).toHaveText('Pending Approval');
     await expect(ownerPage.details.noActions).toBeVisible();
 
     const approver = await openAs(browser, baseURL, 'approver', contract);
@@ -320,7 +320,7 @@ test.describe('Separation of duties (BR-01, BR-02)', () => {
 
     const forwarder = await openAsUser(browser, baseURL, reviewerApprover.userName, reviewerApprover.password, contract);
     await forwarder.details.forward();
-    await expect(forwarder.details.status).toHaveText('Pending approval');
+    await expect(forwarder.details.status).toHaveText('Pending Approval');
     await expect(forwarder.details.noActions).toBeVisible();
 
     const approver = await openAs(browser, baseURL, 'approver', contract);

@@ -206,14 +206,14 @@ test('once its end date has passed, a contract can\'t be forwarded or approved, 
   await test.step('the day after, a Reviewer\'s page opened earlier can\'t forward it', async () => {
     await forwarding.forward();
     await expect(forwarding.flashError).toHaveText(refusal);
-    await expect(forwarding.status).toHaveText('In review');
+    await expect(forwarding.status).toHaveText('In Review');
     await expect(forwarding.history('contract.forwarded')).toHaveCount(0);
   });
 
   await test.step('nor can an Approver\'s page approve one already forwarded', async () => {
     await approving.approve();
     await expect(approving.flashError).toHaveText(refusal);
-    await expect(approving.status).toHaveText('Pending approval');
+    await expect(approving.status).toHaveText('Pending Approval');
     await expect(approving.approvalDecisions).toHaveCount(0);
   });
 

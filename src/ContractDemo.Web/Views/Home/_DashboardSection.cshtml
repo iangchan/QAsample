@@ -10,7 +10,7 @@
         </h2>
         @if (total > 0)
         {
-            <a href="@Model.ViewAllUrl" class="small" data-testid="dashboard-@(Model.Key)-all">View all @total</a>
+            <a href="@Model.ViewAllUrl" class="small" data-testid="dashboard-@(Model.Key)-all">View All @total</a>
         }
     </div>
     <partial name="_ContractTable" model="Model.Result.Items" view-data='new ViewDataDictionary(ViewData) { ["TestId"] = Model.Key + "-table", ["Empty"] = Model.Empty }' />

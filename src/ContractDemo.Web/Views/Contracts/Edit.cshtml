@@ -1,12 +1,12 @@
 @model ContractFormModel
 @{
-    ViewData["Title"] = "Edit contract";
+    ViewData["Title"] = "Edit Contract";
 }
-<h1 class="h3 mb-3">Edit contract</h1>
+<h1 class="h3 mb-3">Edit Contract</h1>
 <form method="post" asp-action="Edit" asp-route-id="@Model.Id" data-testid="contract-form">
     <partial name="_Form" model="Model" />
     <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="btn btn-primary" data-testid="save-contract">Save changes</button>
+        <button type="submit" class="btn btn-primary" data-testid="save-contract">Save Changes</button>
         <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>

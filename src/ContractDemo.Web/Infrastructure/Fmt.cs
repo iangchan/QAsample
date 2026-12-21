@@ -35,7 +35,7 @@ public static partial class Fmt
 
     public static string Time(DateTimeOffset? time) => time is { } t ? Time(t) : "—";
 
-    /// <summary>"PendingApproval" → "Pending approval".</summary>
+    /// <summary>"PendingApproval" → "Pending Approval": Title Case, like every short label (UI-08).</summary>
     public static string Words(Enum value)
     {
         var text = value.ToString();
@@ -44,16 +44,15 @@ public static partial class Fmt
             return text;
         }
 
-        var spaced = WordBoundary().Replace(text, " $1").ToLowerInvariant();
-        return char.ToUpperInvariant(spaced[0]) + spaced[1..];
+        return WordBoundary().Replace(text, " $1");
     }
 
     /// <summary>What a queue holds, as the dashboard and the contract list's filter name it.</summary>
     public static string Queue(ContractQueue queue) => queue switch
     {
-        ContractQueue.MyDrafts => "My drafts",
-        ContractQueue.Review => "Awaiting my review",
-        _ => "Awaiting my approval",
+        ContractQueue.MyDrafts => "My Drafts",
+        ContractQueue.Review => "Awaiting My Review",
+        _ => "Awaiting My Approval",
     };
 
     public static string StatusBadge(ContractStatus status) => status switch

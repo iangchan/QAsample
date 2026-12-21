@@ -26,15 +26,15 @@
                 <label class="form-check-label" for="role-@role">@role</label>
             </div>
         }
-        <button type="submit" class="btn btn-primary mt-2" data-testid="save-roles">Save roles</button>
+        <button type="submit" class="btn btn-primary mt-2" data-testid="save-roles">Save Roles</button>
     </fieldset>
 </form>
 
 <form method="post" asp-action="SetActive" asp-route-id="@u.Id" data-testid="active-form">
     <input type="hidden" name="active" value="@(u.IsActive ? "false" : "true")" />
     <button type="submit" class="btn @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")" disabled="@locked" data-testid="toggle-active">
-        @(u.IsActive ? "Deactivate user" : "Reactivate user")
+        @(u.IsActive ? "Deactivate User" : "Reactivate User")
     </button>
 </form>
 
-<p class="mt-4"><a asp-action="Index">Back to users</a></p>
+<p class="mt-4"><a asp-action="Index">Back to Users</a></p>

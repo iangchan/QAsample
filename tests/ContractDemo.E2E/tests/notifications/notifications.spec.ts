@@ -236,7 +236,7 @@ test.describe('Reading notifications (§9.3)', () => {
       document.body.appendChild(form);
       form.submit();
     }, id);
-    await expect(other.page.getByTestId('status-title')).toHaveText('Not found');
+    await expect(other.page.getByTestId('status-title')).toHaveText('Not Found');
 
     await owner.notifications.goto();
     await expect(owner.notifications.about(contract.referenceNumber)).toHaveAttribute('data-read', 'false');

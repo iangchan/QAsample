@@ -2,6 +2,7 @@
 
 > **Date:** 2026-12-13 · **Status:** changed and passing on the local stack; not yet committed or deployed
 > **Evidence:** screenshots in [`evidence/0005/`](evidence/0005/), taken on the local stack with the same seed data and searches before and after the change
+> **Note:** the screenshots show the page as it was on 2026-12-13. Its labels have since moved to Title Case (spec UI-08, 2026-12-21), so "Any status" now reads "Any Status", and "Pending approval" reads "Pending Approval".
 
 ## Summary
 

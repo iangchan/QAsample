@@ -313,7 +313,7 @@ test.describe('Who may read a contract\'s history (spec §3)', () => {
       sessions.push(session);
       const details = new ContractDetailsPage(session.page);
       await details.gotoContract(contract.id);
-      await expect(details.status, `${role} opens it`).toHaveText('In review');
+      await expect(details.status, `${role} opens it`).toHaveText('In Review');
       await expect.soft(details.historyRows.first(), `${role}: History`).toBeVisible({ visible: shown });
     }
     await closeAll(...sessions);

@@ -19,7 +19,7 @@
 <div class="row g-4">
     <div class="col-lg-8">
         <section aria-labelledby="fields-heading">
-            <h2 id="fields-heading" class="visually-hidden">Contract details</h2>
+            <h2 id="fields-heading" class="visually-hidden">Contract Details</h2>
             <dl class="row contract-fields" data-testid="contract-fields">
                 <dt class="col-sm-4">Counterparty</dt>
                 <dd class="col-sm-8" data-testid="field-counterparty">@c.CounterpartyName</dd>
@@ -38,19 +38,19 @@
                     <dt class="col-sm-4">Reviewer</dt>
                     <dd class="col-sm-8" data-testid="field-reviewer">@Model.Name(c.ReviewerId)</dd>
                 }
-                <dt class="col-sm-4">Approvals needed</dt>
+                <dt class="col-sm-4">Approvals Needed</dt>
                 <dd class="col-sm-8" data-testid="field-required-approvals">@c.RequiredApprovals</dd>
                 @if (c.Status == ContractStatus.PendingApproval)
                 {
-                    <dt class="col-sm-4">Approvals so far</dt>
+                    <dt class="col-sm-4">Approvals So Far</dt>
                     <dd class="col-sm-8" data-testid="field-approval-progress">@roundApprovals of @c.RequiredApprovals</dd>
                 }
                 @if (c.TerminationReason is not null)
                 {
-                    <dt class="col-sm-4">Termination reason</dt>
+                    <dt class="col-sm-4">Termination Reason</dt>
                     <dd class="col-sm-8" data-testid="field-termination-reason">@c.TerminationReason</dd>
                 }
-                <dt class="col-sm-4">Last updated</dt>
+                <dt class="col-sm-4">Last Updated</dt>
                 <dd class="col-sm-8" data-testid="field-updated">@Fmt.Time(c.UpdatedAt)</dd>
             </dl>
             @if (!string.IsNullOrWhiteSpace(c.Description))
@@ -63,7 +63,7 @@
         @if (c.ReviewComments.Count > 0 || c.Approvals.Count > 0)
         {
             <section class="mt-4" aria-labelledby="decisions-heading" data-testid="decisions">
-                <h2 id="decisions-heading" class="h5">Review and approval decisions</h2>
+                <h2 id="decisions-heading" class="h5">Review and Approval Decisions</h2>
                 <ul class="list-group">
                     @foreach (var r in c.ReviewComments.OrderBy(r => r.CreatedAt))
                     {
@@ -130,32 +130,32 @@
             {
                 <form method="post" asp-action="Submit" asp-route-id="@c.Id">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <button type="submit" class="btn btn-primary w-100" data-testid="action-submit">Submit for review</button>
+                    <button type="submit" class="btn btn-primary w-100" data-testid="action-submit">Submit for Review</button>
                 </form>
             }
             @if (p.CanForward)
             {
                 <form method="post" asp-action="Forward" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="forward-comment" class="form-label small">Comment (optional)</label>
+                    <label for="forward-comment" class="form-label small">Comment (Optional)</label>
                     <textarea id="forward-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="forward-comment"></textarea>
-                    <button type="submit" class="btn btn-primary w-100" data-testid="action-forward">Forward for approval</button>
+                    <button type="submit" class="btn btn-primary w-100" data-testid="action-forward">Forward for Approval</button>
                 </form>
             }
             @if (p.CanReturn)
             {
                 <form method="post" asp-action="Return" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="return-comment" class="form-label small">What needs to change? (required)</label>
+                    <label for="return-comment" class="form-label small">What Needs to Change? (Required)</label>
                     <textarea id="return-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="return-comment"></textarea>
-                    <button type="submit" class="btn btn-warning w-100" data-testid="action-return">Return for changes</button>
+                    <button type="submit" class="btn btn-warning w-100" data-testid="action-return">Return for Changes</button>
                 </form>
             }
             @if (p.CanApprove)
             {
                 <form method="post" asp-action="Approve" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="approve-comment" class="form-label small">Comment (optional)</label>
+                    <label for="approve-comment" class="form-label small">Comment (Optional)</label>
                     <textarea id="approve-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="approve-comment"></textarea>
                     <button type="submit" class="btn btn-success w-100" data-testid="action-approve">Approve</button>
                 </form>
@@ -164,7 +164,7 @@
             {
                 <form method="post" asp-action="Reject" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="reject-comment" class="form-label small">Reason for rejecting (required)</label>
+                    <label for="reject-comment" class="form-label small">Reason for Rejecting (Required)</label>
                     <textarea id="reject-comment" name="comment" class="form-control mb-2" rows="2" maxlength="2000" data-testid="reject-comment"></textarea>
                     <button type="submit" class="btn btn-outline-danger w-100" data-testid="action-reject">Reject</button>
                 </form>
@@ -173,7 +173,7 @@
             {
                 <form method="post" asp-action="Renew" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="renew-date" class="form-label small">New end date (YYYY-MM-DD)</label>
+                    <label for="renew-date" class="form-label small">New End Date (YYYY-MM-DD)</label>
                     <input id="renew-date" name="newEndDate" class="form-control mb-2" value="@Fmt.Date(c.EndDate.AddYears(1))" @Fmt.DateInputAttributes data-testid="renew-date" />
                     <button type="submit" class="btn btn-primary w-100" data-testid="action-renew">Renew</button>
                 </form>
@@ -182,7 +182,7 @@
             {
                 <form method="post" asp-action="Terminate" asp-route-id="@c.Id" class="border rounded p-2">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <label for="terminate-reason" class="form-label small">Termination reason (10–1,000 characters)</label>
+                    <label for="terminate-reason" class="form-label small">Termination Reason (10–1,000 Characters)</label>
                     <textarea id="terminate-reason" name="reason" class="form-control mb-2" rows="2" maxlength="1000" data-testid="terminate-reason"></textarea>
                     <button type="submit" class="btn btn-danger w-100" data-testid="action-terminate">Terminate</button>
                 </form>
@@ -191,7 +191,7 @@
             {
                 <form method="post" asp-action="Delete" asp-route-id="@c.Id">
                     <input type="hidden" name="rowVersion" value="@version" />
-                    <button type="submit" class="btn btn-outline-danger w-100" data-testid="action-delete">Delete draft</button>
+                    <button type="submit" class="btn btn-outline-danger w-100" data-testid="action-delete">Delete Draft</button>
                 </form>
             }
         </div>

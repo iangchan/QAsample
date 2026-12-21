@@ -33,8 +33,12 @@ runtime:
           expect(listed).to.deep.equal(['viewer1', 'author1', 'reviewer1', 'approver1', 'admin1', 'author.approver']);
         });
 
-        test('the shared password is shown', function () {
-          expect(html).to.match(/data-testid="demo-password">[^<]+</);
+        test('the shared password is shown alone, with nothing around it to copy by mistake', function () {
+          expect(html).to.match(/data-testid="demo-password">[^<\s]+</);
+        });
+
+        test('a copy button is offered for the password', function () {
+          expect(html).to.include('data-copy-target="demo-password"');
         });
 
         res.setBody('[sign-in page HTML omitted]');

@@ -54,7 +54,7 @@ test.describe('Review comments', () => {
       await reviewer.details.returnForChanges(comment);
 
       await expect(reviewer.details.flashError).toHaveText(commentRequired);
-      await expect(reviewer.details.status).toHaveText('In review');
+      await expect(reviewer.details.status).toHaveText('In Review');
       await reviewer.context.close();
     });
 
@@ -64,7 +64,7 @@ test.describe('Review comments', () => {
       await approver.details.reject(comment);
 
       await expect(approver.details.flashError).toHaveText(commentRequired);
-      await expect(approver.details.status).toHaveText('Pending approval');
+      await expect(approver.details.status).toHaveText('Pending Approval');
       await expect(approver.details.approvalDecisions).toHaveCount(0);
       await approver.context.close();
     });
@@ -90,7 +90,7 @@ test.describe('Review comments', () => {
         await reviewer.details.liftBrowserChecks();
         await act();
         await expect(reviewer.details.flashError).toHaveText(commentRequired);
-        await expect(reviewer.details.status).toHaveText('In review');
+        await expect(reviewer.details.status).toHaveText('In Review');
       }
     });
 
@@ -99,7 +99,7 @@ test.describe('Review comments', () => {
         await approver.details.liftBrowserChecks();
         await act();
         await expect(approver.details.flashError).toHaveText(commentRequired);
-        await expect(approver.details.status).toHaveText('Pending approval');
+        await expect(approver.details.status).toHaveText('Pending Approval');
       }
       await expect(approver.details.approvalDecisions).toHaveCount(0);
     });
@@ -114,7 +114,7 @@ test.describe('Review comments', () => {
 
     await reviewer.details.forward(comment);
 
-    await expect(reviewer.details.status).toHaveText('Pending approval');
+    await expect(reviewer.details.status).toHaveText('Pending Approval');
     await expect(reviewer.details.reviewComments).toHaveCount(1);
     await expect(reviewer.details.reviewComments).toContainText(comment);
     await reviewer.context.close();

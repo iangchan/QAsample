@@ -228,7 +228,7 @@ test.describe('Dashboard follows a contract through review and approval (UI-05)'
       const list = new ContractListPage(reviewer.page);
       await expectCountMatchesList(reviewer.dashboard, list, 'review');
       await expect(list.queueFilter).toHaveValue('Review');
-      await expectInQueue(list, ref, 'In review');
+      await expectInQueue(list, ref, 'In Review');
     });
 
     contract = await asReviewer.forward(contract);
@@ -240,7 +240,7 @@ test.describe('Dashboard follows a contract through review and approval (UI-05)'
       const list = new ContractListPage(approver.page);
       await expectCountMatchesList(approver.dashboard, list, 'approval');
       await expect(list.queueFilter).toHaveValue('Approval');
-      await expectInQueue(list, ref, 'Pending approval');
+      await expectInQueue(list, ref, 'Pending Approval');
     });
 
     contract = await asApprover.approve(contract);

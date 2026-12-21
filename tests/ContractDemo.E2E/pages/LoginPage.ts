@@ -19,8 +19,8 @@ export class LoginPage extends Layout {
 
   constructor(page: Page) {
     super(page);
-    this.heading = page.getByRole('heading', { name: 'Sign in' });
-    this.userName = page.getByLabel('User name');
+    this.heading = page.getByRole('heading', { name: 'Sign In', exact: true });
+    this.userName = page.getByLabel('User Name', { exact: true });
     this.password = page.getByLabel('Password');
     this.submit = page.getByRole('button', { name: 'Sign in' });
     this.error = page.getByTestId('login-error');

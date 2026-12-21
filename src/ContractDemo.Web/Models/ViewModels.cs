@@ -7,7 +7,7 @@ namespace ContractDemo.Web.Models;
 public sealed class LoginViewModel
 {
     [Required]
-    [Display(Name = "User name")]
+    [Display(Name = "User Name")]
     public string UserName { get; set; } = string.Empty;
 
     [Required]
@@ -47,18 +47,18 @@ public sealed class ContractFormModel
     [Range(typeof(decimal), "0", "10000000", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true, ErrorMessage = "Value must be between 0.00 and 10,000,000.00.")]
     public decimal Value { get; set; }
 
-    [Display(Name = "Start date")]
+    [Display(Name = "Start Date")]
     [DataType(DataType.Date)]
     public DateOnly StartDate { get; set; }
 
-    [Display(Name = "End date")]
+    [Display(Name = "End Date")]
     [DataType(DataType.Date)]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "Renewal")]
     public RenewalType RenewalType { get; set; } = RenewalType.None;
 
-    [Display(Name = "Renewal notice (days)")]
+    [Display(Name = "Renewal Notice (Days)")]
     [Range(0, ContractDetails.RenewalNoticeMax, ErrorMessage = "Renewal notice must be 0–180 days.")]
     public int RenewalNoticeDays { get; set; } = ContractDetails.DefaultRenewalNoticeDays;
 
@@ -260,13 +260,13 @@ public sealed class UserFormModel
 {
     // Messages match the service's, so a rule reads the same wherever it's caught.
     [Required]
-    [Display(Name = "User name")]
+    [Display(Name = "User Name")]
     [StringLength(100, MinimumLength = 3, ErrorMessage = "User name must be 3–100 characters.")]
     [RegularExpression(@"^[A-Za-z0-9._@-]*$", ErrorMessage = "User name can only contain letters, digits, and . _ @ -")]
     public string UserName { get; set; } = string.Empty;
 
     [Required]
-    [Display(Name = "Display name")]
+    [Display(Name = "Display Name")]
     [StringLength(100, ErrorMessage = "Display name is required (at most 100 characters).")]
     public string DisplayName { get; set; } = string.Empty;
 

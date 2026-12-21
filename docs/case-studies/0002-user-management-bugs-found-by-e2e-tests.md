@@ -2,6 +2,7 @@
 
 > **Date:** 2026-12-12 to 2026-12-13 · **Status:** fixed and passing on the local stack; not yet committed or deployed (see [Outcome](#outcome))
 > **Evidence:** [Playwright run against dev 0.1.19](evidence/0002/playwright-run-2026-12-12.txt) · [dotless email accepted](evidence/0002/dotless-email-localhost-accepted.png) · [demo account editable](evidence/0002/demo-account-editable.png) · failing tests committed in [`c73842c`](https://github.com/iangchan/QAsample/commit/c73842c)
+> **Note:** the screenshots show the app as it was on 2026-12-12. Its labels have since moved to Title Case (spec UI-08, 2026-12-21), so "Save roles" now reads "Save Roles".
 
 ## Summary
 

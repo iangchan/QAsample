@@ -24,8 +24,20 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | ✅ Done: format, build and migration checks, unit tests with coverage floors, CodeQL, gitleaks, Trivy, SBOM and Terraform checks. A separate integration-test layer was planned and then dropped, since the API and UI tests already run against the real database ([ADR 0022](docs/adr/0022-no-integration-test-layer.md)) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
 | 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Still to come: blue/green deploys |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (644 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (126 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
-| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility, an OWASP ZAP baseline scan of the web UI is part of every QA test run, and JMeter load tests run against QA by hand and every Sunday. Still to come: Prometheus/Grafana |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (over 640 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (126 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
+| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | ✅ Done: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility and checks that saved text can't inject HTML, an OWASP ZAP baseline scan of the web UI is part of every QA test run, and JMeter load tests run against QA by hand and every Sunday. Every environment sends metrics to Grafana Cloud through OpenTelemetry, and prod has an uptime check and email alerts, all set up with Terraform |
+
+## Screenshots
+
+From QA's test run for release 0.2.25 (the same run that cleared it for prod), and prod's monitoring:
+
+| | |
+|---|---|
+| [![Playwright report: the contract lifecycle tests, all passing](docs/screenshots/playwright-report.png)](docs/screenshots/playwright-report.png)<br>**Playwright:** 644 tests in three browsers, all passing. Each test names the requirement it checks. | [![Bruno report: 125 requests, 0 failures](docs/screenshots/bruno-report.png)](docs/screenshots/bruno-report.png)<br>**Bruno API tests:** 125 requests and 186 tests, no failures. |
+| [![ZAP report: no high, medium or low alerts](docs/screenshots/zap-report.png)](docs/screenshots/zap-report.png)<br>**OWASP ZAP baseline scan:** no high, medium or low alerts. | [![Grafana alert rules: five prod rules, all normal](docs/screenshots/grafana-alert-rules.png)](docs/screenshots/grafana-alert-rules.png)<br>**Grafana alerts:** prod's five rules, managed by Terraform. |
+
+[![Grafana dashboard for prod](docs/screenshots/grafana-dashboard.png)](docs/screenshots/grafana-dashboard.png)
+**Grafana dashboard (prod, last 24 hours):** visitors, sign-ins, contract actions, requests and the .NET runtime.
 
 ## Tech stack
 
@@ -327,6 +339,8 @@ tests/security/zap-baseline.sh qa
 It reads the seed password from the same secrets file as the Playwright suite, and leaves ZAP's HTML and JSON reports in `tests/security/results/`, with any copy of the password or sign-in cookie removed. It runs last in every QA test run, so it's part of the prod gate: a high-risk finding fails the run, and so does a finding [`zap-rules.tsv`](tests/security/zap-rules.tsv) sets to FAIL, which keeps a fixed problem from coming back. Other medium and low findings are listed in the job summary as warnings, to fix or to ignore in `zap-rules.tsv` with a written reason.
 
 > **In practice:** the first scan, on 2026-12-20, found no high or medium problems, and one low one: the anti-forgery cookie was sent without the `Secure` flag, which ASP.NET leaves off that cookie by default. Release 0.2.22 fixed it, QA's next test run confirmed it, and the scan now fails if it ever comes back. The API isn't scanned by ZAP: Bruno's security folder covers it.
+
+A passive scan can't tell whether text saved by one user is safe to show to another, so a Playwright test covers that instead (spec SEC-02): [`tests/security/stored-xss.spec.ts`](tests/ContractDemo.E2E/tests/security/stored-xss.spec.ts) saves a contract whose title, counterparty and description contain script tags, an image with an `onerror` handler, a `javascript:` link and an SVG with `onload`. It then opens every page that shows that text: the contract's page, the list, the dashboard, the edit form and the admin audit log. Each payload is marked with a `data-xss` attribute, so the test fails if any of them becomes a real element on the page, or if any of its scripts runs, even if the content security policy would have blocked it.
 
 ## Metrics
 

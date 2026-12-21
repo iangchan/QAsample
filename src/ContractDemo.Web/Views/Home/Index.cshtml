@@ -22,23 +22,23 @@
 }
 
 <p class="small" data-testid="dashboard-browse">
-    <a href="@list" data-testid="dashboard-all-contracts">All contracts</a>
+    <a href="@list" data-testid="dashboard-all-contracts">All Contracts</a>
     ·
-    <a href="@list?Status=Expired&amp;Status=Terminated&amp;Sort=EndDate&amp;Desc=true" data-testid="dashboard-past-contracts">Past contracts (expired and terminated)</a>
+    <a href="@list?Status=Expired&amp;Status=Terminated&amp;Sort=EndDate&amp;Desc=true" data-testid="dashboard-past-contracts">Past Contracts (Expired and Terminated)</a>
 </p>
 
 <div class="row g-4">
     @if (Model.MyDrafts is { } drafts)
     {
-        <partial name="_DashboardSection" model='new DashboardSectionModel("drafts", "My drafts", drafts, "You have no drafts.", QueueUrl(ContractQueue.MyDrafts, oldestFirst: false))' />
+        <partial name="_DashboardSection" model='new DashboardSectionModel("drafts", "My Drafts", drafts, "You have no drafts.", QueueUrl(ContractQueue.MyDrafts, oldestFirst: false))' />
     }
     @if (Model.AwaitingReview is { } review)
     {
-        <partial name="_DashboardSection" model='new DashboardSectionModel("review", "Awaiting my review", review, "Nothing waiting for review.", QueueUrl(ContractQueue.Review, oldestFirst: true))' />
+        <partial name="_DashboardSection" model='new DashboardSectionModel("review", "Awaiting My Review", review, "Nothing waiting for review.", QueueUrl(ContractQueue.Review, oldestFirst: true))' />
     }
     @if (Model.AwaitingApproval is { } approval)
     {
-        <partial name="_DashboardSection" model='new DashboardSectionModel("approval", "Awaiting my approval", approval, "Nothing waiting for approval.", QueueUrl(ContractQueue.Approval, oldestFirst: true))' />
+        <partial name="_DashboardSection" model='new DashboardSectionModel("approval", "Awaiting My Approval", approval, "Nothing waiting for approval.", QueueUrl(ContractQueue.Approval, oldestFirst: true))' />
     }
-    <partial name="_DashboardSection" model='new DashboardSectionModel("expiring", "Expiring soon", Model.ExpiringSoon, "No contracts are expiring soon.", $"{list}?ExpiringSoon=true&Sort=EndDate")' />
+    <partial name="_DashboardSection" model='new DashboardSectionModel("expiring", "Expiring Soon", Model.ExpiringSoon, "No contracts are expiring soon.", $"{list}?ExpiringSoon=true&Sort=EndDate")' />
 </div>

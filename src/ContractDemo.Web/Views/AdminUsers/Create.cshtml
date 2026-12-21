@@ -1,8 +1,8 @@
 @model UserFormModel
 @{
-    ViewData["Title"] = "New user";
+    ViewData["Title"] = "New User";
 }
-<h1 class="h3 mb-3">New user</h1>
+<h1 class="h3 mb-3">New User</h1>
 <form method="post" asp-action="Create" data-testid="user-form" class="col-lg-8">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" data-testid="form-errors"></div>
     <div class="row g-3">
@@ -40,7 +40,7 @@
         </fieldset>
     </div>
     <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="btn btn-primary" data-testid="save-user">Create user</button>
+        <button type="submit" class="btn btn-primary" data-testid="save-user">Create User</button>
         <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>

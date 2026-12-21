@@ -1,7 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { Layout } from '../Layout';
 
-/** Admin › Audit log (Views/AdminAudit/Index.cshtml, spec §8). Newest entries first, 50 a page. */
+/** Admin › Audit Log (Views/AdminAudit/Index.cshtml, spec §8). Newest entries first, 50 a page. */
 export class AuditLogPage extends Layout {
   protected readonly path = '/admin/audit';
 
@@ -19,7 +19,7 @@ export class AuditLogPage extends Layout {
 
   constructor(page: Page) {
     super(page);
-    this.heading = page.getByRole('heading', { name: 'Audit log', exact: true });
+    this.heading = page.getByRole('heading', { name: 'Audit Log', exact: true });
     this.entityFilter = page.getByTestId('filter-entity');
     this.actionFilter = page.getByTestId('filter-action');
     this.apply = page.getByTestId('filter-apply');

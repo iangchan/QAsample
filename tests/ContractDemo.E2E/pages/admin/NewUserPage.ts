@@ -5,7 +5,7 @@ import { Layout } from '../Layout';
 /** The form's fields that show their own error (the suffix of each `error-*` test id). */
 export type UserField = 'username' | 'display-name' | 'email' | 'password' | 'roles';
 
-/** Admin › Users › New user (Views/AdminUsers/Create.cshtml). */
+/** Admin › Users › New User (Views/AdminUsers/Create.cshtml). */
 export class NewUserPage extends Layout {
   protected readonly path = '/admin/users/new';
 
@@ -24,7 +24,7 @@ export class NewUserPage extends Layout {
 
   constructor(page: Page) {
     super(page);
-    this.heading = page.getByRole('heading', { name: 'New user' });
+    this.heading = page.getByRole('heading', { name: 'New User', exact: true });
     this.userName = page.getByTestId('field-username');
     this.displayName = page.getByTestId('field-display-name');
     this.email = page.getByTestId('field-email');

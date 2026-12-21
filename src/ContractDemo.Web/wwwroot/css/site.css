@@ -33,6 +33,16 @@ main {
   border-color: #b02a37;
 }
 
+/* DM-01: the demo password on its own line, large enough to read and select easily */
+.demo-password {
+  font-size: 1rem;
+  color: var(--bs-body-color); /* Bootstrap's pink code colour is too faint on the grey box (UI-02) */
+  padding: 0.25rem 0.5rem;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+}
+
 .text-pre-wrap {
   white-space: pre-wrap;
 }

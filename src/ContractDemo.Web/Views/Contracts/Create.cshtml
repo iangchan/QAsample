@@ -1,12 +1,12 @@
 @model ContractFormModel
 @{
-    ViewData["Title"] = "New contract";
+    ViewData["Title"] = "New Contract";
 }
-<h1 class="h3 mb-3">New contract</h1>
+<h1 class="h3 mb-3">New Contract</h1>
 <form method="post" asp-action="Create" data-testid="contract-form">
     <partial name="_Form" model="Model" />
     <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="btn btn-primary" data-testid="save-contract">Create draft</button>
+        <button type="submit" class="btn btn-primary" data-testid="save-contract">Create Draft</button>
         <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>

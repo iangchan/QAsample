@@ -13,7 +13,7 @@
     <h1 class="h3 mb-0">Contracts</h1>
     @if (User.IsInRole(Roles.Author))
     {
-        <a class="btn btn-primary" asp-action="Create" data-testid="new-contract">New contract</a>
+        <a class="btn btn-primary" asp-action="Create" data-testid="new-contract">New Contract</a>
     }
 </div>
 
@@ -52,7 +52,7 @@
     @if (Model.Queues.Count > 0)
     {
         <div class="col-md-3">
-            <label for="queue" class="form-label small">Needs my action</label>
+            <label for="queue" class="form-label small">Needs My Action</label>
             <select id="queue" name="Queue" class="form-select" data-testid="filter-queue">
                 <option value="">—</option>
                 @foreach (var q in Model.Queues)
@@ -65,22 +65,22 @@
     <fieldset class="col-md-3">
         <legend class="form-label small mb-2">Value ($)</legend>
         <div class="input-group">
-            <input id="value-min" name="ValueMin" value="@Typed("ValueMin", f.ValueMin?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" class="form-control" aria-label="Minimum value" placeholder="Min" data-testid="filter-value-min" />
-            <input id="value-max" name="ValueMax" value="@Typed("ValueMax", f.ValueMax?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" class="form-control" aria-label="Maximum value" placeholder="Max" data-testid="filter-value-max" />
+            <input id="value-min" name="ValueMin" value="@Typed("ValueMin", f.ValueMin?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" class="form-control" aria-label="Minimum Value" placeholder="Min" data-testid="filter-value-min" />
+            <input id="value-max" name="ValueMax" value="@Typed("ValueMax", f.ValueMax?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" class="form-control" aria-label="Maximum Value" placeholder="Max" data-testid="filter-value-max" />
         </div>
     </fieldset>
     <fieldset class="col-md-3">
-        <legend class="form-label small mb-2">Starts between</legend>
+        <legend class="form-label small mb-2">Starts Between</legend>
         <div class="input-group">
-            <input id="start-from" name="StartFrom" value="@Typed("StartFrom", Fmt.Iso(f.StartFrom))" class="form-control" aria-label="Starts on or after (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-from" />
-            <input id="start-to" name="StartTo" value="@Typed("StartTo", Fmt.Iso(f.StartTo))" class="form-control" aria-label="Starts on or before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-to" />
+            <input id="start-from" name="StartFrom" value="@Typed("StartFrom", Fmt.Iso(f.StartFrom))" class="form-control" aria-label="Starts on or After (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-from" />
+            <input id="start-to" name="StartTo" value="@Typed("StartTo", Fmt.Iso(f.StartTo))" class="form-control" aria-label="Starts on or Before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-start-to" />
         </div>
     </fieldset>
     <fieldset class="col-md-3">
-        <legend class="form-label small mb-2">Ends between</legend>
+        <legend class="form-label small mb-2">Ends Between</legend>
         <div class="input-group">
-            <input id="end-from" name="EndFrom" value="@Typed("EndFrom", Fmt.Iso(f.EndFrom))" class="form-control" aria-label="Ends on or after (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-from" />
-            <input id="end-to" name="EndTo" value="@Typed("EndTo", Fmt.Iso(f.EndTo))" class="form-control" aria-label="Ends on or before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-to" />
+            <input id="end-from" name="EndFrom" value="@Typed("EndFrom", Fmt.Iso(f.EndFrom))" class="form-control" aria-label="Ends on or After (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-from" />
+            <input id="end-to" name="EndTo" value="@Typed("EndTo", Fmt.Iso(f.EndTo))" class="form-control" aria-label="Ends on or Before (YYYY-MM-DD)" @Fmt.DateInputAttributes data-testid="filter-end-to" />
         </div>
     </fieldset>
 
@@ -90,18 +90,18 @@
         <div class="d-flex flex-wrap align-items-center gap-2">
             <div class="input-group w-auto">
                 <select id="status-add" name="AddStatus" class="form-select" data-testid="filter-status-add">
-                    <option value="">Add a status…</option>
+                    <option value="">Add a Status…</option>
                     @foreach (var s in Enum.GetValues<ContractStatus>().Where(s => !f.Status.Contains(s)))
                     {
                         <option value="@s">@Fmt.Words(s)</option>
                     }
                 </select>
-                <button type="submit" class="btn btn-outline-primary" aria-label="Add status" title="Add status" data-testid="filter-status-add-button">+</button>
+                <button type="submit" class="btn btn-outline-primary" aria-label="Add Status" title="Add Status" data-testid="filter-status-add-button">+</button>
             </div>
-            <ul class="list-inline mb-0" aria-label="Selected statuses" data-testid="filter-status-selected">
+            <ul class="list-inline mb-0" aria-label="Selected Statuses" data-testid="filter-status-selected">
                 @if (f.Status.Count == 0)
                 {
-                    <li class="list-inline-item small text-body-secondary" data-testid="filter-status-any">Any status</li>
+                    <li class="list-inline-item small text-body-secondary" data-testid="filter-status-any">Any Status</li>
                 }
                 @foreach (var s in f.Status)
                 {
@@ -121,11 +121,11 @@
     <div class="col-12 d-flex flex-wrap align-items-center gap-3">
         <div class="form-check mb-0">
             <input class="form-check-input" type="checkbox" id="expiring" name="ExpiringSoon" value="true" checked="@f.ExpiringSoon" data-testid="filter-expiring" />
-            <label class="form-check-label" for="expiring">Expiring soon</label>
+            <label class="form-check-label" for="expiring">Expiring Soon</label>
         </div>
         <div class="form-check mb-0">
             <input class="form-check-input" type="checkbox" id="mine" name="Mine" value="true" checked="@f.Mine" data-testid="filter-mine" />
-            <label class="form-check-label" for="mine">Owned by me</label>
+            <label class="form-check-label" for="mine">Owned by Me</label>
         </div>
         <button type="submit" class="btn btn-outline-primary btn-sm" data-testid="filter-apply">Apply</button>
         <a asp-action="Index" class="btn btn-outline-secondary btn-sm" data-testid="filter-clear">Clear</a>
@@ -191,7 +191,7 @@ else
 
     @if (r.TotalPages > 1)
     {
-        <nav aria-label="Contract pages" data-testid="pagination">
+        <nav aria-label="Contract Pages" data-testid="pagination">
             <ul class="pagination flex-wrap">
                 <li class="page-item @(r.Page <= 1 ? "disabled" : "")">
                     <a class="page-link" asp-action="Index" asp-all-route-data="f.RouteValues(page: r.Page - 1)" data-testid="page-previous">Previous</a>

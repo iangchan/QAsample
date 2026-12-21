@@ -88,7 +88,7 @@ export class ContractListPage extends Layout {
     return this.rows.getByTestId(testId).allTextContents().then((texts) => texts.map((t) => t.trim()));
   }
 
-  /** Picks a status (by its label, e.g. 'Pending approval') and presses +. */
+  /** Picks a status (by its label, e.g. 'Pending Approval') and presses +. */
   async addStatus(label: string): Promise<void> {
     await this.statusPicker.selectOption({ label });
     await this.submitWith(this.addStatusButton);

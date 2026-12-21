@@ -5,7 +5,7 @@ import { authFile } from '@data/users';
 import { type UserField } from '@pages/admin/NewUserPage';
 
 /*
- * The New user form enforces each field's rules (spec §4.2 User, RB-01, AUTH-04, AUTH-08).
+ * The New User form enforces each field's rules (spec §4.2 User, RB-01, AUTH-04, AUTH-08).
  *
  * As with the contract form, every rule is checked twice:
  * - As a user meets it: the error appears on the right field, and only there, and no user is
@@ -23,12 +23,12 @@ test.use({ storageState: authFile('admin') });
 type Rule = { name: string; user: Partial<NewUserData>; field: UserField; message: string };
 
 const rules: Rule[] = [
-  { name: 'User name is required', user: { userName: '' }, field: 'username', message: 'The User name field is required.' },
+  { name: 'User name is required', user: { userName: '' }, field: 'username', message: 'The User Name field is required.' },
   { name: 'User name shorter than 3 characters', user: { userName: 'ab' }, field: 'username', message: 'User name must be 3–100 characters.' },
   { name: 'User name longer than 100 characters', user: { userName: 'u'.repeat(101) }, field: 'username', message: 'User name must be 3–100 characters.' },
   { name: 'User name with a space', user: { userName: 'ada lovelace' }, field: 'username', message: 'User name can only contain letters, digits, and . _ @ -' },
-  { name: 'Display name is required', user: { displayName: '' }, field: 'display-name', message: 'The Display name field is required.' },
-  { name: 'Display name of only spaces counts as empty', user: { displayName: '    ' }, field: 'display-name', message: 'The Display name field is required.' },
+  { name: 'Display name is required', user: { displayName: '' }, field: 'display-name', message: 'The Display Name field is required.' },
+  { name: 'Display name of only spaces counts as empty', user: { displayName: '    ' }, field: 'display-name', message: 'The Display Name field is required.' },
   { name: 'Display name longer than 100 characters', user: { displayName: 'd'.repeat(101) }, field: 'display-name', message: 'Display name is required (at most 100 characters).' },
   { name: 'Email is required', user: { email: '' }, field: 'email', message: 'The Email field is required.' },
   { name: 'Email without an @', user: { email: 'ada.example.com' }, field: 'email', message: 'Enter an email address on a full domain, like name@example.com.' },
@@ -111,7 +111,7 @@ test.describe('New user form: each rule, on the server', () => {
       'email: Enter an email address on a full domain, like name@example.com.',
       'password: Password must be 12–200 characters.',
       'roles: Select at least one role.',
-      'username: The User name field is required.',
+      'username: The User Name field is required.',
     ]);
     await expect(newUserPage.displayName).toHaveValue(user.displayName);
     await expect(newUserPage.email).toHaveValue(user.email);

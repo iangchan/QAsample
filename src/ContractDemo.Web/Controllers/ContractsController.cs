@@ -12,20 +12,20 @@ public sealed class ContractsController(ContractService contracts, IUserDirector
     /// <summary>The search form's labels, to say which filter a value couldn't be read for.</summary>
     private static readonly Dictionary<string, string> FilterLabels = new(StringComparer.Ordinal)
     {
-        [nameof(ContractFilter.ValueMin)] = "Minimum value",
-        [nameof(ContractFilter.ValueMax)] = "Maximum value",
-        [nameof(ContractFilter.StartFrom)] = "Starts on or after",
-        [nameof(ContractFilter.StartTo)] = "Starts on or before",
-        [nameof(ContractFilter.EndFrom)] = "Ends on or after",
-        [nameof(ContractFilter.EndTo)] = "Ends on or before",
+        [nameof(ContractFilter.ValueMin)] = "Minimum Value",
+        [nameof(ContractFilter.ValueMax)] = "Maximum Value",
+        [nameof(ContractFilter.StartFrom)] = "Starts on or After",
+        [nameof(ContractFilter.StartTo)] = "Starts on or Before",
+        [nameof(ContractFilter.EndFrom)] = "Ends on or After",
+        [nameof(ContractFilter.EndTo)] = "Ends on or Before",
         [nameof(ContractFilter.Page)] = "Page",
-        [nameof(ContractFilter.PageSize)] = "Page size",
+        [nameof(ContractFilter.PageSize)] = "Page Size",
     };
 
     public async Task<IActionResult> Index([FromQuery] ContractFilter filter, CancellationToken ct)
     {
         // A filter value that couldn't be read is left out of the search. Its error goes in the box above
-        // the list, so name the filter: "Ends on or before: Enter the date as YYYY-MM-DD, ...".
+        // the list, so name the filter: "Ends on or Before: Enter the date as YYYY-MM-DD, ...".
         foreach (var (key, label) in FilterLabels)
         {
             if (ModelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0)

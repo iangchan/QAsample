@@ -4,15 +4,16 @@
 @inject DemoOptions Demo
 @inject IOptions<SeedOptions> Seed
 @{
-    ViewData["Title"] = "Sign in";
+    ViewData["Title"] = "Sign In";
     // DM-01: the demo site lists one account per role, with the shared seed password. The reset
     // job (DM-03) seeds the accounts with the same setting, so the two always match.
     var demoPassword = Seed.Value.Password;
     var showDemo = Demo.Enabled && !string.IsNullOrWhiteSpace(demoPassword);
 }
-<div class="row justify-content-center">
-    <div class="col-sm-10 col-md-6 col-lg-5">
-        <h1 class="h3 mb-3">Sign in</h1>
+@* Side by side from tablet width up, so the page fits a laptop screen; stacked on phones. *@
+<div class="row justify-content-center gy-4 gx-lg-5">
+    <div class="col-md-6 col-lg-5 col-xl-4">
+        <h1 class="h3 mb-3">Sign In</h1>
         <form method="post" asp-action="Login" data-testid="login-form" novalidate>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" data-testid="login-error"></div>
             <input type="hidden" asp-for="ReturnUrl" />
@@ -26,29 +27,43 @@
                 <input asp-for="Password" class="form-control" autocomplete="current-password" data-testid="login-password" />
                 <span asp-validation-for="Password" class="small" data-testid="error-password"></span>
             </div>
-            <button type="submit" class="btn btn-primary w-100" data-testid="login-submit">Sign in</button>
+            <button type="submit" class="btn btn-primary w-100" data-testid="login-submit">Sign In</button>
         </form>
-        @if (showDemo)
-        {
-            <section class="mt-4" aria-labelledby="demo-accounts-heading" data-testid="demo-accounts">
-                <h2 id="demo-accounts-heading" class="h5">Demo accounts</h2>
-                <p class="small mb-2">
-                    This is a demo with fictional data. Sign in as any of these accounts with the password
-                    <code data-testid="demo-password">@demoPassword</code>. Demo data is reset every week.
-                </p>
-                <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th scope="col">User name</th><th scope="col">Role</th></tr></thead>
-                    <tbody>
-                        @foreach (var account in DataSeeder.DemoSignIns)
-                        {
-                            <tr data-testid="demo-account" data-username="@account.UserName">
-                                <td><code>@account.UserName</code></td>
-                                <td>@string.Join(" + ", account.Roles)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </section>
-        }
     </div>
+    @if (showDemo)
+    {
+        <section class="col-md-6 col-lg-5 col-xl-4" aria-labelledby="demo-accounts-heading" data-testid="demo-accounts">
+            <h2 id="demo-accounts-heading" class="h5">Demo Accounts</h2>
+            <p class="small mb-2">
+                This is a demo with fictional data. Sign in as any of these accounts with this password:
+            </p>
+            @* The password alone on its line, with nothing around it inside the element, so a copy
+               picks up no stray spaces. The copy button needs JavaScript, so it's hidden until the
+               script finds it can copy. *@
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <code id="demo-password" class="demo-password user-select-all" data-testid="demo-password">@demoPassword</code>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-target="demo-password" data-testid="copy-password" hidden>
+                    Copy<span class="visually-hidden"> password</span>
+                </button>
+                <span class="small text-success" role="status" data-copy-status data-testid="copy-status"></span>
+            </div>
+            <p class="small mb-3">Demo data is reset every week.</p>
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">User Name</th><th scope="col">Role</th></tr></thead>
+                <tbody>
+                    @foreach (var account in DataSeeder.DemoSignIns)
+                    {
+                        <tr data-testid="demo-account" data-username="@account.UserName">
+                            <td><code class="user-select-all">@account.UserName</code></td>
+                            <td>@string.Join(" + ", account.Roles)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
 </div>
+
+@section Scripts {
+    <script src="~/js/copy.js" asp-append-version="true"></script>
+}

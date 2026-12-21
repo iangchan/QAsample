@@ -20,7 +20,7 @@ else
                 </div>
                 <form method="post" asp-action="MarkRead" asp-route-id="@n.Id">
                     <input type="hidden" name="contractId" value="@n.ContractId" />
-                    <button type="submit" class="btn btn-sm btn-outline-primary" data-testid="notification-open">@(n.ContractId is null ? "Mark read" : "Open")</button>
+                    <button type="submit" class="btn btn-sm btn-outline-primary" data-testid="notification-open">@(n.ContractId is null ? "Mark Read" : "Open")</button>
                 </form>
             </li>
         }

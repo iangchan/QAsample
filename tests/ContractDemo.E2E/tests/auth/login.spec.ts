@@ -39,7 +39,7 @@ test.describe('Sign in', () => {
   test('both fields are required', async ({ page, loginPage }) => {
     await loginPage.signIn('', '');
 
-    await expect(loginPage.userNameError).toHaveText('The User name field is required.');
+    await expect(loginPage.userNameError).toHaveText('The User Name field is required.');
     await expect(loginPage.passwordError).toHaveText('The Password field is required.');
     await expect(page.getByText(invalidCredentials)).toHaveCount(0);
     await expect(loginPage.heading).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('Sign in', () => {
     await expect(loginPage.userName).toHaveValue(users.author);
 
     await loginPage.signIn('', 'some-password');
-    await expect(loginPage.userNameError).toHaveText('The User name field is required.');
+    await expect(loginPage.userNameError).toHaveText('The User Name field is required.');
     await expect(loginPage.passwordError).toBeEmpty();
   });
 });

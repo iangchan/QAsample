@@ -1,9 +1,9 @@
 @model AuditLogViewModel
 @{
-    ViewData["Title"] = "Audit log";
+    ViewData["Title"] = "Audit Log";
     var r = Model.Result;
 }
-<h1 class="h3 mb-3">Audit log</h1>
+<h1 class="h3 mb-3">Audit Log</h1>
 <form method="get" asp-action="Index" class="row g-2 mb-3" data-testid="audit-filters">
     <div class="col-md-3">
         <label for="entityType" class="form-label small">Entity</label>
@@ -41,7 +41,7 @@
 </div>
 @if (r.TotalPages > 1)
 {
-    <nav aria-label="Audit pages" data-testid="pagination">
+    <nav aria-label="Audit Pages" data-testid="pagination">
         <ul class="pagination">
             <li class="page-item @(r.Page <= 1 ? "disabled" : "")">
                 <a class="page-link" asp-action="Index" asp-route-entityType="@Model.EntityType" asp-route-auditAction="@Model.ActionFilter" asp-route-page="@(r.Page - 1)" data-testid="page-previous">Previous</a>
