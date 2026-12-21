@@ -180,6 +180,7 @@ app.UseAuthorization();
 if (metrics.Enabled)
 {
     app.UseMiddleware<VisitorCountingMiddleware>();
+    app.Lifetime.ApplicationStarted.Register(AppMetrics.ReportZeros); // the exporter is listening by then
 }
 
 app.MapStaticAssets();
