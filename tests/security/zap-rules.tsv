@@ -1,0 +1,4 @@
+# ZAP baseline scan rules (spec NFR-03). One line per rule: rule id, a tab, IGNORE, WARN or FAIL,
+# a tab, the rule's name, and for IGNORE the reason. Rules not listed keep ZAP's default (WARN).
+# check_zap.py fails the run on any high-risk finding whatever this file says, except IGNORE.
+# Ignore a rule only when it can't apply to this app, and say why.

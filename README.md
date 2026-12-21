@@ -25,7 +25,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
 | 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Still to come: blue/green deploys |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (644 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (126 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
-| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility, and JMeter load tests run against QA by hand and every Sunday. Still to come: OWASP ZAP, Prometheus/Grafana |
+| 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | Started: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility, an OWASP ZAP baseline scan of the web UI is part of every QA test run, and JMeter load tests run against QA by hand and every Sunday. Still to come: Prometheus/Grafana |
 
 ## Tech stack
 
@@ -39,6 +39,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | API tests | Bruno CLI *(Phase 5)* |
 | UI tests | Playwright TypeScript, axe-core |
 | Load tests | Apache JMeter |
+| Security scan | OWASP ZAP (baseline scan) |
 | Infrastructure | Terraform on Azure Container Apps, Azure SQL, Key Vault |
 | Observability | Prometheus + Grafana *(Phase 6)* |
 
@@ -187,7 +188,7 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 1 | [CI](.github/workflows/ci.yml) | On a push to `main` | Builds, tests and scans the image, and publishes it to GHCR |
 | 2 | [Deploy to dev](.github/workflows/deploy-dev.yml) | When CI publishes an image, or a revert brings back an earlier build | Migrates, deploys and verifies the image on dev |
 | 3 | [Promote to QA](.github/workflows/promote-qa.yml) | **By hand** | Deploys the build dev is running to QA, then starts step 4 |
-| 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, then the Playwright suite, against QA as `Tests on qa: <digest>` |
+| 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, the Playwright suite, then the [ZAP security scan](#security-scan), against QA as `Tests on qa: <digest>` |
 | 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it, then runs the Bruno smoke tests against prod |
 
 The [load tests](#load-tests) aren't one of these steps: they run against QA by hand or every Sunday, and only report.
@@ -290,7 +291,7 @@ npm ci
 npm test
 ```
 
-It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). In the pipeline, [Test environment](.github/workflows/test-environment.yml) runs it before Playwright after every QA promotion, so the prod gate needs both suites to pass. The prod smoke run isn't in the pipeline yet.
+It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). In the pipeline, [Test environment](.github/workflows/test-environment.yml) runs it before Playwright and the ZAP scan after every QA promotion, so the prod gate needs all three to pass. The prod smoke run isn't in the pipeline yet.
 
 > **In practice:** the first AI-written API suite had 101 requests and no security tests: nothing tried injection, mass assignment or the OPS-07 headers. The developer's review asked for them. The 23 requests added found no injection, but did find one more case of a known error-format bug. See [case study 0008](docs/case-studies/0008-ai-missed-api-security-tests.md).
 >
@@ -313,6 +314,18 @@ It reads the same secrets files as the Playwright suite, and leaves JMeter's HTM
 
 > **In practice:** the first runs, on 2026-12-20, found the system's limit. The contract list missed its target (p95 1.9 s against 300 ms) with no errors, handling about 45 requests a second whether 5 or 50 users were sending them. Azure's metrics showed QA's free-tier database at 100% processor while the app used 40% of its CPU. Simultaneous creates passed. See [case study 0012](docs/case-studies/0012-load-test-found-database-limit.md).
 
+## Security scan
+
+An [OWASP ZAP](https://www.zaproxy.org) baseline scan checks the web UI's pages for security problems: missing or weak headers, cookies without the right flags, and information leaks such as stack traces or server versions (spec SEC-01, NFR-03). It's passive: ZAP crawls the site and inspects what comes back, and attacks nothing.
+
+[`tests/security/zap-baseline.sh`](tests/security/zap-baseline.sh) signs in as `viewer1`, a read-only user, the way a browser does, so the scan reaches the pages behind sign-in as well as the public ones. Then it runs ZAP's official container for about a minute of crawling. The crawler submits no forms, and every action that changes data is a form post, so the scan changes nothing. With Docker or Podman installed:
+
+```bash
+tests/security/zap-baseline.sh qa
+```
+
+It reads the seed password from the same secrets file as the Playwright suite, and leaves ZAP's HTML and JSON reports in `tests/security/results/`, with any copy of the password or sign-in cookie removed. It runs last in every QA test run, so it's part of the prod gate: a high-risk finding fails the run. Medium and low findings are listed in the job summary as warnings, to fix or to ignore in [`zap-rules.tsv`](tests/security/zap-rules.tsv) with a written reason. The API isn't scanned by ZAP: Bruno's security folder covers it.
+
 ## Repository layout
 
 ```text
@@ -327,6 +340,7 @@ tests/
     environments/              per-environment settings and last deployment (DEP-08)
   api/                         API tests (Bruno collection, YAML)
   load/                        load tests (JMeter test plans, runner, results check)
+  security/                    ZAP baseline scan of the web UI (runner, results check, rules)
 docs/
   specification.md             requirements with IDs
   openapi.json                 the API description, checked against every image CI builds

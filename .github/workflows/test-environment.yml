@@ -1,8 +1,8 @@
 # Test an environment (spec DEP-03, DEP-10, ADR 0016): runs the Bruno API tests, then the
-# Playwright suite, against a deployed environment and records the result under the build's
-# digest. Bruno goes first because it takes about a minute against Playwright's twelve, so a
-# broken API fails the run early; either suite failing fails the run, so the prod gate needs
-# both. Promote to QA starts it after every QA deploy; it can also be started by hand, for
+# Playwright suite, then the ZAP baseline security scan of the web UI (NFR-03), against a
+# deployed environment and records the result under the build's digest. Bruno goes first
+# because it takes about a minute against Playwright's twelve, so a broken API fails the run
+# early; any of the three failing fails the run, so the prod gate needs all three. Promote to QA starts it after every QA deploy; it can also be started by hand, for
 # example to rerun after fixing a test.
 #
 # The run is named "Tests on <env>: <digest>". Promote to prod looks up runs by that name, and
@@ -76,7 +76,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   test:
-    name: Bruno and Playwright on ${{ inputs.environment }}
+    name: Bruno, Playwright and ZAP on ${{ inputs.environment }}
     if: ${{ inputs.digest != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -168,6 +168,13 @@ jobs:
           TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
         run: npx playwright test
 
+      # Passive only, signed in as a read-only user, and the crawler posts no forms, so it changes
+      # nothing. Fails on a high-risk finding; medium and low ones are listed in the summary.
+      - name: Run the security scan (ZAP baseline)
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+        run: tests/security/zap-baseline.sh "$TEST_ENV"
+
       # Guards the result: if something other than a deploy (which waits for this job) changed
       # the environment during the run, the tests didn't test this digest.
       - name: Check the environment still runs this digest
@@ -201,6 +208,15 @@ jobs:
             ${{ env.E2E_DIR }}/test-results/
           retention-days: 30
 
+      - name: Upload the security scan report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-report-${{ inputs.environment }}
+          path: tests/security/results/
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Summarize
         if: ${{ always() }}
         env:
@@ -220,5 +236,5 @@ jobs:
             echo "| URL | $URL |"
             echo "| Tests from | \`main\` at \`$(git rev-parse --short HEAD)\` |"
             echo ""
-            echo "The Bruno report (HTML and JUnit) and the Playwright report with failure traces are in the run's artifacts."
+            echo "The Bruno report (HTML and JUnit), the Playwright report with failure traces and the ZAP scan report (HTML and JSON) are in the run's artifacts."
           } >> "$GITHUB_STEP_SUMMARY"
