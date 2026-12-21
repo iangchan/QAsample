@@ -25,4 +25,11 @@ module "environment" {
   # their tests reset data and run the daily job through the test hooks.
   demo_enabled      = true
   daily_job_enabled = true
+
+  # OPS-04: send metrics to Grafana Cloud (ADR 0023). The token is grafana-metrics-token in
+  # prod's Key Vault, stored by hand (README, "Metrics").
+  metrics = {
+    endpoint    = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp"
+    instance_id = "1973266"
+  }
 }
