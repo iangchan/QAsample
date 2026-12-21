@@ -3,10 +3,10 @@
   "baseURL": "https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io",
   "appEnvironment": "qa",
   "deployment": {
-    "version": "0.2.24",
-    "commitSha": "49bd5126410205a1c528143d81d5390f297efe83",
-    "digest": "sha256:39b862e31e9420ae74cf586d4bb87740003cd7fdf6fc7ad00e7af7d598857f55",
-    "deployedAt": "2026-12-21T03:42:12Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50722587088"
+    "version": "0.2.25",
+    "commitSha": "a2089d9122294a9ecda47bc63568372eb55e1052",
+    "digest": "sha256:124f599fb78cd67a12222c7e1dd7f4037f3741eb531b34a05ac3ba7bbecde802",
+    "deployedAt": "2026-12-21T19:51:09Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50884292770"
   }
 }
