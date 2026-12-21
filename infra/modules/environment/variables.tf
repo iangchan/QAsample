@@ -131,3 +131,17 @@ variable "metrics" {
   EOT
   default     = null
 }
+
+variable "budget" {
+  type = object({
+    amount     = number # per calendar month, in the billing account's currency (CAD)
+    start_date = string # first day of a month, e.g. "2026-12-01"; Azure refuses an earlier month
+  })
+  description = <<-EOT
+    A monthly cost budget on this environment's resource group (OPS-08). Azure emails the
+    subscription's Owners when actual spending reaches 50%, 80% and 100% of the amount, and when
+    the month's forecast passes 100%. Owners rather than addresses, so no email is kept in the
+    repo. A budget only warns: it never stops anything. Null: no budget.
+  EOT
+  default     = null
+}

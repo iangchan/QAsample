@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.53 · **Last updated:** 2026-12-21
+> **Status:** Draft v0.54 · **Last updated:** 2026-12-21
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -556,6 +556,8 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 - **OPS-05** Structured JSON logs with trace ID. Logs never contain passwords, tokens or full request bodies.
 - **OPS-06** Startup retries the database connection with backoff for up to 90 seconds (the Azure SQL free tier may be resuming from auto-pause). Until then `/health/ready` returns 503.
 - **OPS-07** Security headers on all responses: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy`, frame-ancestors denied. HSTS is sent in every deployed environment, never on a developer's machine (§10.1).
+- **OPS-08** **Budget:** prod's resource group has a monthly Azure cost budget ($30). The subscription's Owners are emailed at 50%, 80% and 100% of actual spending, and when the month is forecast to exceed it.
+- **OPS-09** **Alerts** ([ADR 0024](adr/0024-alerts-and-uptime-check-in-grafana.md)): Grafana Cloud probes prod's `/health/live` from two locations outside Azure every 2 minutes, and emails the owner when prod is down (most probes failing for 4 minutes), silent (no metrics for 10 minutes), answers with any 5xx, is slow (p95 over 2 s for 10 minutes with at least 20 requests in each 10), or sees over 10 failed sign-ins on unknown names in 15 minutes; and again when each resolves. The checks never touch the database. The alerts, check and dashboard are managed by Terraform (`infra/monitoring/`).
 
 ### 10.3 Test hooks (dev and QA only)
 
@@ -737,3 +739,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.51 | 2026-12-20 | AUTH-02: the sign-in and anti-forgery cookies are `HttpOnly`, and `Secure` over HTTPS. The anti-forgery cookie wasn't: ASP.NET leaves the flag off it by default, and the first ZAP scan (SEC-01) found it |
 | 0.52 | 2026-12-21 | SEC-01: a rule set to FAIL in `zap-rules.tsv` fails the run whatever its risk, so a fixed finding can't come back; the cookie rule is the first. QA's test run on 0.2.22 confirmed the fix: no high, medium or low findings, three informational |
 | 0.53 | 2026-12-21 | OPS-04 rewritten ([ADR 0023](adr/0023-push-metrics-to-grafana-cloud.md)): metrics are pushed to Grafana Cloud with OpenTelemetry once a minute instead of served at `/metrics`, and none queries the database. Defines the sign-in, contract action and daily unique visitor metrics; visitors are counted without keeping IP addresses. Contracts by status and job metrics are deferred |
+| 0.54 | 2026-12-21 | New OPS-08 (prod's cost budget) and OPS-09 (alerts and an uptime check from Grafana Cloud, [ADR 0024](adr/0024-alerts-and-uptime-check-in-grafana.md)). OPS-04: the app reports every seeded demo account's sign-in counts at 0 on start, so the first sign-in after a restart is counted; failed sign-ins on author1 in prod had shown 0 |

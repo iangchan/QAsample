@@ -28,5 +28,6 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0021](0021-scheduled-jobs-run-the-app-image.md) | Run prod's scheduled jobs from the app's own image, in job mode | Accepted | 2026-12-17 |
 | [0022](0022-no-integration-test-layer.md) | Don't build a separate integration-test layer for now | Accepted | 2026-12-19 |
 | [0023](0023-push-metrics-to-grafana-cloud.md) | Push metrics to Grafana Cloud with OpenTelemetry | Accepted | 2026-12-21 |
+| [0024](0024-alerts-and-uptime-check-in-grafana.md) | Alert from Grafana Cloud, check uptime from outside, and keep both in Terraform | Accepted | 2026-12-21 |
 
 **Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.

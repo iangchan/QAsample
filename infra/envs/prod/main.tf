@@ -32,4 +32,11 @@ module "environment" {
     endpoint    = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp"
     instance_id = "1973266"
   }
+
+  # OPS-08: warn the subscription's Owners as prod's monthly cost climbs. The app alone is about
+  # $18 a month; the rest is headroom for the database billing over its free allowance (above).
+  budget = {
+    amount     = 30
+    start_date = "2026-12-01"
+  }
 }

@@ -41,7 +41,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | Load tests | Apache JMeter |
 | Security scan | OWASP ZAP (baseline scan) |
 | Infrastructure | Terraform on Azure Container Apps, Azure SQL, Key Vault |
-| Observability | OpenTelemetry metrics to Grafana Cloud *(Phase 6, in progress)* |
+| Observability | OpenTelemetry metrics to Grafana Cloud, with alerts and an uptime check managed by Terraform; an Azure cost budget |
 
 ## Architecture
 
@@ -342,12 +342,35 @@ read -rsp "Grafana token: " T; echo; printf %s "$T" | az keyvault secret set --v
 
 To rotate it, store a new token the same way and restart the app (`az containerapp revision restart`).
 
-**Dashboard:** [`monitoring/grafana/contractdemo-dashboard.json`](monitoring/grafana/contractdemo-dashboard.json) is kept in the repo and imported into Grafana (Dashboards → New → Import). It has rows for visitors, sign-ins, contract actions, requests (rate, p50/p95 response time, server errors, a per-route table) and the .NET runtime, with drop-downs for the data source and environment. A change made in Grafana is exported back to this file (Export → Export as JSON) and committed.
+**Dashboard:** [`monitoring/grafana/contractdemo-dashboard.json`](monitoring/grafana/contractdemo-dashboard.json) is kept in the repo, and Terraform puts it in Grafana's ContractDemo folder (see "Alerts"). It has rows for visitors, sign-ins, contract actions, requests (rate, p50/p95 response time, server errors, a per-route table) and the .NET runtime, with drop-downs for the data source and environment. Edit it in Grafana to try things, then export it to this file (Export → Export as JSON), commit and apply: the next apply replaces anything not in the file.
 
 Two things to know when reading it:
 
 - **A counter's first value is lost.** Grafana counts "how many in this period" from how much a counter rose, so the first value it sees of a new series has nothing to rise from. The app reports its own counters at 0 when it starts so their first real value counts, but ASP.NET creates each page's request counters at that page's first request, so the first request to each page after a restart isn't counted. On prod that's the first minute after a deploy; on dev and QA, which sleep when idle and start afresh on each wake, it's most of their traffic.
 - **Sleeping apps send nothing.** Dev and QA scale to zero, so their graphs have gaps, and the "today" figures show the latest reading since midnight.
+
+## Alerts
+
+Prod is watched from Grafana Cloud (spec OPS-09, [ADR 0024](docs/adr/0024-alerts-and-uptime-check-in-grafana.md)), all managed by Terraform in [`infra/monitoring/`](infra/monitoring/main.tf):
+
+- **Uptime check:** Grafana's Montreal and Ohio probes load prod's `/health/live` every 2 minutes, from outside Azure.
+- **Alert rules,** emailed when they fire and when they resolve:
+
+  | Alert | Fires when |
+  |---|---|
+  | Prod is down | Most probes fail for 4 minutes |
+  | Prod is silent | No metrics from prod for 10 minutes (it sends every minute, visitors or not) |
+  | Prod server errors | Any 5xx response in the last 10 minutes |
+  | Prod is slow | p95 response time over 2 s for 10 minutes, with at least 20 requests per 10 minutes |
+  | Prod sign-in guessing | Over 10 failed sign-ins on unknown names in 15 minutes |
+
+- **Budget** (spec OPS-08): Azure emails the subscription's Owners when prod's resource group reaches 50%, 80% and 100% of $30 a month, or is forecast to go over. Set in [prod's Terraform](infra/envs/prod/main.tf) (`budget`).
+
+Terraform needs two Grafana tokens, kept in this folder's own Key Vault (not an environment's, which the app can read) and read only while it runs, never saved in its state. The alert email address is kept there too, out of the public repo. Setting up from scratch:
+
+1. Create the vault: `terraform -chdir=infra/monitoring apply -target=azurerm_role_assignment.tokens_officer`, and note `token_vault_name`.
+2. In Grafana, make a service account with the Admin role (Administration → Users and access → Service accounts) and a token for it, and a Synthetic Monitoring access token (Testing & synthetics → Synthetics → Config). Store them as `grafana-terraform-token` and `grafana-synthetics-token` with the same `read -rsp` command as the metrics token, and the address as `alert-email`.
+3. `terraform -chdir=infra/monitoring apply`.
 
 ## Repository layout
 
@@ -370,7 +393,7 @@ docs/
   adr/                         architecture decision records
   case-studies/                real incidents the pipeline caught, with saved evidence
 monitoring/
-  grafana/                     the Grafana Cloud dashboard, as JSON to import
+  grafana/                     the Grafana Cloud dashboard, as JSON (applied from infra/monitoring)
 scripts/
   dotnet.sh                    run the .NET SDK in a container
   ci/smoke-check-image.sh      smoke check a built image (used by CI)

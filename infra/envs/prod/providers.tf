@@ -8,6 +8,7 @@ provider "azurerm" {
     "Microsoft.Sql",
     "Microsoft.KeyVault",
     "Microsoft.ManagedIdentity",
+    "Microsoft.Consumption", # the cost budget
   ]
 
   features {}

@@ -1,0 +1,71 @@
+# This file is maintained automatically by "terraform init".
+# Manual edits may be lost in future updates.
+
+provider "registry.terraform.io/grafana/grafana" {
+  version     = "5.3.0"
+  constraints = "~> 5.3"
+  hashes = [
+    "h1:tuOys0F2/yeZAWq1NC+bLhSpmfqJ2VGA32ZDX7Cv9Gc=",
+    "zh:26131da5ed6679ff6e871d043a97748ff6a18ad0a3a46fe1f5a6b55c51a5ec39",
+    "zh:310d72a3eda0493dfdbd2a2be6d8d14347418dbe0e3b1ea20c40103c77a169e2",
+    "zh:36614f7b660485ca148f1231a35e8044c2e3ec591db8cfec8719f1e662fdc46b",
+    "zh:3ec63649a2e06651450023831d5fff179287dd6c020c7359cf7ef7a151dbded1",
+    "zh:4555651731fc14c745b0aed9c47488a346429e8a68a561572397eb4d16bc03a3",
+    "zh:5d3dffeb5ead50ef04acb831ae9ea6b5cdfb9915c6fc9796e81cd4e8449caef3",
+    "zh:6144d40ffb38f1765a195f8dfccb538613e6def3a44f6a7098c2b7fc52d6a5c6",
+    "zh:61f00190d58b4c9f739811762db5884e90aa5de74ac0fccd2c6db7faf53ace8c",
+    "zh:651f228d640f08501cc655f10c7b672e0829dec7d30713200bba00794280249d",
+    "zh:8a79737658cd1a0e35be65cd065653384ffbf0d5481a987b049bf2b4f990a77c",
+    "zh:8b8d18d9dc66c3ccce39b215e0c5cbb6145ff3cb40d362465094725415bf86a0",
+    "zh:8b9890783f85bf1efc911e891b03c25df9fb9918410c7e7a2e7c84d0a432504f",
+    "zh:8d4ba475fd8e33801aab4572c8bef0afd5eab7074c8f83b01f217a4142a33b9d",
+    "zh:94662cfe33ed45b5f2e186237c5bb420f9b1abefc6aee5fded60cd4ebee7247a",
+    "zh:94cea74ddaaef9c2e02f881549c3dc003f78404c1dbb53b697fe06adc6b63b75",
+    "zh:989ad31427c61479478049f3ce348e4c7c40a281c87ca885b62ccd265ab6c8af",
+    "zh:cea1b29705e8a1d2223e6ce5ba347715705617f9af6acf8ecfce9de30b5af3ba",
+    "zh:d2f462d362997e20be9bbeb32d359b06af89b24e2c021a8329c8ce8299436fa8",
+    "zh:eaf596d94e6db1dbab305c8bc6a4b4de8d0570f25805b24ed043980cc8de7824",
+    "zh:f809ab383cca0a5f83072981c64208cbd7fa67e986a86ee02dd2c82333221e32",
+  ]
+}
+
+provider "registry.terraform.io/hashicorp/azurerm" {
+  version     = "5.16.0"
+  constraints = "~> 5.16"
+  hashes = [
+    "h1:zQhYJfjPBmXz9sRgxtgEy85UQaw00GEs7ozs5Jg90vY=",
+    "zh:00ce79448baa899f9468bbf1dbf213457f58343337a81e94d5050740ba479aa1",
+    "zh:013bcf46cc8963c82624a9608bcf0184ef8f8dd696d646de6462e5614bd78bc5",
+    "zh:2229ff9b141d69500bae5a90c04ba16b3a6571601c27656916f0b0781db28e2a",
+    "zh:67a8fc54ae71dddb719a54a7e6be9f5207d56b04aca6c443f7da2872d63015c7",
+    "zh:6a8d92eb894d3d35ee6023a6176db50512669146ba37abfe2e3d383855471a94",
+    "zh:6f95ecf8a391eeafb0f45f5340e9c889bae7351938a9fc33154b05f71528e787",
+    "zh:78d5eefdd9e494defcb3c68d282b8f96630502cac21d1ea161f53cfe9bb483b3",
+    "zh:8071e22e793aa7555692fd446f04f124ac681da8c9300955e415305561e9687a",
+    "zh:947a501623e4fb2eb690d038cd2eae6196ac43d7a580c383b901f8d42256966d",
+    "zh:b7ecd73aa1ac210712cfe183ab4eded9ae5f0de6fca4478c599da981e4ad4f18",
+    "zh:be29745b6f7a36aebf4c9012d591e4431e5dffe67a194d6193f0f505a5407839",
+    "zh:ee6d38cb6b50ff3631cd5418ab054855821790e7f9bfbd7afb6331236a99893b",
+  ]
+}
+
+provider "registry.terraform.io/hashicorp/random" {
+  version     = "3.9.1"
+  constraints = "~> 3.9"
+  hashes = [
+    "h1:g40qr7yDmIpaur4SsK5BcOda3HSo1RJ6zHVMqN4EJ+0=",
+    "zh:05f4734c1f0be840b711b3eff259ebc5fca436784c728955b1678078466f48d7",
+    "zh:0b91bf19371d012434eba1deeb6aab77158def9b39601dcbd94450b3974a2a26",
+    "zh:0ee6eacd47ec00183d55d726a4b6c4ce951a199f944bf22f1aa58392ebdfa7a2",
+    "zh:19388a4074b76a89a43a6c8328d7ae8ee2e7de3d346af51e80d3e6d3d12925f1",
+    "zh:23e74d48c5e2ac2e823fd527f49fee9db37d32a1990c9e3bf126ead697b843eb",
+    "zh:3cabf7fbd096c520064aae3aba61aba670af83ab91291a71fa1b1332929c2b7f",
+    "zh:5c0a3b8af0be60be4eca12ddee385cfa8babc1ec8e98cdf9de2f2274c73eabfa",
+    "zh:60b4f8a8ef18f52bf8e19215229dae408bee732825964092db7c989fd2de4097",
+    "zh:7359015acfedcbd6366f2329c854cf8d3c8ca5cd0faa89d2d37db358d6eba6c5",
+    "zh:78d5eefdd9e494defcb3c68d282b8f96630502cac21d1ea161f53cfe9bb483b3",
+    "zh:7b38758402f0e13a1071162da28994023cd2ac676e54af350c9ffd8dfa73fa7b",
+    "zh:7c7fbb8895eb75bb4de1f933e98553bd99c8d048c89a925ddba490aa5a67f7dc",
+    "zh:8c2b8c6a7ccdec16b73e2fb9f3700ea097f58c592571e4c5de60c93d2301732c",
+  ]
+}

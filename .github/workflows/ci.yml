@@ -216,7 +216,7 @@ jobs:
           # The runner context isn't available in a job's env, so the cache path is set here.
           export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/terraform-plugins"
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
-          for dir in infra/bootstrap infra/envs/dev infra/envs/qa infra/envs/prod; do
+          for dir in infra/bootstrap infra/envs/dev infra/envs/qa infra/envs/prod infra/monitoring; do
             echo "::group::$dir"
             terraform -chdir="$dir" init -backend=false -lockfile=readonly -input=false
             terraform -chdir="$dir" validate
