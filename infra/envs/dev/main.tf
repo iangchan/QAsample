@@ -12,6 +12,13 @@ module "environment" {
 
   # Rotated once (2026-12-12).
   secret_versions = { seed_password = 2 }
+
+  # OPS-04: send metrics to Grafana Cloud (ADR 0023). The token is grafana-metrics-token in
+  # dev's Key Vault, stored by hand (README, "Metrics").
+  metrics = {
+    endpoint    = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp"
+    instance_id = "1973266"
+  }
 }
 
 # ------------------------------------------------------------------------------------------

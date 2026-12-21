@@ -113,6 +113,8 @@ public sealed class SignInAuditor(AuditWriter audit, IUnitOfWork unitOfWork, ILo
 {
     public async Task RecordAsync(HttpContext context, AppUser? user, SignInResult result)
     {
+        CountSignIn(context, user, result);
+
         if (user is null)
         {
             logger.LogInformation("Sign-in failed: the user name matches no account");
@@ -142,5 +144,22 @@ public sealed class SignInAuditor(AuditWriter audit, IUnitOfWork unitOfWork, ILo
         }
 
         await unitOfWork.SaveChangesAsync(context.RequestAborted);
+    }
+
+    /// <summary>
+    /// OPS-04. The account tag names seeded demo accounts only, a small fixed set. Accounts an
+    /// Admin creates are "other", and a name that matches no account is "unknown": what was typed
+    /// is never a tag, so it can't leak or grow the number of series.
+    /// </summary>
+    internal static void CountSignIn(HttpContext context, AppUser? user, SignInResult result)
+    {
+        var outcome = result.Succeeded ? SignInOutcomes.Succeeded
+            : result.IsLockedOut ? SignInOutcomes.LockedOut
+            : SignInOutcomes.Failed;
+        var account = user is null ? "unknown"
+            : user.IsDemoAccount && user.UserName is { Length: > 0 } name ? name
+            : "other";
+        var channel = context.Request.Path.StartsWithSegments("/api") ? "api" : "web";
+        AppMetrics.SignIn(outcome, account, channel);
     }
 }

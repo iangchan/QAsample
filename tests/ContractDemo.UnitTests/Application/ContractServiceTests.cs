@@ -47,6 +47,20 @@ public sealed class ContractServiceTests
         Assert.Equal(0, _contracts.ReferenceNumbersIssued);
     }
 
+    [Fact]
+    [Trait("Requirement", "OPS-04")]
+    public async Task ContractActions_AreCounted_ByTheirAuditAction()
+    {
+        using var metrics = new MetricRecorder();
+
+        var contract = await _service.CreateAsync(Actors.Author(), Details(), Ct);
+        await _service.SubmitAsync(Actors.Author(), contract.Id, null, Ct);
+
+        var actions = metrics.For("contractdemo.contract.actions");
+        Assert.Equal([AuditActions.ContractCreated, AuditActions.ContractSubmitted], actions.Select(m => m.Tags["action"]));
+        Assert.All(actions, m => Assert.Equal(1, m.Value));
+    }
+
     [Theory]
     [Trait("Requirement", "RB-02")]
     [InlineData(Roles.Viewer)]

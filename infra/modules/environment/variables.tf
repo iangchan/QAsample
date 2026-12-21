@@ -116,3 +116,18 @@ variable "daily_job_enabled" {
   EOT
   default     = false
 }
+
+variable "metrics" {
+  type = object({
+    endpoint    = string
+    instance_id = string
+  })
+  description = <<-EOT
+    Where the app sends its metrics (OPS-04, ADR 0023): the Grafana Cloud stack's OTLP endpoint
+    and instance id, from the OpenTelemetry tile in the Grafana Cloud portal. Neither is secret.
+    The app signs in with a token that may only write metrics. It's stored by hand in this
+    environment's Key Vault as `grafana-metrics-token` (see the README), never in Terraform, and
+    must be there before this is set, or the new revision can't start. Null: no metrics are sent.
+  EOT
+  default     = null
+}

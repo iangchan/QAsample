@@ -41,7 +41,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | Load tests | Apache JMeter |
 | Security scan | OWASP ZAP (baseline scan) |
 | Infrastructure | Terraform on Azure Container Apps, Azure SQL, Key Vault |
-| Observability | Prometheus + Grafana *(Phase 6)* |
+| Observability | OpenTelemetry metrics to Grafana Cloud *(Phase 6, in progress)* |
 
 ## Architecture
 
@@ -327,6 +327,20 @@ tests/security/zap-baseline.sh qa
 It reads the seed password from the same secrets file as the Playwright suite, and leaves ZAP's HTML and JSON reports in `tests/security/results/`, with any copy of the password or sign-in cookie removed. It runs last in every QA test run, so it's part of the prod gate: a high-risk finding fails the run, and so does a finding [`zap-rules.tsv`](tests/security/zap-rules.tsv) sets to FAIL, which keeps a fixed problem from coming back. Other medium and low findings are listed in the job summary as warnings, to fix or to ignore in `zap-rules.tsv` with a written reason.
 
 > **In practice:** the first scan, on 2026-12-20, found no high or medium problems, and one low one: the anti-forgery cookie was sent without the `Secure` flag, which ASP.NET leaves off that cookie by default. Release 0.2.22 fixed it, QA's next test run confirmed it, and the scan now fails if it ever comes back. The API isn't scanned by ZAP: Bruno's security folder covers it.
+
+## Metrics
+
+The app sends its metrics to [Grafana Cloud](https://grafana.com/products/cloud/)'s free tier once a minute with [OpenTelemetry](https://opentelemetry.io) (spec OPS-04, [ADR 0023](docs/adr/0023-push-metrics-to-grafana-cloud.md)): HTTP requests and .NET runtime numbers, sign-ins, contract actions, and unique visitors per day. It pushes rather than serving a `/metrics` page, so nothing is public and nothing from outside wakes the app or its database. Every count is kept in memory; none queries the database.
+
+**Unique visitors without IP addresses:** each visitor's address is turned into a fingerprint with a random key that exists only in memory and changes every day, so only the day's two counts (all visitors, and those signed in) leave the app. They're approximate: people share and change addresses.
+
+Metrics are sent only from environments whose Terraform sets `metrics` (the stack's OTLP endpoint and instance id, from the OpenTelemetry tile in the Grafana Cloud portal). The token, which may only write metrics, is stored in that environment's Key Vault by hand, before the Terraform change is applied, so it never appears in Terraform or a command line:
+
+```bash
+read -rsp "Grafana token: " T; echo; printf %s "$T" | az keyvault secret set --vault-name <vault> --name grafana-metrics-token --file /dev/stdin --encoding utf-8 --query name -o tsv; unset T
+```
+
+To rotate it, store a new token the same way and restart the app (`az containerapp revision restart`).
 
 ## Repository layout
 

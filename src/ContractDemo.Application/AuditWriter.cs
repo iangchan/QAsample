@@ -30,8 +30,11 @@ public sealed class AuditWriter(IAuditRepository audit, IClock clock)
         });
     }
 
-    public void RecordContract(Actor actor, string action, Contract contract, object? changes = null) =>
+    public void RecordContract(Actor actor, string action, Contract contract, object? changes = null)
+    {
         Record(actor, action, AuditEntityTypes.Contract, contract.Id.ToString(), changes);
+        AppMetrics.ContractAction(action); // OPS-04
+    }
 
     /// <summary>Field-level before/after values for the fields that changed (AU-01).</summary>
     public static Dictionary<string, FieldChange> Diff(ContractSnapshot before, ContractSnapshot after)

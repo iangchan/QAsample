@@ -29,6 +29,7 @@ var versionInfo = VersionInfo.FromConfiguration(config, env);
 var jwtOptions = config.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
 var dbStartup = config.GetSection(DatabaseStartupOptions.Section).Get<DatabaseStartupOptions>() ?? new DatabaseStartupOptions();
 var demo = config.GetSection(DemoOptions.Section).Get<DemoOptions>() ?? new DemoOptions();
+var metrics = config.GetSection(MetricsOptions.Section).Get<MetricsOptions>() ?? new MetricsOptions();
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
@@ -41,6 +42,8 @@ builder.Services.AddSingleton(demo);
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<SignInAuditor>();
 builder.Services.AddHostedService<DatabaseInitializer>();
+// OPS-04: metrics are pushed to Grafana Cloud once a minute, where an endpoint is configured.
+builder.Services.AddAppMetrics(metrics, versionInfo);
 
 // Cookies for the web UI (AUTH-02), bearer tokens for the API (AUTH-03).
 builder.Services.AddAuthentication()
@@ -172,6 +175,12 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+// OPS-04: unique visitors per day, only where metrics are sent (after authentication, to tell
+// whether the visitor is signed in).
+if (metrics.Enabled)
+{
+    app.UseMiddleware<VisitorCountingMiddleware>();
+}
 
 app.MapStaticAssets();
 

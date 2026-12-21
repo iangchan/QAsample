@@ -25,3 +25,5 @@ The app exposes a Prometheus `/metrics` endpoint, protected by a bearer token (O
 - Business metrics (contracts by status, approvals, failed sign-ins, job duration) sit alongside HTTP metrics, which makes for more interesting dashboards.
 - Metrics are only collected while a replica is running. With scale-to-zero, gaps in the graphs are expected.
 - Revisit if usage outgrows the free tier.
+
+**Updated 2026-12-21:** the app pushes its metrics to Grafana Cloud instead of serving a `/metrics` page for Grafana Cloud to read. A page read every minute would be public and would keep the app, and with some metrics its database, awake. See [ADR 0023](0023-push-metrics-to-grafana-cloud.md). Grafana Cloud and the metrics themselves are as decided here.

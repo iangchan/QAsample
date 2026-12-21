@@ -235,6 +235,16 @@ resource "azurerm_container_app" "main" {
     key_vault_secret_id = azurerm_key_vault_secret.seed_password.versionless_id
     identity            = azurerm_user_assigned_identity.app.id
   }
+  # The Grafana Cloud token isn't generated here: Grafana makes it, and it's stored in the vault
+  # by hand (var.metrics). This refers to it by name, latest version.
+  dynamic "secret" {
+    for_each = var.metrics == null ? [] : [var.metrics]
+    content {
+      name                = "grafana-metrics-token"
+      key_vault_secret_id = "${azurerm_key_vault.main.vault_uri}secrets/grafana-metrics-token"
+      identity            = azurerm_user_assigned_identity.app.id
+    }
+  }
   # No registry block: the image on GHCR is public, so Azure pulls it anonymously (ADR 0006).
   # Don't add credentials "just in case": GHCR refuses a pull with bad credentials even for a
   # public image (case study 0011).
@@ -297,6 +307,28 @@ resource "azurerm_container_app" "main" {
       env {
         name  = "Database__MigrateOnStartup"
         value = "false" # the pipeline applies migrations (ARCH-04)
+      }
+      # OPS-04: send metrics to Grafana Cloud once a minute, where set up.
+      dynamic "env" {
+        for_each = var.metrics == null ? [] : [var.metrics]
+        content {
+          name  = "Metrics__Endpoint"
+          value = env.value.endpoint
+        }
+      }
+      dynamic "env" {
+        for_each = var.metrics == null ? [] : [var.metrics]
+        content {
+          name  = "Metrics__InstanceId"
+          value = env.value.instance_id
+        }
+      }
+      dynamic "env" {
+        for_each = var.metrics == null ? [] : [var.metrics]
+        content {
+          name        = "Metrics__Token"
+          secret_name = "grafana-metrics-token"
+        }
       }
 
       # TCP probes ("is something listening on 8080?") rather than HTTP ones on /health/*:
