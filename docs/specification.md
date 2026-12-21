@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.50 · **Last updated:** 2026-12-20
+> **Status:** Draft v0.51 · **Last updated:** 2026-12-20
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -453,7 +453,7 @@ stateDiagram-v2
 ### 9.1 Authentication
 
 - **AUTH-01** Users are created by Admins. There is no self-registration.
-- **AUTH-02** Web UI uses cookie authentication with an anti-forgery token on every form.
+- **AUTH-02** Web UI uses cookie authentication with an anti-forgery token on every form. The sign-in and anti-forgery cookies are `HttpOnly`, and `Secure` whenever the request came over HTTPS (in every deployed environment, behind the platform's HTTPS proxy), so a browser never sends them over plain HTTP. The ZAP scan checks this (SEC-01).
 - **AUTH-03** API uses JWT bearer tokens from `POST /api/v1/auth/token` (username + password), valid for 60 minutes.
 - **AUTH-04** Password policy: minimum 12 characters, can't contain the username.
 - **AUTH-05** Lockout (per account): 5 consecutive failed sign-ins lock the account for 15 minutes. Demo accounts (DM-01) are exempt: their passwords are public, so lockout protects nothing and would let any visitor lock every other visitor out.
@@ -728,3 +728,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.48 | 2026-12-20 | §2: the JMeter load tests are defined: LT-01, the contract list at 50 users with no pauses (NFR-01), and LT-02, simultaneous creates never sharing a reference number (CT-01, §5). They run by hand and every Sunday from their own workflow and only report, instead of running before the prod gate and failing the pipeline; DEP-03 says the gate doesn't include them. The runner stops early if a first sign-in and create, or the warm-up, fail. First run on QA (0.2.21): LT-02 passed; LT-01 failed at p95 1,941 ms with no errors, with the database at 100% CPU and the app at about half of its 0.5 CPU |
 | 0.49 | 2026-12-20 | LT-01 links case study 0012: the first GitHub Actions run agreed with the first run (p95 1,926 ms, no errors), at about 45 requests a second whether 5 or 50 users sent them, with QA's database at 100% CPU and the app at about 0.2 of its 0.5 CPU. §2: a run takes about 10 minutes, not 12 |
 | 0.50 | 2026-12-20 | New SEC-01 (§2): the ZAP baseline scan of the web UI, signed in as a read-only user, runs last in the environment test run, so DEP-03's gate and DEP-10 now include it; it fails on high-risk findings (NFR-03). First scan of QA (0.2.21): no high or medium findings; one low (the anti-forgery cookie has no `Secure` flag) and three informational |
+| 0.51 | 2026-12-20 | AUTH-02: the sign-in and anti-forgery cookies are `HttpOnly`, and `Secure` over HTTPS. The anti-forgery cookie wasn't: ASP.NET leaves the flag off it by default, and the first ZAP scan (SEC-01) found it |

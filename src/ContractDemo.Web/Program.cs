@@ -57,6 +57,9 @@ builder.Services.ConfigureApplicationCookie(cookie =>
     cookie.ExpireTimeSpan = TimeSpan.FromHours(8);
     cookie.SlidingExpiration = true;
 });
+// The anti-forgery cookie follows the same Secure rule as the sign-in cookie. ASP.NET leaves the
+// flag off it by default; the ZAP baseline scan (SEC-01) found it.
+builder.Services.AddAntiforgery(antiforgery => antiforgery.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
 builder.Services.AddAuthorization();
 
 builder.Services
