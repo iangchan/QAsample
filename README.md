@@ -342,6 +342,13 @@ read -rsp "Grafana token: " T; echo; printf %s "$T" | az keyvault secret set --v
 
 To rotate it, store a new token the same way and restart the app (`az containerapp revision restart`).
 
+**Dashboard:** [`monitoring/grafana/contractdemo-dashboard.json`](monitoring/grafana/contractdemo-dashboard.json) is kept in the repo and imported into Grafana (Dashboards → New → Import). It has rows for visitors, sign-ins, contract actions, requests (rate, p50/p95 response time, server errors, a per-route table) and the .NET runtime, with drop-downs for the data source and environment. A change made in Grafana is exported back to this file (Export → Export as JSON) and committed.
+
+Two things to know when reading it:
+
+- **A counter's first value is lost.** Grafana counts "how many in this period" from how much a counter rose, so the first value it sees of a new series has nothing to rise from. The app reports its own counters at 0 when it starts so their first real value counts, but ASP.NET creates each page's request counters at that page's first request, so the first request to each page after a restart isn't counted. On prod that's the first minute after a deploy; on dev and QA, which sleep when idle and start afresh on each wake, it's most of their traffic.
+- **Sleeping apps send nothing.** Dev and QA scale to zero, so their graphs have gaps, and the "today" figures show the latest reading since midnight.
+
 ## Repository layout
 
 ```text
@@ -362,6 +369,8 @@ docs/
   openapi.json                 the API description, checked against every image CI builds
   adr/                         architecture decision records
   case-studies/                real incidents the pipeline caught, with saved evidence
+monitoring/
+  grafana/                     the Grafana Cloud dashboard, as JSON to import
 scripts/
   dotnet.sh                    run the .NET SDK in a container
   ci/smoke-check-image.sh      smoke check a built image (used by CI)
