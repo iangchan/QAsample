@@ -324,7 +324,9 @@ An [OWASP ZAP](https://www.zaproxy.org) baseline scan checks the web UI's pages 
 tests/security/zap-baseline.sh qa
 ```
 
-It reads the seed password from the same secrets file as the Playwright suite, and leaves ZAP's HTML and JSON reports in `tests/security/results/`, with any copy of the password or sign-in cookie removed. It runs last in every QA test run, so it's part of the prod gate: a high-risk finding fails the run. Medium and low findings are listed in the job summary as warnings, to fix or to ignore in [`zap-rules.tsv`](tests/security/zap-rules.tsv) with a written reason. The API isn't scanned by ZAP: Bruno's security folder covers it.
+It reads the seed password from the same secrets file as the Playwright suite, and leaves ZAP's HTML and JSON reports in `tests/security/results/`, with any copy of the password or sign-in cookie removed. It runs last in every QA test run, so it's part of the prod gate: a high-risk finding fails the run, and so does a finding [`zap-rules.tsv`](tests/security/zap-rules.tsv) sets to FAIL, which keeps a fixed problem from coming back. Other medium and low findings are listed in the job summary as warnings, to fix or to ignore in `zap-rules.tsv` with a written reason.
+
+> **In practice:** the first scan, on 2026-12-20, found no high or medium problems, and one low one: the anti-forgery cookie was sent without the `Secure` flag, which ASP.NET leaves off that cookie by default. Release 0.2.22 fixed it, QA's next test run confirmed it, and the scan now fails if it ever comes back. The API isn't scanned by ZAP: Bruno's security folder covers it.
 
 ## Repository layout
 

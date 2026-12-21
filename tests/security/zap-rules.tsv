@@ -1,4 +1,6 @@
 # ZAP baseline scan rules (spec NFR-03). One line per rule: rule id, a tab, IGNORE, WARN or FAIL,
 # a tab, the rule's name, and for IGNORE the reason. Rules not listed keep ZAP's default (WARN).
 # check_zap.py fails the run on any high-risk finding whatever this file says, except IGNORE.
-# Ignore a rule only when it can't apply to this app, and say why.
+# Ignore a rule only when it can't apply to this app, and say why. A rule set to FAIL fails the
+# run whatever its risk: use it for a fixed finding that must not come back.
+10011	FAIL	Cookie Without Secure Flag: fixed in 0.2.22 (AUTH-02); every cookie must be Secure over HTTPS

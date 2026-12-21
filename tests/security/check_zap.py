@@ -6,8 +6,9 @@
 2. Reads ZAP's JSON report and lists each finding with its risk, how many places it was seen,
    and an example address. Rules set to IGNORE in zap-rules.tsv are left out (each has a reason
    there).
-3. Fails (exit 1) if any finding is high risk, or if ZAP didn't finish. Medium and low findings
-   are warnings: they're listed, but don't fail the run.
+3. Fails (exit 1) if any finding is high risk, comes from a rule set to FAIL in zap-rules.tsv
+   (a fixed finding that must not come back), or if ZAP didn't finish. Other medium and low
+   findings are warnings: they're listed, but don't fail the run.
 
 The summary goes to standard output and, in GitHub Actions, to the job summary.
 """
@@ -44,14 +45,15 @@ def scrub(results, secrets):
     return removed
 
 
-def ignored_rules(path):
+def rules_with(path, action):
+    """The rule ids zap-rules.tsv sets to action (IGNORE, WARN or FAIL)."""
     ids = set()
     with open(path, encoding="utf-8") as f:
         for line in f:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             parts = line.rstrip("\n").split("\t")
-            if len(parts) >= 2 and parts[1].strip().upper() == "IGNORE":
+            if len(parts) >= 2 and parts[1].strip().upper() == action:
                 ids.add(parts[0].strip())
     return ids
 
@@ -89,7 +91,7 @@ def main():
     else:
         with open(report, encoding="utf-8") as f:
             data = json.load(f)
-        skip = ignored_rules(args.rules)
+        skip = rules_with(args.rules, "IGNORE")
         for site in data.get("site", []):
             for alert in site.get("alerts", []):
                 if str(alert.get("pluginid")) in skip:
@@ -104,9 +106,12 @@ def main():
             problems.append("ZAP reported an error during the scan. See zap-baseline.log.")
 
     alerts.sort(key=lambda a: (-int(a[0]), a[2]))
-    high = [a for a in alerts if a[0] == "3"]
-    for a in high:
-        problems.append(f"high risk: {a[2]} (rule {a[1]}), {a[3]} place(s), e.g. {a[4]}")
+    must_pass = rules_with(args.rules, "FAIL")
+    for a in alerts:
+        if a[0] == "3":
+            problems.append(f"high risk: {a[2]} (rule {a[1]}), {a[3]} place(s), e.g. {a[4]}")
+        elif str(a[1]) in must_pass:
+            problems.append(f"{a[2]} (rule {a[1]}, set to FAIL in zap-rules.tsv), {a[3]} place(s), e.g. {a[4]}")
 
     counts = {name: sum(1 for a in alerts if RISKS.get(a[0]) == name) for name in RISKS.values()}
     lines.append("| High | Medium | Low | Informational |")
@@ -119,7 +124,8 @@ def main():
         for risk, rule, name, count, example in alerts:
             lines.append(f"| {RISKS.get(risk, risk)} | {short(name, 70)} | {rule} | {count} | {short(example)} |")
         lines.append("")
-    lines.append("High-risk findings fail the run (NFR-03). Medium and low ones are warnings: fix them, "
+    lines.append("High-risk findings fail the run (NFR-03), and so do rules set to FAIL in `zap-rules.tsv`. "
+                 "Other medium and low ones are warnings: fix them, "
                  "or ignore the rule in `tests/security/zap-rules.tsv` with a reason. "
                  "The HTML and JSON reports are in the run's artifacts.")
     lines.append("")
