@@ -4,12 +4,12 @@
   "appEnvironment": "qa",
   "deployment": {
     "kind": "promotion",
-    "version": "0.2.26",
-    "commitSha": "d1de426db8238f717b06c67d436e196cbf841ec4",
-    "digest": "sha256:bd120bb4f2b9a8489956fc4e0823841b5b0cc65eb125b0f08510cdeeb4d3d5ae",
-    "revision": "ca-contractdemo-qa--run-50960075729-1",
-    "deployedAt": "2026-12-22T03:10:00Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50960075729",
-    "reason": "Promoted from dev: what dev is running (commit d1de426). Test the deployment kind in the record"
+    "version": "0.2.27",
+    "commitSha": "6dfa4d2acabb8ca66e8bc9296444268766e1232d",
+    "digest": "sha256:cb0747e370e5194d0a7a0239a6b1f8ab9565605018b4b158496807838270d609",
+    "revision": "ca-contractdemo-qa--run-51052708286-1",
+    "deployedAt": "2026-12-22T12:07:19Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/51052708286",
+    "reason": "Promoted from dev: what dev is running (commit 6dfa4d2). 0.2.27: tenant filter fix and two indexes (case study 0014)"
   }
 }
