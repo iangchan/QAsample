@@ -6,7 +6,8 @@
     "version": "0.2.26",
     "commitSha": "d1de426db8238f717b06c67d436e196cbf841ec4",
     "digest": "sha256:bd120bb4f2b9a8489956fc4e0823841b5b0cc65eb125b0f08510cdeeb4d3d5ae",
-    "deployedAt": "2026-12-21T21:58:35Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50908561545"
+    "revision": "ca-contractdemo-qa--run-50933001482-1",
+    "deployedAt": "2026-12-22T00:17:45Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50933001482"
   }
 }
