@@ -1,0 +1,105 @@
+# Check a revision at its own address, before any visitor is sent to it (spec DEP-04 step 4,
+# DEP-12): /version is answered by that revision and reports the image's commit, Azure reports
+# it runs exactly the expected image, and /health/ready returns 200, all within 10 minutes.
+# Used by deploy.yml (a new revision) and switch-prod.yml (a staged or previous one). Expects an
+# Azure CLI login with the environment's deploy identity.
+
+name: Verify a revision
+description: Check a revision's version, commit, image and readiness at its own address.
+
+inputs:
+  resource-group:
+    description: The environment's resource group.
+    required: true
+  container-app:
+    description: The Container App's name.
+    required: true
+  revision:
+    description: The revision to check.
+    required: true
+  image:
+    description: The image it must run (ghcr.io/...@sha256:...).
+    required: true
+  commit:
+    description: The commit /version must report. Empty to accept any (and report it).
+    required: false
+    default: ""
+
+outputs:
+  url:
+    description: The app's public address.
+    value: ${{ steps.verify.outputs.url }}
+  revision-url:
+    description: The revision's own address.
+    value: ${{ steps.verify.outputs.revision-url }}
+  version:
+    description: The version /version reports.
+    value: ${{ steps.verify.outputs.version }}
+  commit:
+    description: The commit /version reports.
+    value: ${{ steps.verify.outputs.commit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Verify the revision
+      id: verify
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        CONTAINER_APP: ${{ inputs.container-app }}
+        REVISION: ${{ inputs.revision }}
+        IMAGE: ${{ inputs.image }}
+        EXPECTED_COMMIT: ${{ inputs.commit }}
+      run: |
+        fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+          --query "properties.configuration.ingress.fqdn" --output tsv)
+        echo "url=https://$fqdn" >> "$GITHUB_OUTPUT"
+
+        rev_fqdn=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+          --revision "$REVISION" --query "properties.fqdn" --output tsv)
+        if [ -z "$rev_fqdn" ]; then
+          echo "::error::Azure gives no address for $REVISION."
+          exit 1
+        fi
+        rev_url="https://$rev_fqdn"
+        echo "revision-url=$rev_url" >> "$GITHUB_OUTPUT"
+
+        # Allow time for a cold start.
+        deadline=$((SECONDS + 600))
+        until [ "$(curl -fsS --max-time 30 "$rev_url/version" | jq -r '.revision // empty')" = "$REVISION" ]; do
+          if [ $SECONDS -ge $deadline ]; then
+            echo "::error::$rev_url/version never reported revision $REVISION."
+            exit 1
+          fi
+          sleep 15
+        done
+        echo "$rev_url/version is answered by $REVISION."
+
+        version_json=$(curl -fsS --max-time 30 "$rev_url/version")
+        commit=$(jq -r '.commitSha // empty' <<< "$version_json")
+        if [ -n "$EXPECTED_COMMIT" ] && [ "$commit" != "$EXPECTED_COMMIT" ]; then
+          echo "::error::$rev_url/version reports commit '$commit', expected $EXPECTED_COMMIT."
+          exit 1
+        fi
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        echo "version=$(jq -r '.version // empty' <<< "$version_json")" >> "$GITHUB_OUTPUT"
+        echo "/version reports commit $commit."
+
+        # The image can't report its own digest, so ask Azure.
+        running=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+          --revision "$REVISION" --query "properties.template.containers[0].image" --output tsv)
+        if [ "$running" != "$IMAGE" ]; then
+          echo "::error::Revision $REVISION runs '$running', expected '$IMAGE'."
+          exit 1
+        fi
+        echo "Revision $REVISION runs $IMAGE."
+
+        until curl -fsS --max-time 30 -o /dev/null "$rev_url/health/ready"; do
+          if [ $SECONDS -ge $deadline ]; then
+            echo "::error::$rev_url/health/ready did not return 200."
+            exit 1
+          fi
+          sleep 15
+        done
+        echo "/health/ready returned 200."

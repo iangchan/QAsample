@@ -1,25 +1,25 @@
-# Reusable deploy workflow (spec §10.6, ADR 0016, ADR 0025). deploy-dev.yml, promote-qa.yml and
-# promote-prod.yml call it with an environment and an image digest. Every environment deploys
-# blue/green (DEP-12): visitors stay on the revision they're using until the new one has passed
-# its checks at its own address.
+# Reusable deploy workflow (spec §10.6, ADR 0016, ADR 0025). deploy-dev.yml, promote-qa.yml,
+# promote-prod.yml and stage-prod.yml call it with an environment and an image digest. Every
+# deploy is blue/green (DEP-12): visitors stay on the revision they're using until the new one
+# has passed its checks at its own address.
 #
 #   1. sign in to Azure with OIDC: no stored Azure credentials
 #   2. apply the database migrations that ship inside the image (DB-02). They must not break the
 #      revision still serving visitors (DB-03)
-#   3. pin all traffic to the revision serving visitors, then start the new image as a new
-#      revision named after the run, with no traffic
-#   4. verify the new revision at its own address: /version is answered by it and reports the
-#      image's commit, Azure reports it runs the deployed digest, and /health/ready returns 200
-#   5. optionally (prod) run the Bruno smoke tests against it, read-only (DEP-04)
-#   6. switch: all traffic to the new revision, the old one turned off (deactivated, kept for a
-#      switch back), the scheduled jobs moved to the image. Either straight away, or in a
-#      separate job that waits for a reviewer, so a person can try the new revision first
-#   7. record what was deployed in the E2E tests' environments/<env>.json and commit it
-#      (DEP-08, ADR 0019), so the tests know which build to expect. The file's git history
-#      is each environment's release history (DEP-09; scripts/release-history.sh)
+#   3. pin all traffic to the revision serving visitors, turn off any other revision left on (an
+#      earlier staged one), then start the new image as a new revision named after the run, with
+#      no traffic
+#   4. verify the new revision at its own address (.github/actions/verify-revision)
+#   5. optionally (prod) run the Bruno smoke tests against it, read-only (.github/actions/smoke-tests)
+#   6. switch (.github/actions/switch-traffic): all traffic to the new revision, the old one
+#      turned off (deactivated, kept for a switch back), the scheduled jobs moved to the image
+#   7. record what visitors now run in the E2E tests' environments/<env>.json and commit it
+#      (.github/actions/record-deployment; DEP-08, ADR 0019). The file's git history is each
+#      environment's release history (DEP-09; scripts/release-history.sh)
 #
-# A switch back (DEP-06) passes an existing revision instead of starting a new one: it's turned
-# on again, goes through steps 4 to 7, and needs no migrations.
+# With switch false (Stage prod), it stops after step 5: the new revision stays on with no
+# visitors, for a person to try at its own address, and Switch prod (switch-prod.yml) does steps
+# 6 and 7 later, or turns it off.
 #
 # If a check fails before the switch, the new revision is turned off and visitors never saw it.
 #
@@ -40,30 +40,23 @@ on:
         type: string
         required: true
       reason:
-        description: Why this deployment happened, for the deployment record.
+        description: Why this deployment happened, for the job summary.
         type: string
         required: true
-      switch:
-        description: "When visitors move to the new revision: auto (once its checks pass) or approval (a second job, which waits for the environment's reviewers)."
-        type: string
-        default: auto
       smoke:
-        description: Run the Bruno smoke tests (read-only) against the new revision before the switch.
+        description: Run the Bruno smoke tests (read-only) against the new revision.
         type: boolean
         default: false
-      revision:
-        description: Switch back to this existing revision instead of starting a new one (it must run the digest).
-        type: string
-        default: ""
+      switch:
+        description: Move visitors to the new revision once its checks pass. False stages it (Stage prod).
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 env:
   IMAGE_NAME: ghcr.io/iangchan/contractdemo
-  # Where the E2E tests read each environment's settings and deployed build (DEP-08).
-  E2E_ENVIRONMENTS_DIR: tests/ContractDemo.E2E/environments
-  API_DIR: tests/api
   # go-sqlcmd, pinned by version and checksum (ADR 0015). It isn't on GitHub's Ubuntu runner.
   SQLCMD_VERSION: v1.11.0
   SQLCMD_SHA256: 2e41111d2e00782d50b9f8887bf603890af1e85e308708703e4ce27dc3c410e7
@@ -88,9 +81,8 @@ jobs:
       commit: ${{ steps.image.outputs.commit }}
       version: ${{ steps.image.outputs.version }}
       url: ${{ steps.verify.outputs.url }}
-      new-url: ${{ steps.verify.outputs.new-url }}
       revision: ${{ steps.new.outputs.revision }}
-      previous-revision: ${{ steps.live.outputs.revision }}
+      switched: ${{ steps.switch.outcome == 'success' }}
     env:
       DIGEST: ${{ inputs.digest }}
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
@@ -98,22 +90,11 @@ jobs:
       SQL_SERVER: ${{ vars.SQL_SERVER_NAME }}
       SQL_DATABASE: ${{ vars.SQL_DATABASE_NAME }}
       FIREWALL_RULE: github-run-${{ github.run_id }}-${{ github.run_attempt }}
-      SWITCH_BACK_TO: ${{ inputs.revision }}
     steps:
       - name: Check inputs and settings
-        env:
-          SWITCH: ${{ inputs.switch }}
         run: |
           if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             echo "::error::Not an image digest: '$DIGEST'. Deploy by sha256 digest only (DEP-02)."
-            exit 1
-          fi
-          if [ "$SWITCH" != auto ] && [ "$SWITCH" != approval ]; then
-            echo "::error::switch must be 'auto' or 'approval', got '$SWITCH'."
-            exit 1
-          fi
-          if [ -n "$SWITCH_BACK_TO" ] && ! [[ "$SWITCH_BACK_TO" =~ ^[a-z0-9-]+--[a-z0-9-]+$ ]]; then
-            echo "::error::Not a revision name: '$SWITCH_BACK_TO'."
             exit 1
           fi
           for name in RESOURCE_GROUP CONTAINER_APP SQL_SERVER SQL_DATABASE; do
@@ -160,9 +141,7 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # A switch back runs code that already ran against this schema (DB-03): no migrations.
       - name: Install sqlcmd
-        if: ${{ inputs.revision == '' }}
         run: |
           curl -fsSL -o "$RUNNER_TEMP/sqlcmd.tar.bz2" \
             "https://github.com/microsoft/go-sqlcmd/releases/download/$SQLCMD_VERSION/sqlcmd-linux-amd64.tar.bz2"
@@ -175,7 +154,6 @@ jobs:
       # runner's IP for the length of the migration only; the next step but one removes it.
       - name: Allow this runner through the SQL firewall
         id: firewall
-        if: ${{ inputs.revision == '' }}
         run: |
           ip=$(curl -fsS --retry 3 https://api.ipify.org)
           az sql server firewall-rule create \
@@ -186,7 +164,6 @@ jobs:
       # The script is idempotent: migrations already applied are skipped. The free-tier
       # database may be paused, and the first connection wakes it, so retry (OPS-06).
       - name: Apply database migrations
-        if: ${{ inputs.revision == '' }}
         env:
           # Sign in with the Azure CLI login from the OIDC step above, and nothing else.
           # ActiveDirectoryDefault otherwise tries managed identity first by calling
@@ -215,8 +192,8 @@ jobs:
 
       # Visitors stay where they are until the switch: traffic is set by revision name, never
       # "latest revision", which would send them to the new revision as soon as it exists.
-      # Revisions left on from an earlier run that never switched (a rejected approval) are
-      # turned off, so only the live revision and this run's run at a time.
+      # Any other revision still on (one staged by Stage prod and never switched to) is turned
+      # off: this deploy replaces it.
       - name: Pin traffic to the revision serving visitors
         id: live
         run: |
@@ -241,128 +218,52 @@ jobs:
 
           for rev in $(az containerapp revision list --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
                          --query "[?properties.active].name" --output tsv); do
-            if [ "$rev" != "$live" ] && [ "$rev" != "$SWITCH_BACK_TO" ]; then
+            if [ "$rev" != "$live" ]; then
               az containerapp revision deactivate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
                 --revision "$rev" --output none
               .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
-              echo "Turned off $rev (on, with no traffic, from an earlier run)."
+              echo "::notice::Turned off $rev (on with no visitors, from an earlier run): this deploy replaces it."
             fi
           done
 
       # Every deploy gets a new revision, named after the run (e.g. ca-contractdemo-qa--run-123-1).
       # Without a suffix, redeploying the image already on the app reuses its revision, and a
       # revision that failed to start stays failed, so a retry could never succeed (case
-      # study 0011). The name also says which run deployed it.
+      # study 0011). The name also says which run deployed it: Switch prod reads it.
       - name: Start the new revision (no traffic yet)
         id: new
         env:
           REVISION_SUFFIX: run-${{ github.run_id }}-${{ github.run_attempt }}
-          LIVE: ${{ steps.live.outputs.revision }}
         run: |
           # The traffic change above may still be finishing: Azure refuses a change meanwhile.
           .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
-          if [ -n "$SWITCH_BACK_TO" ]; then
-            if [ "$SWITCH_BACK_TO" = "$LIVE" ]; then
-              echo "::error::$SWITCH_BACK_TO is already serving visitors."
-              exit 1
-            fi
-            echo "revision=$SWITCH_BACK_TO" >> "$GITHUB_OUTPUT"
-            az containerapp revision activate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-              --revision "$SWITCH_BACK_TO" --output none
-            echo "Turned $SWITCH_BACK_TO back on, with no traffic."
-          else
-            revision="$CONTAINER_APP--$REVISION_SUFFIX"
-            echo "revision=$revision" >> "$GITHUB_OUTPUT"
-            az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-              --image "$IMAGE" --revision-suffix "$REVISION_SUFFIX" --output none
-            echo "Started $IMAGE as revision $revision, with no traffic."
-          fi
+          revision="$CONTAINER_APP--$REVISION_SUFFIX"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --image "$IMAGE" --revision-suffix "$REVISION_SUFFIX" --output none
+          echo "Started $IMAGE as revision $revision, with no traffic."
 
-      # Checked at the revision's own address, which only this revision answers. Allow time for a
-      # cold start.
       - name: Verify the new revision
         id: verify
-        env:
-          EXPECTED_COMMIT: ${{ steps.image.outputs.commit }}
-          REVISION: ${{ steps.new.outputs.revision }}
-        run: |
-          fqdn=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-            --query "properties.configuration.ingress.fqdn" --output tsv)
-          echo "url=https://$fqdn" >> "$GITHUB_OUTPUT"
-
-          new_fqdn=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-            --revision "$REVISION" --query "properties.fqdn" --output tsv)
-          if [ -z "$new_fqdn" ]; then
-            echo "::error::Azure gives no address for $REVISION."
-            exit 1
-          fi
-          new_url="https://$new_fqdn"
-          echo "new-url=$new_url" >> "$GITHUB_OUTPUT"
-
-          deadline=$((SECONDS + 600))
-          until [ "$(curl -fsS --max-time 30 "$new_url/version" | jq -r '.revision // empty')" = "$REVISION" ]; do
-            if [ $SECONDS -ge $deadline ]; then
-              echo "::error::$new_url/version never reported revision $REVISION."
-              exit 1
-            fi
-            sleep 15
-          done
-          echo "$new_url/version is answered by $REVISION."
-
-          commit=$(curl -fsS --max-time 30 "$new_url/version" | jq -r '.commitSha // empty')
-          if [ "$commit" != "$EXPECTED_COMMIT" ]; then
-            echo "::error::$new_url/version reports commit '$commit', expected $EXPECTED_COMMIT."
-            exit 1
-          fi
-          echo "/version reports commit $EXPECTED_COMMIT."
-
-          # The image can't report its own digest, so ask Azure.
-          running=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-            --revision "$REVISION" --query "properties.template.containers[0].image" --output tsv)
-          if [ "$running" != "$IMAGE" ]; then
-            echo "::error::Revision $REVISION runs '$running', expected '$IMAGE'."
-            exit 1
-          fi
-          echo "Revision $REVISION runs $IMAGE."
-
-          until curl -fsS --max-time 30 -o /dev/null "$new_url/health/ready"; do
-            if [ $SECONDS -ge $deadline ]; then
-              echo "::error::$new_url/health/ready did not return 200."
-              exit 1
-            fi
-            sleep 15
-          done
-          echo "/health/ready returned 200."
-
-      # Switching automatically: the smoke tests run here, before the switch, since a separate job
-      # would need the environment's approval again. Installed from the lock file with install
-      # scripts off, as this job is signed in to Azure. They're read-only (DEP-04).
-      - name: Set up Node (smoke tests)
-        if: ${{ inputs.smoke && inputs.switch == 'auto' }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: ./.github/actions/verify-revision
         with:
-          node-version: 22
+          resource-group: ${{ env.RESOURCE_GROUP }}
+          container-app: ${{ env.CONTAINER_APP }}
+          revision: ${{ steps.new.outputs.revision }}
+          image: ${{ env.IMAGE }}
+          commit: ${{ steps.image.outputs.commit }}
 
-      - name: Smoke tests against the new revision (Bruno)
-        if: ${{ inputs.smoke && inputs.switch == 'auto' }}
-        working-directory: ${{ env.API_DIR }}
-        env:
-          BASE_URL: ${{ steps.verify.outputs.new-url }}
-        run: |
-          npm ci --ignore-scripts
-          node run.mjs ${{ inputs.environment }}
-
-      - name: Keep the Bruno report
-        if: ${{ always() && inputs.smoke && inputs.switch == 'auto' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Smoke tests against the new revision
+        if: ${{ inputs.smoke }}
+        uses: ./.github/actions/smoke-tests
         with:
-          name: bruno-report-${{ inputs.environment }}-new-revision
-          path: ${{ env.API_DIR }}/results/
-          if-no-files-found: ignore
-          retention-days: 30
+          environment: ${{ inputs.environment }}
+          base-url: ${{ steps.verify.outputs.revision-url }}
+          report-name: bruno-report-${{ inputs.environment }}-new-revision
 
       - name: Switch visitors to the new revision
-        if: ${{ inputs.switch == 'auto' }}
+        id: switch
+        if: ${{ inputs.switch }}
         uses: ./.github/actions/switch-traffic
         with:
           resource-group: ${{ env.RESOURCE_GROUP }}
@@ -402,148 +303,45 @@ jobs:
           COMMIT: ${{ steps.image.outputs.commit }}
           VERSION: ${{ steps.image.outputs.version }}
           URL: ${{ steps.verify.outputs.url }}
-          NEW_URL: ${{ steps.verify.outputs.new-url }}
+          REVISION_URL: ${{ steps.verify.outputs.revision-url }}
           NEW: ${{ steps.new.outputs.revision }}
           LIVE: ${{ steps.live.outputs.revision }}
           SWITCH: ${{ inputs.switch }}
           OUTCOME: ${{ job.status }}
         run: |
           {
-            echo "### Deployment to ${{ inputs.environment }}: $OUTCOME"
+            if [ "$SWITCH" = true ]; then
+              echo "### Deployment to ${{ inputs.environment }}: $OUTCOME"
+            else
+              echo "### Staged on ${{ inputs.environment }}: $OUTCOME"
+            fi
             echo ""
             echo "| | |"
             echo "|---|---|"
             echo "| Digest | \`$DIGEST\` |"
             echo "| Commit | \`$COMMIT\` |"
             echo "| Version | \`$VERSION\` |"
-            echo "| New revision | \`$NEW\`$([ -n "$SWITCH_BACK_TO" ] && echo " (switch back)") |"
-            echo "| Its own address | $NEW_URL |"
+            echo "| New revision | \`$NEW\` |"
+            echo "| Its own address | $REVISION_URL |"
             echo "| Revision before | \`$LIVE\` |"
-            echo "| Switch | $([ "$SWITCH" = auto ] && echo "automatic, after the checks" || echo "**waits for approval**: try the new revision at its own address, then approve or reject the switch job") |"
             echo "| Public address | $URL |"
             echo "| Started by | $GITHUB_TRIGGERING_ACTOR |"
             echo "| Reason | $REASON |"
+            if [ "$SWITCH" != true ] && [ "$OUTCOME" = success ]; then
+              echo ""
+              echo "Visitors are still on \`$LIVE\`. Try the new version at $REVISION_URL, then run **Switch prod** to move visitors to it, or to discard it. Anything you change there is real data, shared with the live version."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Switching after approval: the smoke tests run in their own job, with no Azure access.
-  smoke:
-    name: Smoke tests against the new revision (Bruno)
-    needs: deploy
-    if: ${{ inputs.smoke && inputs.switch == 'approval' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - name: Check out main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ${{ env.API_DIR }}/package-lock.json
-
-      - name: Run the smoke tests
-        working-directory: ${{ env.API_DIR }}
-        env:
-          BASE_URL: ${{ needs.deploy.outputs.new-url }}
-        run: |
-          npm ci
-          node run.mjs ${{ inputs.environment }}
-
-      - name: Keep the Bruno report
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bruno-report-${{ inputs.environment }}-new-revision
-          path: ${{ env.API_DIR }}/results/
-          if-no-files-found: ignore
-          retention-days: 30
-
-  # Switching after approval: runs in the environment, so it waits for its reviewers (DEP-11).
-  # Rejecting it leaves visitors on the old revision; the next deploy turns the unused one off.
-  switch:
-    name: Switch visitors to the new revision
-    needs: [deploy, smoke]
-    if: ${{ always() && inputs.switch == 'approval' && needs.deploy.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment:
-      name: ${{ inputs.environment }}
-      url: ${{ needs.deploy.outputs.url }}
-    concurrency:
-      group: deploy-${{ inputs.environment }}
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Check out main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          persist-credentials: false
-
-      - name: Sign in to Azure (OIDC)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
-      # The approval may come hours later: check nothing moved in between.
-      - name: Check the revisions are as the deploy left them
-        env:
-          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          CONTAINER_APP: ${{ vars.CONTAINER_APP_NAME }}
-          REVISION: ${{ needs.deploy.outputs.revision }}
-          PREVIOUS: ${{ needs.deploy.outputs.previous-revision }}
-        run: |
-          active=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-            --revision "$REVISION" --query "properties.active" --output tsv)
-          if [ "$active" != true ]; then
-            echo "::error::$REVISION is no longer on (a later deploy may have turned it off). Nothing was switched."
-            exit 1
-          fi
-          serving=$(az containerapp ingress traffic show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-            --output json | jq -r '[.[] | select(.weight > 0) | .revisionName] | join(",")')
-          if [ "$serving" != "$PREVIOUS" ]; then
-            echo "::error::Visitors are on '$serving', not $PREVIOUS as when this run deployed. Nothing was switched."
-            exit 1
-          fi
-
-      - name: Switch visitors to the new revision
-        uses: ./.github/actions/switch-traffic
-        with:
-          resource-group: ${{ vars.AZURE_RESOURCE_GROUP }}
-          container-app: ${{ vars.CONTAINER_APP_NAME }}
-          revision: ${{ needs.deploy.outputs.revision }}
-          previous-revision: ${{ needs.deploy.outputs.previous-revision }}
-          image: ${{ env.IMAGE_NAME }}@${{ inputs.digest }}
-          url: ${{ needs.deploy.outputs.url }}
-
-  # Write what was deployed into the E2E tests' environment file and commit it to main
-  # (DEP-08, ADR 0019), once visitors have been switched. The tests compare the app against this
-  # record, never against what the app reports about itself, so a deploy that didn't take effect
-  # fails the tests. One commit per deployment, so the file's history is the environment's
-  # release history (DEP-09): no per-environment git tags. The revision is recorded too, as the
-  # target of a later switch back (DEP-06).
-  #
-  # A separate job so that only this job, which runs no deploy tooling, can write to the repo.
-  # Pushes made with GITHUB_TOKEN don't start other workflows, so this commit can't trigger
-  # CI or another deploy; "[skip ci]" in the message makes that explicit.
+  # Write what visitors now run into the environment file (DEP-08). Its own job, so that only
+  # this job, which runs no deploy tooling, can write to the repo.
   record:
     name: Record the deployment in ${{ inputs.environment }}.json
-    needs: [deploy, switch]
-    if: ${{ always() && needs.deploy.result == 'success' && (needs.switch.result == 'success' || (inputs.switch == 'auto' && needs.switch.result == 'skipped')) }}
+    needs: deploy
+    if: ${{ needs.deploy.outputs.switched == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # One writer per environment file at a time, queued behind the deploy.
+    # One writer per environment file at a time.
     concurrency:
       group: record-${{ inputs.environment }}
       cancel-in-progress: false
@@ -554,55 +352,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          # Kept so the push below can use GITHUB_TOKEN. The job runs nothing from the repo.
+          # Kept so the push can use GITHUB_TOKEN.
           persist-credentials: true
 
-      - name: Update and commit the environment file
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-          VERSION: ${{ needs.deploy.outputs.version }}
-          COMMIT: ${{ needs.deploy.outputs.commit }}
-          URL: ${{ needs.deploy.outputs.url }}
-          DIGEST: ${{ inputs.digest }}
-          REVISION: ${{ needs.deploy.outputs.revision }}
-          SWITCH_BACK: ${{ inputs.revision != '' }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          file="$E2E_ENVIRONMENTS_DIR/$ENVIRONMENT.json"
-          if [ ! -f "$file" ]; then
-            echo "::error::$file doesn't exist. Add it (copy dev.json) before deploying to $ENVIRONMENT."
-            exit 1
-          fi
-
-          update() {
-            jq --arg url "$URL" --arg version "$VERSION" --arg commit "$COMMIT" \
-               --arg digest "$DIGEST" --arg revision "$REVISION" \
-               --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg run "$RUN_URL" \
-               '.baseURL = $url
-                | .deployment = {version: $version, commitSha: $commit, digest: $digest,
-                                 revision: $revision, deployedAt: $at, workflowRun: $run}' \
-               "$file" > "$RUNNER_TEMP/env.json"
-            mv "$RUNNER_TEMP/env.json" "$file"
-          }
-
-          what="deployment"
-          if [ "$SWITCH_BACK" = true ]; then what="switch back"; fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          # main may move while this runs; rebuild the change on top of it and retry.
-          for attempt in 1 2 3; do
-            update
-            git add "$file"
-            git commit --quiet -m "Record $ENVIRONMENT $what: $VERSION (${COMMIT:0:7}) [skip ci]"
-            if git push --quiet origin HEAD:main; then
-              echo "Recorded $VERSION (${COMMIT:0:7}) in $file."
-              exit 0
-            fi
-            echo "::warning::Push attempt $attempt failed (main moved). Retrying on the latest main."
-            git fetch --quiet origin main
-            git reset --quiet --hard origin/main
-          done
-          echo "::error::Couldn't push the deployment record after 3 attempts."
-          exit 1
+      - name: Record the deployment
+        uses: ./.github/actions/record-deployment
+        with:
+          environment: ${{ inputs.environment }}
+          version: ${{ needs.deploy.outputs.version }}
+          commit: ${{ needs.deploy.outputs.commit }}
+          digest: ${{ inputs.digest }}
+          revision: ${{ needs.deploy.outputs.revision }}
+          url: ${{ needs.deploy.outputs.url }}
+          run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

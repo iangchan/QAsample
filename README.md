@@ -201,7 +201,8 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 2 | [Deploy to dev](.github/workflows/deploy-dev.yml) | When CI publishes an image, or a revert brings back an earlier build | Migrates, deploys and verifies the image on dev |
 | 3 | [Promote to QA](.github/workflows/promote-qa.yml) | **By hand** | Deploys the build dev is running to QA, then starts step 4 |
 | 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, the Playwright suite, then the [ZAP security scan](#security-scan), against QA as `Tests on qa: <digest>` |
-| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it beside the live version, and runs the Bruno smoke tests against it. Visitors then move to it automatically, or after a second approval, as chosen when starting |
+| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it beside the live version, runs the Bruno smoke tests against it, then moves visitors to it |
+| 5b | [Stage prod](.github/workflows/stage-prod.yml), then [Switch prod](.github/workflows/switch-prod.yml) | **By hand**, each approved by a reviewer | Instead of step 5, to try a release by hand first: Stage prod does the same but leaves visitors where they are; Switch prod then moves them to the staged version, or discards it |
 
 The [load tests](#load-tests) aren't one of these steps: they run against QA by hand or every Sunday, and only report.
 
@@ -210,10 +211,10 @@ Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml), an
 1. Sign in to Azure with OIDC and apply the image's migrations. They must not break the version still serving visitors (spec DB-03).
 2. Start the image as a new revision beside the live one, with no visitors.
 3. Check the new revision at its own address: the right version, commit and image, and `/health/ready`. In prod, the Bruno smoke tests run there too.
-4. Move all visitors to it, then turn the old revision off. The old revision is kept, not deleted, so prod's "switch back" option can turn it on again in about a minute, with no migrations. If a check fails, the new revision is turned off instead, and visitors never reach it.
+4. Move all visitors to it, then turn the old revision off. The old revision is kept, not deleted, so Switch prod's "switch back" can turn it on again in about a minute, with no migrations. If a check fails, the new revision is turned off instead, and visitors never reach it.
 5. Move any scheduled jobs (prod only) to the same image, and record the deployment in the E2E tests' environment file.
 
-A prod promotion chooses when step 4 happens: automatically, for small changes, or after a second approval, which leaves time to try the new version by hand at its own address. Anything done there is real data, shared with the live version, so the smoke tests only read. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
+In prod, Promote to prod does all five steps, for small changes. To try a change by hand first, Stage prod stops after step 3 and gives the new version's own address; Switch prod later does steps 4 and 5 (after checking it again), or discards it. Anything done on a staged version is real data, shared with the live version, so the smoke tests only read. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
 
 ```bash
 scripts/release-history.sh prod     # every build deployed to prod, newest first

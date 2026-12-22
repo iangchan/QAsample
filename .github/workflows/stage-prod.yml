@@ -1,0 +1,61 @@
+# Stage prod (spec DEP-12, ADR 0025): started by hand, for releases to try by hand before any
+# visitor reaches them. The same gate (prod-gate.yml) and approval (DEP-11) as Promote to prod,
+# and the same deploy, but it stops before the switch: the new version runs beside the live one
+# with no visitors, checked and smoke-tested at its own address, which the run summary gives.
+#
+# Then run Switch prod: "switch to the staged version" moves visitors to it (after another
+# approval), "discard the staged version" turns it off. Until then it keeps running, at the cost
+# of a second copy; the next prod deploy turns it off if it's still there.
+#
+# Anything done on the staged version is real data in prod's database, which visitors on the
+# live version see straight away, and which switching or discarding doesn't undo (DB-03).
+
+name: Stage prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      override_test_gate:
+        description: Stage even though QA's tests didn't pass for this digest (needs a reason).
+        type: boolean
+        default: false
+      override_reason:
+        description: Why the test gate is overridden. Required with the override.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# One prod release at a time, shared with Promote to prod and Switch prod.
+concurrency:
+  group: prod-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate
+    permissions:
+      contents: read
+      actions: read # find QA's test runs
+    uses: ./.github/workflows/prod-gate.yml
+    with:
+      title: Staged on prod
+      override_test_gate: ${{ inputs.override_test_gate }}
+      override_reason: ${{ inputs.override_reason }}
+
+  deploy:
+    name: Stage
+    needs: gate
+    # contents: write is only the ceiling: with switch false the record job doesn't run.
+    permissions:
+      contents: write
+      id-token: write
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      digest: ${{ needs.gate.outputs.digest }}
+      reason: ${{ needs.gate.outputs.reason }}
+      smoke: true
+      switch: false

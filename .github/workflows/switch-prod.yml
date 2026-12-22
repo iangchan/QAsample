@@ -1,0 +1,313 @@
+# Switch prod (spec DEP-06, DEP-12, ADR 0025): started by hand, and waits for a reviewer like any
+# prod deploy (DEP-11). Moves visitors between versions that are already deployed: it starts no
+# new version and runs no migrations.
+#
+# - Switch to the staged version: the one Stage prod left running with no visitors. It must have
+#   been started by a successful Stage prod run from main, which its name records
+#   (<app>--run-<run id>-<attempt>), and run one of our images by digest.
+# - Switch back to the previous version: the one prod ran before the current one, found in prod's
+#   deployment record (DEP-08). It's turned on again first. Reaches only versions deployed
+#   blue/green, which record their revision; older ones need a rollback by digest (Promote to
+#   prod with a digest).
+# - Discard the staged version: turn it off, leaving visitors where they are.
+#
+# Before a switch, the target is checked again at its own address (.github/actions/verify-revision)
+# and smoke-tested, since it may have waited hours, then visitors move to it, the old version is
+# turned off, the scheduled jobs follow, and the switch is recorded in environments/prod.json.
+
+name: Switch prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do.
+        type: choice
+        options:
+          - switch to the staged version
+          - switch back to the previous version
+          - discard the staged version
+        default: switch to the staged version
+
+permissions:
+  contents: read
+
+# One prod release at a time, shared with Promote to prod and Stage prod.
+concurrency:
+  group: prod-release
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ghcr.io/iangchan/contractdemo
+  RECORD_FILE: tests/ContractDemo.E2E/environments/prod.json
+
+jobs:
+  switch:
+    name: Switch prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: prod
+      url: ${{ steps.verify.outputs.url }}
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # request the OIDC token Azure trusts
+      actions: read # check the run that staged a revision
+    outputs:
+      what: ${{ steps.target.outputs.what }}
+      switched: ${{ steps.switch.outcome == 'success' }}
+      revision: ${{ steps.target.outputs.revision }}
+      digest: ${{ steps.target.outputs.digest }}
+      run-url: ${{ steps.target.outputs.run-url }}
+      url: ${{ steps.verify.outputs.url }}
+      version: ${{ steps.verify.outputs.version }}
+      commit: ${{ steps.verify.outputs.commit }}
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      CONTAINER_APP: ${{ vars.CONTAINER_APP_NAME }}
+    steps:
+      - name: Check out main, with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # switch back reads prod's past deployment records
+          persist-credentials: false
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Find the live and target versions
+        id: target
+        env:
+          ACTION: ${{ inputs.action }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
+
+          # Live: the one revision with traffic.
+          serving=$(az containerapp ingress traffic show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+                      --output json | jq '[.[] | select(.weight > 0)]')
+          if [ "$(jq length <<< "$serving")" -ne 1 ]; then
+            echo "::error::Expected all traffic on one revision, found: $(jq -c . <<< "$serving")."
+            exit 1
+          fi
+          live=$(jq -r '.[0].revisionName // empty' <<< "$serving")
+          if [ -z "$live" ]; then
+            live=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+                     --query "properties.latestRevisionName" --output tsv)
+          fi
+          echo "live=$live" >> "$GITHUB_OUTPUT"
+          echo "Visitors are on $live."
+
+          # Staged: any other revision that's on.
+          staged=$(az containerapp revision list --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+                     --query "[?properties.active].name" --output tsv | grep -v -x -F "$live" || true)
+          count=$(grep -c . <<< "$staged" || true)
+          if [ "$ACTION" != "switch back to the previous version" ] && [ "$count" -ne 1 ]; then
+            echo "::error::Expected one staged version (on, with no visitors), found $count: ${staged:-none}. Run Stage prod first."
+            exit 1
+          fi
+
+          case "$ACTION" in
+            "discard the staged version")
+              echo "what=discard" >> "$GITHUB_OUTPUT"
+              echo "revision=$staged" >> "$GITHUB_OUTPUT"
+              ;;
+
+            "switch to the staged version")
+              # The name records the run that staged it: it must be a successful Stage prod run
+              # from main, which passed the gate and an approval.
+              if ! [[ "$staged" =~ ^$CONTAINER_APP--run-([0-9]+)-[0-9]+$ ]]; then
+                echo "::error::$staged wasn't started by a deploy run (unexpected name). Discard it, then stage again."
+                exit 1
+              fi
+              run_id=${BASH_REMATCH[1]}
+              run=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json workflowName,conclusion,headBranch,url)
+              if [ "$(jq -r '.workflowName + "|" + .conclusion + "|" + .headBranch' <<< "$run")" != "Stage prod|success|main" ]; then
+                echo "::error::$staged comes from run $run_id, which isn't a successful Stage prod run from main: $(jq -c . <<< "$run")."
+                exit 1
+              fi
+              image=$(az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+                        --revision "$staged" --query "properties.template.containers[0].image" --output tsv)
+              if ! [[ "$image" =~ ^$IMAGE_NAME@(sha256:[0-9a-f]{64})$ ]]; then
+                echo "::error::$staged runs '$image', not one of our images by digest."
+                exit 1
+              fi
+              {
+                echo "what=deployment"
+                echo "revision=$staged"
+                echo "digest=${BASH_REMATCH[1]}"
+                echo "run-url=$(jq -r .url <<< "$run")"
+              } >> "$GITHUB_OUTPUT"
+              echo "Staged: $staged, from $(jq -r .url <<< "$run")."
+              ;;
+
+            "switch back to the previous version")
+              if [ "$count" -ne 0 ]; then
+                echo "::error::A staged version is on ($staged). Discard it first, so only one version waits at a time."
+                exit 1
+              fi
+              # Walk prod's deployment records, newest first, to the first revision that isn't the
+              # live one. Records from before blue/green have no revision.
+              current=$(jq -r '.deployment.revision // empty' "$RECORD_FILE")
+              if [ "$current" != "$live" ]; then
+                echo "::error::Prod's record says visitors are on '$current', but Azure says $live. Nothing was switched."
+                exit 1
+              fi
+              previous=""
+              for sha in $(git log --format=%H -- "$RECORD_FILE"); do
+                record=$(git show "$sha:$RECORD_FILE")
+                rev=$(jq -r '.deployment.revision // empty' <<< "$record")
+                if [ -z "$rev" ]; then break; fi
+                if [ "$rev" != "$current" ]; then
+                  previous="$rev"
+                  break
+                fi
+              done
+              if [ -z "$previous" ]; then
+                echo "::error::No earlier blue/green version in prod's records to switch back to. Use Promote to prod with a digest (a rollback)."
+                exit 1
+              fi
+              {
+                echo "what=switch back"
+                echo "revision=$previous"
+                echo "digest=$(jq -r .deployment.digest <<< "$record")"
+                echo "commit=$(jq -r .deployment.commitSha <<< "$record")"
+                echo "run-url=$RUN_URL"
+              } >> "$GITHUB_OUTPUT"
+              az containerapp revision activate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+                --revision "$previous" --output none
+              .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
+              echo "activated=true" >> "$GITHUB_OUTPUT"
+              echo "Turned $previous ($(jq -r .deployment.version <<< "$record")) back on, with no visitors."
+              ;;
+
+            *)
+              echo "::error::Unknown action '$ACTION'."
+              exit 1
+              ;;
+          esac
+
+      - name: Turn off the staged version
+        if: ${{ steps.target.outputs.what == 'discard' }}
+        env:
+          REVISION: ${{ steps.target.outputs.revision }}
+        run: |
+          az containerapp revision deactivate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --revision "$REVISION" --output none
+          echo "Turned off $REVISION. Visitors stayed where they were."
+
+      - name: Verify the target version
+        id: verify
+        if: ${{ steps.target.outputs.what != 'discard' }}
+        uses: ./.github/actions/verify-revision
+        with:
+          resource-group: ${{ env.RESOURCE_GROUP }}
+          container-app: ${{ env.CONTAINER_APP }}
+          revision: ${{ steps.target.outputs.revision }}
+          image: ${{ env.IMAGE_NAME }}@${{ steps.target.outputs.digest }}
+          commit: ${{ steps.target.outputs.commit }}
+
+      - name: Smoke tests against the target version
+        if: ${{ steps.target.outputs.what != 'discard' }}
+        uses: ./.github/actions/smoke-tests
+        with:
+          environment: prod
+          base-url: ${{ steps.verify.outputs.revision-url }}
+          report-name: bruno-report-prod-switch
+
+      - name: Switch visitors to the target version
+        id: switch
+        if: ${{ steps.target.outputs.what != 'discard' }}
+        uses: ./.github/actions/switch-traffic
+        with:
+          resource-group: ${{ env.RESOURCE_GROUP }}
+          container-app: ${{ env.CONTAINER_APP }}
+          revision: ${{ steps.target.outputs.revision }}
+          previous-revision: ${{ steps.target.outputs.live }}
+          image: ${{ env.IMAGE_NAME }}@${{ steps.target.outputs.digest }}
+          url: ${{ steps.verify.outputs.url }}
+
+      # A previous version turned back on for a switch back that failed its checks: turn it off
+      # again, unless it already has traffic. A staged version is left on for a person to look at.
+      - name: Turn the previous version off again after a failed check
+        if: ${{ failure() && steps.target.outputs.activated == 'true' }}
+        env:
+          REVISION: ${{ steps.target.outputs.revision }}
+        run: |
+          .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
+          weight=$(az containerapp ingress traffic show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --output json | jq --arg r "$REVISION" '[.[] | select(.revisionName == $r) | .weight] | add // 0')
+          if [ "$weight" -gt 0 ]; then
+            echo "::warning::$REVISION already has $weight% of traffic: left on. Check the app's revisions in Azure."
+            exit 0
+          fi
+          az containerapp revision deactivate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+            --revision "$REVISION" --output none
+          echo "Turned $REVISION off again. Visitors stayed on the live version throughout."
+
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          ACTION: ${{ inputs.action }}
+          OUTCOME: ${{ job.status }}
+          LIVE: ${{ steps.target.outputs.live }}
+          TARGET: ${{ steps.target.outputs.revision }}
+          DIGEST: ${{ steps.target.outputs.digest }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          COMMIT: ${{ steps.verify.outputs.commit }}
+          FROM: ${{ steps.target.outputs.run-url }}
+        run: |
+          {
+            echo "### Switch prod ($ACTION): $OUTCOME"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Visitors were on | \`$LIVE\` |"
+            echo "| Target | \`$TARGET\` |"
+            if [ -n "$DIGEST" ]; then echo "| Digest | \`$DIGEST\` |"; fi
+            if [ -n "$VERSION" ]; then echo "| Version | \`$VERSION\` (\`${COMMIT:0:7}\`) |"; fi
+            if [ "$ACTION" = "switch to the staged version" ] && [ -n "$FROM" ]; then echo "| Staged by | $FROM |"; fi
+            echo "| Started by | $GITHUB_TRIGGERING_ACTOR |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Record what visitors now run (DEP-08), in its own job so only it can write to the repo.
+  record:
+    name: Record the switch in prod.json
+    needs: switch
+    if: ${{ needs.switch.outputs.switched == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: record-prod
+      cancel-in-progress: false
+    permissions:
+      contents: write # commit the environment file
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # Kept so the push can use GITHUB_TOKEN.
+          persist-credentials: true
+
+      - name: Record the switch
+        uses: ./.github/actions/record-deployment
+        with:
+          environment: prod
+          what: ${{ needs.switch.outputs.what }}
+          version: ${{ needs.switch.outputs.version }}
+          commit: ${{ needs.switch.outputs.commit }}
+          digest: ${{ needs.switch.outputs.digest }}
+          revision: ${{ needs.switch.outputs.revision }}
+          url: ${{ needs.switch.outputs.url }}
+          # A staged version links the Stage prod run that deployed it.
+          run-url: ${{ needs.switch.outputs.run-url }}

@@ -1,0 +1,47 @@
+# Run the Bruno requests tagged smoke against one address (spec DEP-04, DEP-12): read-only checks
+# that sign nobody in and change nothing, safe on prod's shared database. Used against a revision's
+# own address, before visitors are moved to it. Expects the repository checked out.
+#
+# Where the job is signed in to Azure, npm packages are installed with install scripts off, so no
+# package can run code at install time next to that sign-in.
+
+name: Smoke tests
+description: Run the Bruno smoke requests against an address and keep the report.
+
+inputs:
+  environment:
+    description: The environment (picks the Bruno environment and the smoke-only set for prod).
+    required: true
+  base-url:
+    description: The address to test (https, no path).
+    required: true
+  report-name:
+    description: Name of the artifact that keeps the Bruno report.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+
+    - name: Run the smoke tests (Bruno)
+      shell: bash
+      working-directory: tests/api
+      env:
+        BASE_URL: ${{ inputs.base-url }}
+        TEST_ENVIRONMENT: ${{ inputs.environment }}
+      run: |
+        npm ci --ignore-scripts
+        node run.mjs "$TEST_ENVIRONMENT"
+
+    - name: Keep the Bruno report
+      if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.report-name }}
+        path: tests/api/results/
+        if-no-files-found: ignore
+        retention-days: 30

@@ -1,0 +1,97 @@
+# Write what visitors now run into the E2E tests' environment file and commit it to main (spec
+# DEP-08, ADR 0019), once they've been switched to it. The tests compare the app against this
+# record, never against what the app reports about itself, so a deploy that didn't take effect
+# fails the tests. One commit per switch, so the file's history is the environment's release
+# history (DEP-09). The revision is recorded too, as the target of a later switch back (DEP-06).
+#
+# Used by deploy.yml and switch-prod.yml, each in a job of its own that runs no deploy tooling,
+# so only that job can write to the repo. Expects main checked out with persist-credentials, so
+# the push can use GITHUB_TOKEN. Pushes made with GITHUB_TOKEN don't start other workflows, so
+# this commit can't trigger CI or another deploy; "[skip ci]" in the message makes that explicit.
+
+name: Record the deployment
+description: Update tests/ContractDemo.E2E/environments/<env>.json and push it to main.
+
+inputs:
+  environment:
+    description: dev, qa or prod.
+    required: true
+  what:
+    description: What happened, for the commit message (deployment, staged switch, switch back).
+    required: false
+    default: deployment
+  version:
+    description: The version visitors now run.
+    required: true
+  commit:
+    description: The commit its image was built from.
+    required: true
+  digest:
+    description: The image digest (sha256:...).
+    required: true
+  revision:
+    description: The revision visitors were switched to.
+    required: true
+  url:
+    description: The app's public address.
+    required: true
+  run-url:
+    description: The workflow run that deployed it.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Update and commit the environment file
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        WHAT: ${{ inputs.what }}
+        VERSION: ${{ inputs.version }}
+        COMMIT: ${{ inputs.commit }}
+        DIGEST: ${{ inputs.digest }}
+        REVISION: ${{ inputs.revision }}
+        URL: ${{ inputs.url }}
+        RUN_URL: ${{ inputs.run-url }}
+      run: |
+        file="tests/ContractDemo.E2E/environments/$ENVIRONMENT.json"
+        if [ ! -f "$file" ]; then
+          echo "::error::$file doesn't exist. Add it (copy dev.json) before deploying to $ENVIRONMENT."
+          exit 1
+        fi
+        for name in VERSION COMMIT DIGEST REVISION URL; do
+          if [ -z "${!name}" ]; then
+            echo "::error::Nothing recorded: $name is empty."
+            exit 1
+          fi
+        done
+
+        update() {
+          jq --arg url "$URL" --arg version "$VERSION" --arg commit "$COMMIT" \
+             --arg digest "$DIGEST" --arg revision "$REVISION" \
+             --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg run "$RUN_URL" \
+             '.baseURL = $url
+              | .deployment = {version: $version, commitSha: $commit, digest: $digest,
+                               revision: $revision, deployedAt: $at, workflowRun: $run}' \
+             "$file" > "$RUNNER_TEMP/env.json"
+          mv "$RUNNER_TEMP/env.json" "$file"
+        }
+
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+        # main may move while this runs; rebuild the change on top of it and retry.
+        for attempt in 1 2 3; do
+          update
+          git add "$file"
+          git commit --quiet -m "Record $ENVIRONMENT $WHAT: $VERSION (${COMMIT:0:7}) [skip ci]"
+          if git push --quiet origin HEAD:main; then
+            echo "Recorded $VERSION (${COMMIT:0:7}) in $file."
+            exit 0
+          fi
+          echo "::warning::Push attempt $attempt failed (main moved). Retrying on the latest main."
+          git fetch --quiet origin main
+          git reset --quiet --hard origin/main
+        done
+        echo "::error::Couldn't push the deployment record after 3 attempts."
+        exit 1
