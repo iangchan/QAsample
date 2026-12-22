@@ -381,3 +381,12 @@ jobs:
           revision: ${{ needs.deploy.outputs.revision }}
           url: ${{ needs.deploy.outputs.url }}
           run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # Prod only: the GitHub Release for what prod now runs (DEP-13). It warns rather than fails.
+  release:
+    name: Release
+    needs: record
+    if: ${{ inputs.environment == 'prod' && needs.record.result == 'success' }}
+    permissions:
+      contents: write # the tag, if missing, and the release
+    uses: ./.github/workflows/prod-release.yml

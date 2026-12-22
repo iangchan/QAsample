@@ -1,0 +1,92 @@
+# Publishes a GitHub Release for the build prod runs now (spec DEP-13), and marks it Latest.
+#
+# Called after every recorded prod deployment: Promote to prod (through deploy.yml) and Finish
+# prod staging. Also runs by hand, to rebuild the release if a call warned, since it reads only
+# prod's committed deployment record (DEP-08).
+#
+# One release per version, on the tag v<version> CI made when it published the image (DEP-09).
+# Its notes come from scripts/release-notes.sh: what the build is, what changed since the build
+# prod ran before it, and every prod deployment of it with its kind and reason. Each call
+# rewrites them, so a later rollback or switch back to this version is added. Latest always
+# names what prod runs, even after a rollback to an older version.
+#
+# A release is a label, not a gate: if GitHub refuses, the job warns, says how to retry, and
+# passes, so a deployment never fails over its notes.
+name: Prod release
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Publish the GitHub Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the tag if missing, and the release
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
+    steps:
+      - name: Check out main, with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # the record the caller just pushed
+          fetch-depth: 0 # the notes read the record's history
+          persist-credentials: false
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_NAME: ghcr.io/iangchan/contractdemo
+        run: |
+          not_published() {
+            echo "::warning::The release for $tag wasn't published: $1 Prod is deployed either way; run Prod release by hand to retry."
+            {
+              echo "### Release $tag wasn't published"
+              echo ""
+              echo "$1 Prod is deployed either way. To retry, run the **Prod release** workflow by hand."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          version=$(scripts/release-notes.sh --version prod)
+          tag="v$version"
+          commit=$(jq -r .deployment.commitSha tests/ContractDemo.E2E/environments/prod.json)
+          scripts/release-notes.sh prod > "$RUNNER_TEMP/notes.md"
+
+          # CI tags each published image; an image from before that (or a tag GitHub refused)
+          # gets its tag here.
+          if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
+              --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha"); then
+            not_published "Couldn't check for the tag."
+          fi
+          if [ -z "$existing" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$commit" > /dev/null \
+              || not_published "There was no $tag tag, and GitHub refused to create it on ${commit:0:7}."
+            echo "Tagged ${commit:0:7} as $tag."
+          elif [ "$existing" != "$commit" ]; then
+            not_published "$tag marks ${existing:0:7}, but prod's record says ${commit:0:7}."
+          fi
+
+          if gh release view "$tag" --json tagName > /dev/null 2>&1; then
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest \
+              || not_published "GitHub refused to update it."
+            action=Updated
+          else
+            gh release create "$tag" --verify-tag --title "ContractDemo $version" \
+              --notes-file "$RUNNER_TEMP/notes.md" --latest \
+              || not_published "GitHub refused to create it."
+            action=Published
+          fi
+
+          url=$(gh release view "$tag" --json url --jq .url)
+          {
+            echo "### $action release [$tag]($url), marked Latest"
+            echo ""
+            cat "$RUNNER_TEMP/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"

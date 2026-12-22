@@ -331,3 +331,12 @@ jobs:
           url: ${{ needs.switch.outputs.url }}
           # A staged version links the Stage prod run that deployed it.
           run-url: ${{ needs.switch.outputs.run-url }}
+
+  # The GitHub Release for what prod now runs (DEP-13). It warns rather than fails.
+  release:
+    name: Release
+    needs: record
+    if: ${{ needs.record.result == 'success' }}
+    permissions:
+      contents: write # the tag, if missing, and the release
+    uses: ./.github/workflows/prod-release.yml

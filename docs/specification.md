@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.59 · **Last updated:** 2026-12-21
+> **Status:** Draft v0.60 · **Last updated:** 2026-12-21
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -659,6 +659,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
   Dev and QA always switch automatically, without the smoke tests: their full test runs (DEP-10) follow. Only one of the three prod workflows runs at a time, from the gate to the record; a Finish prod staging run waiting for approval holds the others back. Anything done on the new revision before the switch, by tests or by hand, is real data in the shared database, which visitors see straight away and switching back doesn't undo, so the smoke tests are read-only and manual checks should change as little as possible (DB-03).
 
 ---
+- **DEP-13** **GitHub Releases:** after every recorded prod deployment (Promote to prod, Finish prod staging), [`prod-release.yml`](../.github/workflows/prod-release.yml) publishes a GitHub Release for the version prod now runs, on its `v<version>` tag (DEP-09; made there if CI's tag is missing), and marks it **Latest**, so Latest always names what prod runs, even after a rollback or switch back to an older version. One release per version. Its notes, from `scripts/release-notes.sh prod`, are built only from prod's deployment records (DEP-08): the version, commit and image digest; every commit since the build prod ran before this version first arrived; and every prod deployment of it, with its kind, reason and any test-gate override. Each deployment rewrites the notes, so a later rollback to the version adds a row. A release is a label, not a gate: if GitHub refuses, the job warns and passes, and the workflow can be run by hand to rebuild it.
 
 ## 11. Non-functional requirements
 
@@ -755,3 +756,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.57 | 2026-12-21 | DEP-12: prod's two release paths are separate workflows instead of a choice in one: Promote to prod switches automatically; Stage prod deploys without switching, for trying by hand, and the new Switch prod switches to it or discards it. Switch back moves from Promote to prod to Switch prod (DEP-06). The gate is shared (`prod-gate.yml`). DEP-01 lists the workflows |
 | 0.58 | 2026-12-22 | DEP-12: `switch-prod.yml` renamed `finish-prod-staging.yml` ("Finish prod staging"), since it also discards; Promote to prod stages and finishes in one run. Every environment keeps 10 turned-off revisions, after Azure deleted one during the first prod test ([case study 0013](case-studies/0013-blue-green-deploys-on-prod.md)) |
 | 0.59 | 2026-12-22 | DEP-08: each deployment record has its kind (deploy, promotion, rollback, staged promotion, switch back), the reason the gate gave, and any test-gate override (who and why); DEP-03's override is now in the record, not only the job summary. DEP-09: `release-history.sh` shows the kind and flags overrides, and the record's commit message names the kind. Closes case study 0010's gap that a rollback looked like a promotion |
+| 0.60 | 2026-12-22 | New DEP-13: a GitHub Release per prod version, published after each prod deployment and marked Latest, with notes from the deployment records (`scripts/release-notes.sh`) |
