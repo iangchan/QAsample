@@ -3,13 +3,13 @@
   "baseURL": "https://ca-contractdemo-prod.yellowbeach-8e367f78.centralus.azurecontainerapps.io",
   "appEnvironment": "prod",
   "deployment": {
-    "kind": "staged promotion",
-    "version": "0.2.27",
-    "commitSha": "6dfa4d2acabb8ca66e8bc9296444268766e1232d",
-    "digest": "sha256:cb0747e370e5194d0a7a0239a6b1f8ab9565605018b4b158496807838270d609",
-    "revision": "ca-contractdemo-prod--run-51063566729-1",
-    "deployedAt": "2026-12-22T13:28:58Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/51063566729",
-    "reason": "Staged on prod: what QA is running (commit 6dfa4d2). QA's tests: success (https://github.com/iangchan/QAsample/actions/runs/51053369385)"
+    "kind": "switch back",
+    "version": "0.2.26",
+    "commitSha": "d1de426db8238f717b06c67d436e196cbf841ec4",
+    "digest": "sha256:bd120bb4f2b9a8489956fc4e0823841b5b0cc65eb125b0f08510cdeeb4d3d5ae",
+    "revision": "ca-contractdemo-prod--run-50939481368-1",
+    "deployedAt": "2026-12-22T13:50:11Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/51073290271",
+    "reason": "Switched back from ca-contractdemo-prod--run-51063566729-1 to the version prod ran before it"
   }
 }
