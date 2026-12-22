@@ -1,0 +1,22 @@
+== Stage prod success
+  Gate / Find the digest and check the gate: 12:59:21 -> 13:00:44
+  Stage / Deploy to prod: 13:07:36 -> 13:10:38
+  Stage / Record the deployment in ${{ inputs.environment }}.json: 13:10:39 -> 13:10:38
+  Keep the gate's result for Finish prod staging: 13:10:41 -> 13:10:46
+  Stage / Release: 13:10:39 -> 13:10:39
+== Finish prod staging success
+  Finish prod staging: 13:27:09 -> 13:28:52
+  Record the switch in prod.json: 13:28:54 -> 13:29:02
+  Release / Publish the GitHub Release: 13:29:05 -> 13:29:13
+== Finish prod staging success
+  Finish prod staging: 13:47:36 -> 13:50:05
+  Record the switch in prod.json: 13:50:08 -> 13:50:15
+  Release / Publish the GitHub Release: 13:50:18 -> 13:50:26
+== Finish prod staging success
+  Finish prod staging: 14:00:47 -> 14:03:07
+  Record the switch in prod.json: 14:03:11 -> 14:03:18
+  Release / Publish the GitHub Release: 14:03:21 -> 14:03:33
+== Load test failure
+  JMeter on qa: 12:20:05 -> 12:31:40
+== Load test failure
+  JMeter on qa: 04:18:38 -> 04:28:00

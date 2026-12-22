@@ -340,6 +340,8 @@ It reads the same secrets files as the Playwright suite, and leaves JMeter's HTM
 
 > **In practice:** the first runs, on 2026-12-20, found the system's limit. The contract list missed its target (p95 1.9 s against 300 ms) with no errors, handling about 45 requests a second whether 5 or 50 users were sending them. Azure's metrics showed QA's free-tier database at 100% processor while the app used 40% of its CPU. Simultaneous creates passed. See [case study 0012](docs/case-studies/0012-load-test-found-database-limit.md).
 
+> **Follow-up:** on 2026-12-22 Query Store found the cause: the tenant filter's "no tenant, or this organization" stopped every list query from using its indexes, so each one read and sorted all 5,000 contracts. The filter also failed open: with no tenant, it showed every organization. 0.2.27 made it fail closed and added two indexes. QA then handled 35% more list requests, and most took half the time, but p95 only fell to 1.85 s: text search, which ordinary indexes can't help, now takes most of the database's processor. 0.2.27 shipped through Stage prod and Finish prod staging, including a switch back across its migration. See [case study 0014](docs/case-studies/0014-tenant-filter-and-a-staged-release.md).
+
 ## Security scan
 
 An [OWASP ZAP](https://www.zaproxy.org) baseline scan checks the web UI's pages for security problems: missing or weak headers, cookies without the right flags, and information leaks such as stack traces or server versions (spec SEC-01, NFR-03). It's passive: ZAP crawls the site and inspects what comes back, and attacks nothing.

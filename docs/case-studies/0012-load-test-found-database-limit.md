@@ -122,7 +122,7 @@ Reading the query code (`ContractRepository.SearchAsync`) explains most of the o
 
 ## Gaps and follow-ups
 
-- **Measure before changing anything.** Azure SQL's Query Store records which queries used the most processor. That would confirm (or correct) the reading of the code above before any query or index changes.
+- **Measure before changing anything.** Azure SQL's Query Store records which queries used the most processor. That would confirm (or correct) the reading of the code above before any query or index changes. *Done 2026-12-22: Query Store found the tenant filter kept every list query from using its indexes; fixed in 0.2.27, see [case study 0014](0014-tenant-filter-and-a-staged-release.md).*
 - **Possible fixes, to weigh after measuring:**
   - Send a search that looks like a reference number (`CTR-…`) to the reference-number index only, instead of also checking every title and counterparty.
   - Full-text search for titles and counterparties, instead of "contains" on every row.
