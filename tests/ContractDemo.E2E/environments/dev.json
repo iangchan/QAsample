@@ -3,11 +3,13 @@
   "baseURL": "https://ca-contractdemo-dev.lemonwater-fb044e9b.centralus.azurecontainerapps.io",
   "appEnvironment": "dev",
   "deployment": {
+    "kind": "deploy",
     "version": "0.2.26",
     "commitSha": "d1de426db8238f717b06c67d436e196cbf841ec4",
     "digest": "sha256:bd120bb4f2b9a8489956fc4e0823841b5b0cc65eb125b0f08510cdeeb4d3d5ae",
-    "revision": "ca-contractdemo-dev--run-50938768551-1",
-    "deployedAt": "2026-12-22T00:52:59Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50938768551"
+    "revision": "ca-contractdemo-dev--run-50959495932-1",
+    "deployedAt": "2026-12-22T03:06:05Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50959495932",
+    "reason": "Manual deploy"
   }
 }
