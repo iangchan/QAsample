@@ -13,6 +13,24 @@ import { baseURL } from './data/environment';
 
 // Secrets come from .env.<TEST_ENV> locally, loaded by data/environment.ts as it's imported above.
 
+/* Allure results (allure-results/): every test, retry, step and attachment, including the
+   screenshot taken when a test fails. The environment block names the build under test;
+   test-environment.yml sets those variables. */
+const allureReporter: [string, object] = [
+  'allure-playwright',
+  {
+    resultsDir: 'allure-results',
+    detail: true,
+    suiteTitle: true,
+    environmentInfo: {
+      Environment: process.env.TEST_ENV ?? 'local',
+      Version: process.env.REPORT_VERSION ?? 'unknown',
+      Commit: process.env.REPORT_COMMIT ?? 'unknown',
+      Digest: process.env.REPORT_DIGEST ?? 'unknown',
+    },
+  },
+];
+
 export default defineConfig({
   testDir: './tests',
   /* Longer than the default 30s: a test that signs in may wait out the per-IP sign-in limit
@@ -28,9 +46,14 @@ export default defineConfig({
      deployed app is small, so more workers mostly add contention. */
   workers: process.env.CI ? 2 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters
-     On CI (test-environment.yml): progress in the log, failures as annotations, and the HTML
-     report uploaded as an artifact. */
-  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'html',
+     On CI (test-environment.yml): progress in the log, failures as annotations, the HTML report
+     uploaded as an artifact, and Allure results for the published report with history
+     (tests/reporting, spec CI-13). ALLURE=1 writes the Allure results locally too. */
+  reporter: process.env.CI
+    ? [['list'], ['github'], ['html', { open: 'never' }], allureReporter]
+    : process.env.ALLURE
+      ? [['html'], allureReporter]
+      : 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* page.goto('/Contracts') and the `request` fixture resolve against this

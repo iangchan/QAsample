@@ -1,0 +1,36 @@
+info:
+  name: "RB-03 setup: the Author creates a draft starting today"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API role matrix draft {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{today}}",
+        "endDate": "{{in20Days}}",
+        "renewalType": "Manual",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{authorToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar('rmId', res.getBody().id);
+        bru.setVar('rmEtag', res.getHeader('etag'));

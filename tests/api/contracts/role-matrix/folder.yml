@@ -1,0 +1,12 @@
+info:
+  name: role-matrix
+  type: folder
+  seq: 7
+
+docs: |-
+  RB-03, the permission matrix (spec 3.2) for every role and contract action the other
+  folders don't already try. One contract goes Draft, In review, Pending approval, Active,
+  and at each status every role the matrix denies tries each action: 403 where the role can
+  see the contract, 404 where it can't (RB-04). An Admin sees everything but has no
+  contract-workflow powers. The last request checks the history: only the four allowed
+  steps happened.

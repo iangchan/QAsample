@@ -175,6 +175,11 @@ jobs:
           ContractDemo.Domain=95/88
           ContractDemo.Application=80/72
 
+      # CI-13: the step that removes secrets from test reports before they're uploaded or
+      # published, tested on a made-up report holding every kind of secret it must remove.
+      - name: Test the report scrubber
+        run: python3 -I scripts/ci/test_scrub_test_reports.py
+
       - name: Upload test results and coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

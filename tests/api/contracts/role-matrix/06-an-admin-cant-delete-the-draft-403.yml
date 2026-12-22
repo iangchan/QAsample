@@ -1,0 +1,23 @@
+info:
+  name: "RB-03 an Admin can't delete the draft (403)"
+  type: http
+  seq: 6
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}"
+  headers:
+    - name: If-Match
+      value: "{{rmEtag}}"
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.forbidden"

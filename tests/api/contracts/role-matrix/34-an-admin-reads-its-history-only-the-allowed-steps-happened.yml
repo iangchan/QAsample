@@ -1,0 +1,31 @@
+info:
+  name: "RB-03 an Admin reads its history: only the allowed steps happened"
+  type: http
+  seq: 34
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}/audit"
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        const entries = res.getBody().items;
+        
+        test('the refused requests changed nothing', function () {
+          expect(entries.map((e) => e.action)).to.deep.equal([
+            'contract.created',
+            'contract.submitted',
+            'contract.forwarded',
+            'contract.approved',
+            'contract.activated',
+          ]);
+        });

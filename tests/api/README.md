@@ -43,6 +43,7 @@ are fetched by the collection's script, never by a reported request, and the `Au
 | `contracts/lifecycle/` | Draft to Terminated, renewal, LC-13 refused transitions, the full audit trail |
 | `contracts/two-approvals/` | BR-03 the 50,000.00 boundary, BR-04 two different Approvers, LC-07/LC-08 |
 | `contracts/return-and-reject/` | LC-03, LC-05, BR-01 separation of duties, BR-05 rejection after an approval |
+| `contracts/role-matrix/` | RB-03 the rest of the permission matrix (spec §3.2): at each status, every role that may not act tries each action (403, or 404 where it can't see the draft), then the history shows nothing changed |
 | `notifications/` | Reviewers notified on submit; marking read; someone else's notification is 404 |
 | `security/` | SQL injection through search, filters, ids, sign-in and stored text (tautologies, UNION, stacked queries, a time delay, LIKE wildcards); mass assignment; an unsigned (`alg: none`) token; non-JSON bodies (415); OPS-07 security headers |
 | `smoke/` | OPS-02/OPS-03, TH-02 (prod only: no test hooks), TH-03 (the hooks need their key) |

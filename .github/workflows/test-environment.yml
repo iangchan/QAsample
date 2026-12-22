@@ -37,6 +37,9 @@ permissions:
 env:
   E2E_DIR: tests/ContractDemo.E2E
   API_DIR: tests/api
+  REPORT_DIR: tests/reporting
+  # The published Allure report (QA only, spec CI-13). Each run continues its history.
+  REPORT_SITE: https://iangchan.github.io/QAsample
 
 jobs:
   # A run's name is fixed when it starts, and the gate finds runs by name, so the digest has to
@@ -93,6 +96,9 @@ jobs:
     env:
       TEST_ENV: ${{ inputs.environment }}
       DIGEST: ${{ inputs.digest }}
+    outputs:
+      # 'success' when a report for GitHub Pages was built and uploaded (QA only).
+      report: ${{ steps.pages.outcome }}
     steps:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,6 +147,7 @@ jobs:
           cache-dependency-path: |
             ${{ env.API_DIR }}/package-lock.json
             ${{ env.E2E_DIR }}/package-lock.json
+            ${{ env.REPORT_DIR }}/package-lock.json
 
       - name: Install the API test dependencies
         working-directory: ${{ env.API_DIR }}
@@ -166,6 +173,10 @@ jobs:
         env:
           SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
           TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
+          # Shown in the Allure report's environment block.
+          REPORT_VERSION: ${{ steps.target.outputs.version }}
+          REPORT_COMMIT: ${{ steps.target.outputs.commit }}
+          REPORT_DIGEST: ${{ inputs.digest }}
         run: npx playwright test
 
       # Passive only, signed in as a read-only user, and the crawler posts no forms, so it changes
@@ -189,8 +200,23 @@ jobs:
             exit 1
           fi
 
-      - name: Upload the API test report
+      # The repository is public, so artifacts can be downloaded by anyone signed in to GitHub,
+      # and the report is published. Playwright traces record typed text (a password at sign-in),
+      # headers (the test-hooks key, cookies, tokens) and request bodies. This removes them all,
+      # checks nothing is left, and fails if anything is; every upload below needs it to pass.
+      - name: Remove secrets from the reports
+        id: scrub
         if: ${{ !cancelled() }}
+        env:
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
+        run: |
+          python3 -I scripts/ci/scrub-test-reports.py --secret SEED_PASSWORD --secret TEST_HOOKS_KEY \
+            "$API_DIR/results" "$E2E_DIR/playwright-report" "$E2E_DIR/test-results" \
+            "$E2E_DIR/allure-results" tests/security/results
+
+      - name: Upload the API test report
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bruno-report-${{ inputs.environment }}
@@ -199,7 +225,7 @@ jobs:
           retention-days: 30
 
       - name: Upload the UI test report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ inputs.environment }}
@@ -209,7 +235,7 @@ jobs:
           retention-days: 30
 
       - name: Upload the security scan report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zap-report-${{ inputs.environment }}
@@ -217,10 +243,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # QA only: the Allure report of this run, with the history of earlier ones, for GitHub
+      # Pages (published by the next job). Built from the scrubbed results, with traces and typed
+      # text left out, then scanned once more before it leaves the job.
+      # The report and its publishing never decide the run's result (the prod gate reads it), so
+      # these steps and the publish job carry on past a failure and leave a warning.
+      - name: Build the published test report (Allure)
+        id: report
+        if: ${{ !cancelled() && steps.scrub.outcome == 'success' && inputs.environment == 'qa' }}
+        continue-on-error: true
+        working-directory: ${{ env.REPORT_DIR }}
+        env:
+          HISTORY_URL: ${{ env.REPORT_SITE }}/history.jsonl
+          BRUNO_JUNIT: ${{ github.workspace }}/${{ env.API_DIR }}/results/bruno-${{ inputs.environment }}.xml
+          PLAYWRIGHT_RESULTS: ${{ github.workspace }}/${{ env.E2E_DIR }}/allure-results
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          TEST_HOOKS_KEY: ${{ secrets.TEST_HOOKS_KEY }}
+        run: |
+          npm ci
+          bash build-report.sh "$TEST_ENV"
+          python3 -I ../../scripts/ci/scrub-test-reports.py --check-only \
+            --secret SEED_PASSWORD --secret TEST_HOOKS_KEY build/site
+
+      - name: Upload the report for GitHub Pages
+        id: pages
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ env.REPORT_DIR }}/build/site
+          retention-days: 7
+
       - name: Summarize
         if: ${{ always() }}
         env:
           OUTCOME: ${{ job.status }}
+          REPORT: ${{ steps.pages.outcome }}
           VERSION: ${{ steps.target.outputs.version }}
           COMMIT: ${{ steps.target.outputs.commit }}
           URL: ${{ steps.target.outputs.url }}
@@ -236,5 +294,36 @@ jobs:
             echo "| URL | $URL |"
             echo "| Tests from | \`main\` at \`$(git rev-parse --short HEAD)\` |"
             echo ""
-            echo "The Bruno report (HTML and JUnit), the Playwright report with failure traces and the ZAP scan report (HTML and JSON) are in the run's artifacts."
+            echo "The Bruno report (HTML and JUnit), the Playwright report with failure screenshots and traces, and the ZAP scan report (HTML and JSON) are in the run's artifacts, with secrets removed."
+            if [ "$REPORT" = "success" ]; then
+              echo ""
+              echo "Test report with history, trends and flaky tests: $REPORT_SITE/"
+            elif [ "$TEST_ENV" = qa ] && [ "$REPORT" = failure ]; then
+              echo ""
+              echo "⚠️ The published test report wasn't updated this time; see the report steps. The test result above is unaffected."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Publishes the report the test job built. A job of its own because deploying to Pages needs
+  # the github-pages environment and an OIDC token, which the test job shouldn't have.
+  publish-report:
+    name: Publish the test report
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.report == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # One publish at a time; a newer one waits rather than cancelling the one in progress.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

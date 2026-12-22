@@ -30,5 +30,6 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0023](0023-push-metrics-to-grafana-cloud.md) | Push metrics to Grafana Cloud with OpenTelemetry | Accepted | 2026-12-21 |
 | [0024](0024-alerts-and-uptime-check-in-grafana.md) | Alert from Grafana Cloud, check uptime from outside, and keep both in Terraform | Accepted | 2026-12-21 |
 | [0025](0025-blue-green-deploys.md) | Deploy blue/green with Container Apps revisions; in prod, promote and switch automatically, or stage and switch by hand | Accepted | 2026-12-21 |
+| [0026](0026-published-test-reports.md) | Publish one Allure report of QA's test runs, with history, on GitHub Pages | Accepted | 2026-12-22 |
 
 **Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.

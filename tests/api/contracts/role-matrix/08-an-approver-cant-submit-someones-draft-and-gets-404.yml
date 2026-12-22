@@ -1,0 +1,23 @@
+info:
+  name: "RB-04 an Approver can't submit someone's draft, and gets 404"
+  type: http
+  seq: 8
+
+docs: |-
+  Only the owner and Admins can see a draft, so anyone else gets 404, not 403.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}/submit"
+  auth:
+    type: bearer
+    token: "{{approverToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.not_found"

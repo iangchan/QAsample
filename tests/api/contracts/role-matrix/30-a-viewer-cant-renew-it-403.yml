@@ -1,0 +1,24 @@
+info:
+  name: "RB-03 a Viewer can't renew it (403)"
+  type: http
+  seq: 30
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}/renew"
+  body:
+    type: json
+    data: |-
+      { "newEndDate": "{{in1Year}}" }
+  auth:
+    type: bearer
+    token: "{{viewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.forbidden"

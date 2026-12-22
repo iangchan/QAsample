@@ -1,0 +1,24 @@
+info:
+  name: "RB-03 a Reviewer can't terminate it (403)"
+  type: http
+  seq: 28
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}/terminate"
+  body:
+    type: json
+    data: |-
+      { "reason": "Trying a step that is not mine." }
+  auth:
+    type: bearer
+    token: "{{reviewerToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.forbidden"

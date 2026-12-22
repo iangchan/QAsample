@@ -1,0 +1,40 @@
+info:
+  name: "RB-03 an Admin can't edit the draft (403)"
+  type: http
+  seq: 5
+
+docs: |-
+  It carries the current ETag, so the role is the only reason to refuse.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}"
+  headers:
+    - name: If-Match
+      value: "{{rmEtag}}"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "API role matrix admin edit {{runId}}",
+        "description": "Created by the Bruno API tests.",
+        "counterpartyName": "Bruno Test Ltd",
+        "contractType": "Services",
+        "value": 1000,
+        "startDate": "{{today}}",
+        "endDate": "{{in20Days}}",
+        "renewalType": "Manual",
+        "renewalNoticeDays": 30
+      }
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.code
+      operator: eq
+      value: "auth.forbidden"

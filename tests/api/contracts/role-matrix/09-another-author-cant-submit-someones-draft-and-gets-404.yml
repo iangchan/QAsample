@@ -1,0 +1,20 @@
+info:
+  name: "RB-04 another Author can't submit someone's draft, and gets 404"
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/contracts/{{rmId}}/submit"
+  auth:
+    type: bearer
+    token: "{{author2Token}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.code
+      operator: eq
+      value: "resource.not_found"

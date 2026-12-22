@@ -1,0 +1,12 @@
+{
+  "name": "contractdemo.reporting",
+  "private": true,
+  "description": "Builds the published Allure report (with history) from the Playwright and Bruno results. See README.md.",
+  "type": "module",
+  "scripts": {
+    "build": "bash build-report.sh"
+  },
+  "devDependencies": {
+    "allure": "3.34.1"
+  }
+}
