@@ -4,12 +4,12 @@
   "appEnvironment": "dev",
   "deployment": {
     "kind": "deploy",
-    "version": "0.2.26",
-    "commitSha": "d1de426db8238f717b06c67d436e196cbf841ec4",
-    "digest": "sha256:bd120bb4f2b9a8489956fc4e0823841b5b0cc65eb125b0f08510cdeeb4d3d5ae",
-    "revision": "ca-contractdemo-dev--run-50959495932-1",
-    "deployedAt": "2026-12-22T03:06:05Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50959495932",
-    "reason": "Manual deploy"
+    "version": "0.2.27",
+    "commitSha": "6dfa4d2acabb8ca66e8bc9296444268766e1232d",
+    "digest": "sha256:cb0747e370e5194d0a7a0239a6b1f8ab9565605018b4b158496807838270d609",
+    "revision": "ca-contractdemo-dev--run-51050194509-1",
+    "deployedAt": "2026-12-22T11:55:01Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/51050194509",
+    "reason": "CI passed on main: https://github.com/iangchan/QAsample/actions/runs/51049638848"
   }
 }
