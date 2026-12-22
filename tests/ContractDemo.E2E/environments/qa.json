@@ -3,11 +3,13 @@
   "baseURL": "https://ca-contractdemo-qa.yellowocean-d9fb981c.centralus.azurecontainerapps.io",
   "appEnvironment": "qa",
   "deployment": {
+    "kind": "promotion",
     "version": "0.2.26",
     "commitSha": "d1de426db8238f717b06c67d436e196cbf841ec4",
     "digest": "sha256:bd120bb4f2b9a8489956fc4e0823841b5b0cc65eb125b0f08510cdeeb4d3d5ae",
-    "revision": "ca-contractdemo-qa--run-50933001482-1",
-    "deployedAt": "2026-12-22T00:17:45Z",
-    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50933001482"
+    "revision": "ca-contractdemo-qa--run-50960075729-1",
+    "deployedAt": "2026-12-22T03:10:00Z",
+    "workflowRun": "https://github.com/iangchan/QAsample/actions/runs/50960075729",
+    "reason": "Promoted from dev: what dev is running (commit d1de426). Test the deployment kind in the record"
   }
 }
