@@ -1,6 +1,9 @@
 # ContractDemo
 
 [![CI](https://github.com/iangchan/QAsample/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iangchan/QAsample/actions/workflows/ci.yml)
+[![QA tests (the prod gate)](https://github.com/iangchan/QAsample/actions/workflows/test-environment.yml/badge.svg?branch=main)](https://iangchan.github.io/QAsample/)
+[![CodeQL](https://github.com/iangchan/QAsample/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/iangchan/QAsample/actions/workflows/codeql.yml)
+[![Prod's version: see the latest release](https://img.shields.io/github/v/release/iangchan/QAsample?label=prod)](https://github.com/iangchan/QAsample/releases/latest)
 
 A contract lifecycle management app, built as the **system under test** for a QA automation and DevOps portfolio.
 
