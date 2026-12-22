@@ -8,6 +8,15 @@
 #   deployment records show (every prod deploy commits environments/prod.json). No test gate:
 #   that build already ran in prod (DEP-06).
 #
+# - Switch back (switch_back): turn on again the revision prod ran before the current one, as
+#   recorded in prod's deployment record, and move visitors back to it. No new revision, no
+#   migrations, no test gate (DEP-06).
+#
+# Every mode deploys blue/green (DEP-12, ADR 0025): the Bruno smoke tests run against the new
+# revision at its own address before any visitor reaches it. The switch input chooses whether
+# visitors then move automatically, or only after a reviewer approves a second time, which
+# leaves time to try the new revision by hand.
+#
 # Where the gate looks: runs of the test-environment.yml workflow, which runs the Bruno and
 # Playwright suites against an environment. Each run is named "Tests on <env>: <digest>", so
 # the gate finds the runs for exactly this digest. The newest one that finished, ignoring
@@ -30,9 +39,26 @@ on:
         description: Why the test gate is overridden. Required with the override.
         type: string
         required: false
+      switch:
+        description: When visitors move to the new version, once the smoke tests pass on it.
+        type: choice
+        options:
+          - automatically
+          - after a second approval
+        default: automatically
+      switch_back:
+        description: Switch back to the revision prod ran before the current one (leave the digest empty).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# One prod promotion at a time, from the gate to the switch: a second one waits, so it can't
+# start a new revision while the first is waiting for its switch approval.
+concurrency:
+  group: promote-prod
+  cancel-in-progress: false
 
 env:
   ENVIRONMENTS_DIR: tests/ContractDemo.E2E/environments
@@ -48,6 +74,7 @@ jobs:
       actions: read # find QA's test runs
     outputs:
       digest: ${{ steps.digest.outputs.digest }}
+      revision: ${{ steps.digest.outputs.revision }}
       reason: ${{ steps.gate.outputs.reason }}
     steps:
       - name: Check out main, with history
@@ -61,8 +88,42 @@ jobs:
         id: digest
         env:
           INPUT_DIGEST: ${{ inputs.digest }}
+          SWITCH_BACK: ${{ inputs.switch_back }}
+          OVERRIDE: ${{ inputs.override_test_gate }}
         run: |
-          if [ -n "$INPUT_DIGEST" ]; then
+          file="$ENVIRONMENTS_DIR/prod.json"
+          if [ "$SWITCH_BACK" = true ]; then
+            if [ -n "$INPUT_DIGEST" ] || [ "$OVERRIDE" = true ]; then
+              echo "::error::switch_back takes no digest and no override: it goes back to the revision prod ran before."
+              exit 1
+            fi
+            # Walk prod's deployment records, newest first, to the first revision that isn't the
+            # current one. Records before blue/green (0.2.26 and older) have no revision.
+            current=$(jq -r '.deployment.revision // empty' "$file")
+            if [ -z "$current" ]; then
+              echo "::error::Prod's record has no revision (deployed before blue/green). Use a rollback by digest."
+              exit 1
+            fi
+            revision=""
+            for sha in $(git log --format=%H -- "$file"); do
+              record=$(git show "$sha:$file")
+              rev=$(jq -r '.deployment.revision // empty' <<< "$record")
+              if [ -z "$rev" ]; then break; fi
+              if [ "$rev" != "$current" ]; then
+                revision="$rev"
+                digest=$(jq -r '.deployment.digest' <<< "$record")
+                version=$(jq -r '.deployment.version' <<< "$record")
+                break
+              fi
+            done
+            if [ -z "$revision" ]; then
+              echo "::error::No earlier blue/green revision in prod's records to switch back to. Use a rollback by digest."
+              exit 1
+            fi
+            echo "revision=$revision" >> "$GITHUB_OUTPUT"
+            echo "mode=rollback" >> "$GITHUB_OUTPUT"
+            echo "source=switch back to revision $revision ($version)" >> "$GITHUB_OUTPUT"
+          elif [ -n "$INPUT_DIGEST" ]; then
             digest="$INPUT_DIGEST"
             if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
               echo "::error::Not an image digest: '$digest'."
@@ -177,11 +238,16 @@ jobs:
           if [ "${blocked:-}" = true ]; then exit 1; fi
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
 
+  # Blue/green (DEP-12): the new revision starts with no visitors, the Bruno smoke tests run
+  # against it at its own address (read-only: they sign nobody in and change nothing, and include
+  # the prod-only checks TH-02 and DM-01), then visitors move. "after a second approval" puts the
+  # switch in its own job, which waits for prod's reviewers again (DEP-11), so a person can try
+  # the new revision by hand first; rejecting that job leaves visitors where they were.
   deploy:
     name: Deploy
     needs: resolve
     # The ceiling for the called workflow's jobs. Only its record job uses contents: write,
-    # to commit the deployment record (DEP-08); the deploy job itself stays read-only.
+    # to commit the deployment record (DEP-08); the deploy jobs themselves stay read-only.
     permissions:
       contents: write
       id-token: write
@@ -191,49 +257,6 @@ jobs:
       environment: prod
       digest: ${{ needs.resolve.outputs.digest }}
       reason: ${{ needs.resolve.outputs.reason }}
-
-  # After the deploy has checked /version and /health/ready, run the Bruno requests tagged
-  # smoke against prod (DEP-05): read-only checks that sign nobody in and change nothing, so
-  # they're safe on the public site. They include the prod-only ones: no test hooks (TH-02)
-  # and the demo sign-ins on the sign-in page (DM-01). A failure here doesn't undo the
-  # deploy; it marks the promotion failed, so a person decides whether to roll back (DEP-06).
-  smoke:
-    name: Smoke tests on prod (Bruno)
-    needs: deploy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      API_DIR: tests/api
-    steps:
-      - name: Check out main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ${{ env.API_DIR }}/package-lock.json
-
-      - name: Install the API test dependencies
-        working-directory: ${{ env.API_DIR }}
-        run: npm ci
-
-      # No secrets: prod runs only the smoke requests, which need none (run.mjs).
-      - name: Run the smoke tests (Bruno)
-        working-directory: ${{ env.API_DIR }}
-        run: node run.mjs prod
-
-      - name: Keep the Bruno report
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bruno-report-prod-smoke
-          path: ${{ env.API_DIR }}/results/
-          if-no-files-found: ignore
-          retention-days: 30
+      switch: ${{ inputs.switch == 'after a second approval' && 'approval' || 'auto' }}
+      smoke: true
+      revision: ${{ needs.resolve.outputs.revision }}

@@ -56,15 +56,28 @@ if (needsSecrets && !secrets.seedPassword) {
 // (DEP-08), the same file the Playwright suite reads, so a rebuilt environment with a new address
 // needs no edit here. The baseUrl in environments/<env>.yml is only for opening the collection in
 // the Bruno app. The local stack has no record and keeps its fixed address.
+//
+// BASE_URL overrides it: a blue/green deploy (DEP-12) smoke-tests the new revision at its own
+// address, before any visitor is switched to it. Only https addresses are accepted there.
 let baseUrl = '';
 if (env !== 'local') {
-  const recordFile = path.resolve(here, '..', 'ContractDemo.E2E', 'environments', `${env}.json`);
-  baseUrl = existsSync(recordFile) ? JSON.parse(readFileSync(recordFile, 'utf8')).baseURL ?? '' : '';
-  if (!baseUrl) {
-    console.error(`No baseURL in ${path.relative(process.cwd(), recordFile)}. Has ${env} been deployed?`);
-    process.exit(2);
+  const override = process.env.BASE_URL ?? '';
+  if (override) {
+    if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(override)) {
+      console.error(`BASE_URL must be an https address with no path, got '${override}'.`);
+      process.exit(2);
+    }
+    baseUrl = override;
+    console.log(`Testing ${env} at ${baseUrl} (BASE_URL).`);
+  } else {
+    const recordFile = path.resolve(here, '..', 'ContractDemo.E2E', 'environments', `${env}.json`);
+    baseUrl = existsSync(recordFile) ? JSON.parse(readFileSync(recordFile, 'utf8')).baseURL ?? '' : '';
+    if (!baseUrl) {
+      console.error(`No baseURL in ${path.relative(process.cwd(), recordFile)}. Has ${env} been deployed?`);
+      process.exit(2);
+    }
+    console.log(`Testing ${env} at ${baseUrl} (from its deployment record).`);
   }
-  console.log(`Testing ${env} at ${baseUrl} (from its deployment record).`);
 }
 
 // Start from the baseline seed data (users included), the same reset the Playwright setup does,

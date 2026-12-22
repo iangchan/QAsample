@@ -1,0 +1,95 @@
+# Blue/green switch (spec DEP-12, ADR 0025): move every visitor to the new revision, check the
+# public address now answers from it, turn the old revision off, and move the scheduled jobs to
+# the new image. Used by deploy.yml, in its deploy job (switch automatically) or its switch job
+# (switch after approval). Expects an Azure CLI login with the environment's deploy identity.
+
+name: Switch traffic to the new revision
+description: Move all traffic to a verified revision, then deactivate the previous one.
+
+inputs:
+  resource-group:
+    description: The environment's resource group.
+    required: true
+  container-app:
+    description: The Container App's name.
+    required: true
+  revision:
+    description: The verified revision to send all traffic to.
+    required: true
+  previous-revision:
+    description: The revision serving visitors before the switch (deactivated afterwards). Empty if none.
+    required: false
+    default: ""
+  image:
+    description: The image the revision runs (ghcr.io/...@sha256:...), for the scheduled jobs.
+    required: true
+  url:
+    description: The app's public address.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Send all traffic to the new revision
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        CONTAINER_APP: ${{ inputs.container-app }}
+        REVISION: ${{ inputs.revision }}
+        URL: ${{ inputs.url }}
+      run: |
+        "$GITHUB_ACTION_PATH/set-traffic.sh" "$RESOURCE_GROUP" "$CONTAINER_APP" "$REVISION"
+
+        # Azure applies the change within seconds; the public address must answer from the new
+        # revision before the old one is turned off.
+        deadline=$((SECONDS + 300))
+        until [ "$(curl -fsS --max-time 30 "$URL/version" | jq -r '.revision // empty')" = "$REVISION" ]; do
+          if [ $SECONDS -ge $deadline ]; then
+            echo "::error::$URL/version still isn't answered by $REVISION. Traffic was set; check the app's revisions in Azure."
+            exit 1
+          fi
+          sleep 10
+        done
+        echo "$URL is answered by $REVISION."
+
+    - name: Turn off the previous revision
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        CONTAINER_APP: ${{ inputs.container-app }}
+        REVISION: ${{ inputs.revision }}
+        PREVIOUS: ${{ inputs.previous-revision }}
+      run: |
+        # Deactivated, not deleted: "switch back" (DEP-06) turns it on again.
+        if [ -z "$PREVIOUS" ] || [ "$PREVIOUS" = "$REVISION" ]; then
+          echo "No previous revision to turn off."
+          exit 0
+        fi
+        az containerapp revision deactivate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+          --revision "$PREVIOUS" --output none
+        echo "Deactivated $PREVIOUS."
+
+    # Scheduled jobs (JOB-03, DM-03, ADR 0021) run the app's image in job mode, so they follow the
+    # revision visitors use. Found by listing the resource group: prod has jobs, dev and QA none.
+    - name: Point the scheduled jobs at the image
+      shell: bash
+      env:
+        RESOURCE_GROUP: ${{ inputs.resource-group }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        jobs=$(az containerapp job list --resource-group "$RESOURCE_GROUP" --query "[].name" --output tsv)
+        if [ -z "$jobs" ]; then
+          echo "No scheduled jobs here."
+          exit 0
+        fi
+        for job in $jobs; do
+          az containerapp job update --resource-group "$RESOURCE_GROUP" --name "$job" \
+            --image "$IMAGE" --output none
+          running=$(az containerapp job show --resource-group "$RESOURCE_GROUP" --name "$job" \
+            --query "properties.template.containers[0].image" --output tsv)
+          if [ "$running" != "$IMAGE" ]; then
+            echo "::error::Job $job runs '$running', expected '$IMAGE'."
+            exit 1
+          fi
+          echo "Job $job runs $IMAGE."
+        done

@@ -17,6 +17,11 @@ export type Deployment = {
   commitSha: string;
   /** Image digest (sha256:...). */
   digest: string;
+  /**
+   * The Container Apps revision visitors were switched to (blue/green, spec DEP-12): what a
+   * switch back (DEP-06) looks for. Absent from records made before blue/green.
+   */
+  revision?: string;
   /** UTC time the deploy workflow recorded it. */
   deployedAt: string;
   /** Link to the deploy run. */

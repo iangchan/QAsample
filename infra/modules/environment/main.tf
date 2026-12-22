@@ -206,9 +206,11 @@ resource "azurerm_container_app" "main" {
   name                         = local.container_app_name
   container_app_environment_id = azurerm_container_app_environment.main.id
   resource_group_name          = azurerm_resource_group.main.name
-  revision_mode                = "Single"
-  workload_profile_name        = "Consumption" # the environment's pay-per-use profile
-  tags                         = local.tags
+  # Multiple: blue/green (DEP-12, ADR 0025). Each deploy starts the new revision next to the one
+  # serving visitors, with no traffic, checks it at its own address, then moves the traffic.
+  revision_mode         = "Multiple"
+  workload_profile_name = "Consumption" # the environment's pay-per-use profile
+  tags                  = local.tags
 
   identity {
     type         = "UserAssigned"
@@ -252,6 +254,9 @@ resource "azurerm_container_app" "main" {
   ingress {
     external_enabled = true
     target_port      = 8080
+    # Only what Terraform creates the app with: from then on the deploy workflow sets traffic by
+    # revision name (see lifecycle below), since in Multiple mode "latest revision" would send
+    # visitors to a new revision before it has been checked.
     traffic_weight {
       latest_revision = true
       percentage      = 100
@@ -352,8 +357,9 @@ resource "azurerm_container_app" "main" {
   lifecycle {
     # Terraform creates the app with the placeholder image, then the CI deploy job owns the
     # image: it deploys each new image by digest. Without this, every terraform apply would
-    # roll the app back to the placeholder.
-    ignore_changes = [template[0].container[0].image]
+    # roll the app back to the placeholder. Traffic is the deploy's too (DEP-12): Terraform
+    # resetting it would move visitors to whichever revision is newest, checked or not.
+    ignore_changes = [template[0].container[0].image, ingress[0].traffic_weight]
 
     # Prod must never run with test hooks (spec 10.1, TH-01): refuse the plan rather than rely
     # on the app's own check alone.
