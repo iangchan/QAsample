@@ -61,4 +61,7 @@ jobs:
       environment: prod
       digest: ${{ needs.gate.outputs.digest }}
       reason: ${{ needs.gate.outputs.reason }}
+      kind: ${{ needs.gate.outputs.kind }}
+      override-by: ${{ needs.gate.outputs.override-by }}
+      override-reason: ${{ needs.gate.outputs.override-reason }}
       smoke: true

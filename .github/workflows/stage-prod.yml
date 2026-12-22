@@ -59,3 +59,35 @@ jobs:
       reason: ${{ needs.gate.outputs.reason }}
       smoke: true
       switch: false
+
+  # What the gate decided, for the deployment record Finish prod staging writes once visitors are
+  # switched (DEP-08): the reason, with QA's test result, and any test-gate override. It reads
+  # this from the run that staged the version, which its revision name points to. Written only
+  # once the staging passed.
+  release-note:
+    name: Keep the gate's result for Finish prod staging
+    needs: [gate, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Write the gate's result
+        env:
+          REASON: ${{ needs.gate.outputs.reason }}
+          OVERRIDE_BY: ${{ needs.gate.outputs.override-by }}
+          OVERRIDE_REASON: ${{ needs.gate.outputs.override-reason }}
+          DIGEST: ${{ needs.gate.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/staged-release"
+          jq -n --arg digest "$DIGEST" --arg reason "$REASON" \
+                --arg by "$OVERRIDE_BY" --arg why "$OVERRIDE_REASON" \
+             '{digest: $digest, reason: $reason, overrideBy: $by, overrideReason: $why}' \
+             > "$RUNNER_TEMP/staged-release/staged-release.json"
+          cat "$RUNNER_TEMP/staged-release/staged-release.json"
+
+      - name: Keep it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged-release
+          path: ${{ runner.temp }}/staged-release/staged-release.json
+          retention-days: 30

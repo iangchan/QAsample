@@ -19,7 +19,7 @@ The expected build changes on every deploy, so it has to be updated by the pipel
 
 ## Decision
 
-Use **option 4**. The deploy workflow's `record` job writes the base URL and the deployment (version, commit, digest, time, run link) to `tests/ContractDemo.E2E/environments/<env>.json` and commits it as `github-actions[bot]` with `[skip ci]`. The tests choose the file with `TEST_ENV` (default `local`) and compare the app with it. Secrets (the test-hooks key, the seed password) stay out of the file: `.env` locally, GitHub secrets in CI.
+Use **option 4**. The deploy workflow's `record` job writes the base URL and the deployment (version, commit, digest, time, run link; since 2026-12-22 also its kind, the gate's reason and any test-gate override, spec DEP-08) to `tests/ContractDemo.E2E/environments/<env>.json` and commits it as `github-actions[bot]` with `[skip ci]`. The tests choose the file with `TEST_ENV` (default `local`) and compare the app with it. Secrets (the test-hooks key, the seed password) stay out of the file: `.env` locally, GitHub secrets in CI.
 
 ## Consequences
 

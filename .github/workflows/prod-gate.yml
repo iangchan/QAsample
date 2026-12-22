@@ -41,6 +41,15 @@ on:
       reason:
         description: Why, with QA's test result and any override.
         value: ${{ jobs.resolve.outputs.reason }}
+      kind:
+        description: promotion (what QA runs) or rollback (a digest prod ran before), for the deployment record.
+        value: ${{ jobs.resolve.outputs.kind }}
+      override-by:
+        description: Who overrode the test gate. Empty when it wasn't overridden.
+        value: ${{ jobs.resolve.outputs.override-by }}
+      override-reason:
+        description: The override's written reason, on one line. Empty when it wasn't overridden.
+        value: ${{ jobs.resolve.outputs.override-reason }}
 
 permissions:
   contents: read
@@ -60,6 +69,9 @@ jobs:
     outputs:
       digest: ${{ steps.digest.outputs.digest }}
       reason: ${{ steps.gate.outputs.reason }}
+      kind: ${{ steps.digest.outputs.mode }}
+      override-by: ${{ steps.gate.outputs.override-by }}
+      override-reason: ${{ steps.gate.outputs.override-reason }}
     steps:
       - name: Check out main, with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -188,3 +200,7 @@ jobs:
 
           if [ "${blocked:-}" = true ]; then exit 1; fi
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          if [ "$overridden" = true ]; then
+            echo "override-by=$GITHUB_TRIGGERING_ACTOR" >> "$GITHUB_OUTPUT"
+            echo "override-reason=${OVERRIDE_REASON//$'\n'/ }" >> "$GITHUB_OUTPUT"
+          fi

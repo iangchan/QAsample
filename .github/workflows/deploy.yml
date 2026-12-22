@@ -40,9 +40,21 @@ on:
         type: string
         required: true
       reason:
-        description: Why this deployment happened, for the job summary.
+        description: Why this deployment happened, for the job summary and the deployment record.
         type: string
         required: true
+      kind:
+        description: "The deployment's kind, for the record (DEP-08): deploy (dev), promotion or rollback."
+        type: string
+        default: deploy
+      override-by:
+        description: Who overrode the prod test gate (DEP-03). Empty when it wasn't overridden.
+        type: string
+        default: ""
+      override-reason:
+        description: The override's written reason.
+        type: string
+        default: ""
       smoke:
         description: Run the Bruno smoke tests (read-only) against the new revision.
         type: boolean
@@ -359,6 +371,10 @@ jobs:
         uses: ./.github/actions/record-deployment
         with:
           environment: ${{ inputs.environment }}
+          kind: ${{ inputs.kind }}
+          reason: ${{ inputs.reason }}
+          override-by: ${{ inputs.override-by }}
+          override-reason: ${{ inputs.override-reason }}
           version: ${{ needs.deploy.outputs.version }}
           commit: ${{ needs.deploy.outputs.commit }}
           digest: ${{ inputs.digest }}

@@ -22,6 +22,15 @@ export type Deployment = {
    * switch back (DEP-06) looks for. Absent from records made before blue/green.
    */
   revision?: string;
+  /**
+   * How the build got here (spec DEP-08): deploy (dev), promotion, rollback, staged promotion or
+   * switch back. Absent from records made before 2026-12-22.
+   */
+  kind?: 'deploy' | 'promotion' | 'rollback' | 'staged promotion' | 'switch back';
+  /** Why, as the gate or caller gave it, e.g. QA's test result. */
+  reason?: string;
+  /** Only when the prod test gate was overridden (DEP-03): who, and their written reason. */
+  testGateOverride?: { by: string; reason: string };
   /** UTC time the deploy workflow recorded it. */
   deployedAt: string;
   /** Link to the deploy run. */

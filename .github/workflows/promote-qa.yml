@@ -99,6 +99,7 @@ jobs:
       environment: qa
       digest: ${{ needs.resolve.outputs.digest }}
       reason: ${{ needs.resolve.outputs.reason }}
+      kind: promotion
 
   # QA's tests run as their own workflow run, not as a job here: Promote to prod finds them by
   # the run name "Tests on qa: <digest>" (DEP-03). Starts after the deploy has been verified and

@@ -2,7 +2,9 @@
 # DEP-08, ADR 0019), once they've been switched to it. The tests compare the app against this
 # record, never against what the app reports about itself, so a deploy that didn't take effect
 # fails the tests. One commit per switch, so the file's history is the environment's release
-# history (DEP-09). The revision is recorded too, as the target of a later switch back (DEP-06).
+# history (DEP-09). The revision is recorded too, as the target of a later switch back (DEP-06),
+# and so are the deployment's kind, its reason and any test-gate override, so the history says
+# how each build got there.
 #
 # Used by deploy.yml and finish-prod-staging.yml, each in a job of its own that runs no deploy
 # tooling, so only that job can write to the repo. Expects main checked out with persist-credentials, so
@@ -16,10 +18,23 @@ inputs:
   environment:
     description: dev, qa or prod.
     required: true
-  what:
-    description: What happened, for the commit message (deployment, staged switch, switch back).
+  kind:
+    description: >-
+      What kind of deployment (spec DEP-08): deploy (dev), promotion, rollback, staged promotion
+      or switch back. Recorded, and named in the commit message.
+    required: true
+  reason:
+    description: Why, as the gate or caller gave it (QA's test result, the source). Recorded.
     required: false
-    default: deployment
+    default: ""
+  override-by:
+    description: Who overrode the prod test gate (DEP-03). Empty when it wasn't overridden.
+    required: false
+    default: ""
+  override-reason:
+    description: The override's written reason. Recorded with override-by.
+    required: false
+    default: ""
   version:
     description: The version visitors now run.
     required: true
@@ -46,7 +61,10 @@ runs:
       shell: bash
       env:
         ENVIRONMENT: ${{ inputs.environment }}
-        WHAT: ${{ inputs.what }}
+        KIND: ${{ inputs.kind }}
+        REASON: ${{ inputs.reason }}
+        OVERRIDE_BY: ${{ inputs.override-by }}
+        OVERRIDE_REASON: ${{ inputs.override-reason }}
         VERSION: ${{ inputs.version }}
         COMMIT: ${{ inputs.commit }}
         DIGEST: ${{ inputs.digest }}
@@ -59,6 +77,13 @@ runs:
           echo "::error::$file doesn't exist. Add it (copy dev.json) before deploying to $ENVIRONMENT."
           exit 1
         fi
+        case "$KIND" in
+          deploy | promotion | rollback | "staged promotion" | "switch back") ;;
+          *)
+            echo "::error::Unknown kind '$KIND'."
+            exit 1
+            ;;
+        esac
         for name in VERSION COMMIT DIGEST REVISION URL; do
           if [ -z "${!name}" ]; then
             echo "::error::Nothing recorded: $name is empty."
@@ -67,12 +92,18 @@ runs:
         done
 
         update() {
+          # kind, reason and override (DEP-08) say how the build got here; override appears
+          # only when the prod test gate was overridden (DEP-03).
           jq --arg url "$URL" --arg version "$VERSION" --arg commit "$COMMIT" \
              --arg digest "$DIGEST" --arg revision "$REVISION" \
              --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg run "$RUN_URL" \
+             --arg kind "$KIND" --arg reason "$REASON" \
+             --arg by "$OVERRIDE_BY" --arg why "$OVERRIDE_REASON" \
              '.baseURL = $url
-              | .deployment = {version: $version, commitSha: $commit, digest: $digest,
-                               revision: $revision, deployedAt: $at, workflowRun: $run}' \
+              | .deployment = ({kind: $kind, version: $version, commitSha: $commit, digest: $digest,
+                                revision: $revision, deployedAt: $at, workflowRun: $run}
+                               + (if $reason == "" then {} else {reason: $reason} end)
+                               + (if $by == "" then {} else {testGateOverride: {by: $by, reason: $why}} end))' \
              "$file" > "$RUNNER_TEMP/env.json"
           mv "$RUNNER_TEMP/env.json" "$file"
         }
@@ -84,7 +115,9 @@ runs:
         for attempt in 1 2 3; do
           update
           git add "$file"
-          git commit --quiet -m "Record $ENVIRONMENT $WHAT: $VERSION (${COMMIT:0:7}) [skip ci]"
+          what="$KIND"
+          if [ -n "$OVERRIDE_BY" ]; then what="$KIND, TEST GATE OVERRIDDEN"; fi
+          git commit --quiet -m "Record $ENVIRONMENT $what: $VERSION (${COMMIT:0:7}) [skip ci]"
           if git push --quiet origin HEAD:main; then
             echo "Recorded $VERSION (${COMMIT:0:7}) in $file."
             exit 0

@@ -58,7 +58,10 @@ jobs:
       id-token: write # request the OIDC token Azure trusts
       actions: read # check the run that staged a revision
     outputs:
-      what: ${{ steps.target.outputs.what }}
+      kind: ${{ steps.target.outputs.kind }}
+      reason: ${{ steps.target.outputs.reason }}
+      override-by: ${{ steps.target.outputs.override-by }}
+      override-reason: ${{ steps.target.outputs.override-reason }}
       switched: ${{ steps.switch.outcome == 'success' }}
       revision: ${{ steps.target.outputs.revision }}
       digest: ${{ steps.target.outputs.digest }}
@@ -119,7 +122,7 @@ jobs:
 
           case "$ACTION" in
             "discard the staged version")
-              echo "what=discard" >> "$GITHUB_OUTPUT"
+              echo "kind=discard" >> "$GITHUB_OUTPUT"
               echo "revision=$staged" >> "$GITHUB_OUTPUT"
               ;;
 
@@ -142,11 +145,23 @@ jobs:
                 echo "::error::$staged runs '$image', not one of our images by digest."
                 exit 1
               fi
+              digest=${BASH_REMATCH[1]}
+
+              # What Stage prod's gate decided (QA's test result, any override), for the record.
+              gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name staged-release --dir "$RUNNER_TEMP/staged-release"
+              note="$RUNNER_TEMP/staged-release/staged-release.json"
+              if [ "$(jq -r .digest "$note")" != "$digest" ]; then
+                echo "::error::Run $run_id's gate passed $(jq -r .digest "$note"), but $staged runs $digest."
+                exit 1
+              fi
               {
-                echo "what=deployment"
+                echo "kind=staged promotion"
                 echo "revision=$staged"
-                echo "digest=${BASH_REMATCH[1]}"
+                echo "digest=$digest"
                 echo "run-url=$(jq -r .url <<< "$run")"
+                echo "reason=$(jq -r .reason "$note")"
+                echo "override-by=$(jq -r .overrideBy "$note")"
+                echo "override-reason=$(jq -r .overrideReason "$note")"
               } >> "$GITHUB_OUTPUT"
               echo "Staged: $staged, from $(jq -r .url <<< "$run")."
               ;;
@@ -178,7 +193,8 @@ jobs:
                 exit 1
               fi
               {
-                echo "what=switch back"
+                echo "kind=switch back"
+                echo "reason=Switched back from $live to the version prod ran before it"
                 echo "revision=$previous"
                 echo "digest=$(jq -r .deployment.digest <<< "$record")"
                 echo "commit=$(jq -r .deployment.commitSha <<< "$record")"
@@ -198,7 +214,7 @@ jobs:
           esac
 
       - name: Turn off the staged version
-        if: ${{ steps.target.outputs.what == 'discard' }}
+        if: ${{ steps.target.outputs.kind == 'discard' }}
         env:
           REVISION: ${{ steps.target.outputs.revision }}
         run: |
@@ -208,7 +224,7 @@ jobs:
 
       - name: Verify the target version
         id: verify
-        if: ${{ steps.target.outputs.what != 'discard' }}
+        if: ${{ steps.target.outputs.kind != 'discard' }}
         uses: ./.github/actions/verify-revision
         with:
           resource-group: ${{ env.RESOURCE_GROUP }}
@@ -218,7 +234,7 @@ jobs:
           commit: ${{ steps.target.outputs.commit }}
 
       - name: Smoke tests against the target version
-        if: ${{ steps.target.outputs.what != 'discard' }}
+        if: ${{ steps.target.outputs.kind != 'discard' }}
         uses: ./.github/actions/smoke-tests
         with:
           environment: prod
@@ -227,7 +243,7 @@ jobs:
 
       - name: Switch visitors to the target version
         id: switch
-        if: ${{ steps.target.outputs.what != 'discard' }}
+        if: ${{ steps.target.outputs.kind != 'discard' }}
         uses: ./.github/actions/switch-traffic
         with:
           resource-group: ${{ env.RESOURCE_GROUP }}
@@ -304,7 +320,10 @@ jobs:
         uses: ./.github/actions/record-deployment
         with:
           environment: prod
-          what: ${{ needs.switch.outputs.what }}
+          kind: ${{ needs.switch.outputs.kind }}
+          reason: ${{ needs.switch.outputs.reason }}
+          override-by: ${{ needs.switch.outputs.override-by }}
+          override-reason: ${{ needs.switch.outputs.override-reason }}
           version: ${{ needs.switch.outputs.version }}
           commit: ${{ needs.switch.outputs.commit }}
           digest: ${{ needs.switch.outputs.digest }}

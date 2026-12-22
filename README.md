@@ -212,12 +212,12 @@ Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml), an
 2. Start the image as a new revision beside the live one, with no visitors.
 3. Check the new revision at its own address: the right version, commit and image, and `/health/ready`. In prod, the Bruno smoke tests run there too.
 4. Move all visitors to it, then turn the old revision off. The old revision is kept, not deleted, so Finish prod staging's "switch back" can turn it on again in about a minute, with no migrations. If a check fails, the new revision is turned off instead, and visitors never reach it.
-5. Move any scheduled jobs (prod only) to the same image, and record the deployment in the E2E tests' environment file.
+5. Move any scheduled jobs (prod only) to the same image, and record the deployment in the E2E tests' environment file, with its kind (promotion, rollback, staged promotion, switch back), the gate's reason and any test-gate override.
 
 In prod, Promote to prod stages and finishes in one run, doing all five steps, for small changes. To try a change by hand first, Stage prod stops after step 3 and gives the new version's own address; Finish prod staging later does steps 4 and 5 (after checking it again), or discards it. Anything done on a staged version is real data, shared with the live version, so the smoke tests only read. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
 
 ```bash
-scripts/release-history.sh prod     # every build deployed to prod, newest first
+scripts/release-history.sh prod     # every build deployed to prod, newest first, with its kind
 ```
 
 The git tag is a label, not a gate: GitHub won't let a workflow's own token tag a commit that changes a workflow file once it's no longer the newest commit, so in that case CI warns and shows the command to add the tag by hand.

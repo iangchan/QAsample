@@ -82,5 +82,5 @@ Switch back needs the previous version to still exist. If it's gone, switch back
 
 - **Not tested: two different builds.** Every run deployed 0.2.26, so the test proves the pipeline, not a real change of behaviour. The first real release through Stage prod will be the next test.
 - **Not tested: a switch back across a migration.** Both versions shared a schema. DB-03's expand/contract rule (now also covering new values in existing data) is what makes that safe, and it's written down but not yet exercised.
-- **The deployment's kind is only partly recorded.** Switch back says so in its commit message; promotion, staged switch and override all say "deployment". Recording the kind in `prod.json` is the next planned change.
+- **The deployment's kind is only partly recorded.** Switch back says so in its commit message; promotion, staged switch and override all say "deployment". Recording the kind in `prod.json` is the next planned change. *Since done (2026-12-22, spec DEP-08).*
 - **Azure's clean-up rule isn't fully understood.** With the limit at 0, it deleted the oldest turned-off version but kept a newer one. The limit of 10 removes the risk either way; a later check should confirm turned-off versions now survive.
