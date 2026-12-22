@@ -63,14 +63,21 @@ def bruno_results(junit: Path, out: Path) -> int:
     fails, and its file path is a stable id, so each request keeps its history across runs.
     """
     root = ET.parse(junit).getroot()
+    suites = list(root.iter("testsuite"))
+    durations = [int(float(s.get("time", "0") or 0) * 1000) for s in suites]
+    # Bruno stamps every request with the same time (when the report was written), so the
+    # report couldn't show them in order. The file lists them in the order they ran, so lay
+    # them end to end, each for its own duration, ending at that timestamp.
+    try:
+        end = int(datetime.fromisoformat(suites[0].get("timestamp", "")).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    except (IndexError, ValueError):
+        end = sum(durations)
+    clock = end - sum(durations)
     count = 0
-    for suite in root.iter("testsuite"):
+    for suite, duration in zip(suites, durations):
         path = suite.get("file") or suite.get("name", "request")
-        try:
-            start = int(datetime.fromisoformat(suite.get("timestamp", "")).replace(tzinfo=timezone.utc).timestamp() * 1000)
-        except ValueError:
-            start = 0
-        stop = start + int(float(suite.get("time", "0") or 0) * 1000)
+        start, stop = clock, clock + duration
+        clock = stop
         steps, failures = [], []
         for case in suite.iter("testcase"):
             problem = case.find("failure")
