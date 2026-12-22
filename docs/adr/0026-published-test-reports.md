@@ -8,7 +8,7 @@
 
 Each QA test run (DEP-10) kept its Bruno, Playwright and ZAP reports as artifacts for 30 days. That shows one run at a time: there is no history, no trend, and no way to see which tests are flaky short of opening runs one by one. The reports are zips to download, so nobody outside the project looks at them.
 
-Building this also showed a problem with the artifacts themselves. The repository is public, so any signed-in GitHub user can download them, and Playwright traces record what a test types (the seed password at sign-in), request headers (the test-hooks key, sign-in cookies, tokens) and request bodies. A report checked on 2026-12-22 held 88 session cookies for QA's test users and no password, only because the tests that were retried that day reused a saved sign-in.
+Building this also showed a problem with the artifacts themselves. The repository is public, so any signed-in GitHub user can download them, and Playwright records what a test types (the seed password at sign-in) in two places: its traces, which also hold request headers (the test-hooks key, sign-in cookies, tokens) and bodies, and the HTML report itself, which names each step after the text typed (`Fill "..."`). A report checked on 2026-12-22 had 88 session cookies for QA's test users in its traces and over 2,000 step names showing typed text. The first scrubbed QA run, with no retries and so no traces, removed 32 copies of the seed password, all from step names.
 
 ## Decision
 
