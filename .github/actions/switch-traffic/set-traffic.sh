@@ -13,6 +13,9 @@ resource_group=$1
 app=$2
 revision=$3
 
+here=$(dirname "$0")
+"$here/wait-idle.sh" "$resource_group" "$app"
+
 id=$(az containerapp show --resource-group "$resource_group" --name "$app" --query id --output tsv)
 body=$(jq -n --arg r "$revision" \
   '{properties: {configuration: {ingress: {traffic: [{revisionName: $r, weight: 100}]}}}}')
@@ -30,4 +33,6 @@ until [ "$(az containerapp ingress traffic show --resource-group "$resource_grou
   fi
   sleep 10
 done
+# ... and until Azure has finished applying it, so the next change isn't refused.
+"$here/wait-idle.sh" "$resource_group" "$app"
 echo "Traffic: $revision 100%."

@@ -244,6 +244,7 @@ jobs:
             if [ "$rev" != "$live" ] && [ "$rev" != "$SWITCH_BACK_TO" ]; then
               az containerapp revision deactivate --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
                 --revision "$rev" --output none
+              .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
               echo "Turned off $rev (on, with no traffic, from an earlier run)."
             fi
           done
@@ -258,6 +259,8 @@ jobs:
           REVISION_SUFFIX: run-${{ github.run_id }}-${{ github.run_attempt }}
           LIVE: ${{ steps.live.outputs.revision }}
         run: |
+          # The traffic change above may still be finishing: Azure refuses a change meanwhile.
+          .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
           if [ -n "$SWITCH_BACK_TO" ]; then
             if [ "$SWITCH_BACK_TO" = "$LIVE" ]; then
               echo "::error::$SWITCH_BACK_TO is already serving visitors."
@@ -376,6 +379,12 @@ jobs:
         env:
           REVISION: ${{ steps.new.outputs.revision }}
         run: |
+          if ! az containerapp revision show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
+                 --revision "$REVISION" --output none 2> /dev/null; then
+            echo "$REVISION was never created. Visitors stayed on the previous revision throughout."
+            exit 0
+          fi
+          .github/actions/switch-traffic/wait-idle.sh "$RESOURCE_GROUP" "$CONTAINER_APP"
           weight=$(az containerapp ingress traffic show --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
             --output json | jq --arg r "$REVISION" '[.[] | select(.revisionName == $r) | .weight] | add // 0')
           if [ "$weight" -gt 0 ]; then
