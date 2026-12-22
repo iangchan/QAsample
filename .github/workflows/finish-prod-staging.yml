@@ -1,6 +1,7 @@
-# Switch prod (spec DEP-06, DEP-12, ADR 0025): started by hand, and waits for a reviewer like any
-# prod deploy (DEP-11). Moves visitors between versions that are already deployed: it starts no
-# new version and runs no migrations.
+# Finish prod staging (spec DEP-06, DEP-12, ADR 0025): started by hand, and waits for a reviewer
+# like any prod deploy (DEP-11). Finishes what Stage prod started, either way: switches visitors to
+# the staged version, or discards it. It also does switch back, since that too moves visitors
+# between versions already deployed. It starts no new version and runs no migrations.
 #
 # - Switch to the staged version: the one Stage prod left running with no visitors. It must have
 #   been started by a successful Stage prod run from main, which its name records
@@ -15,7 +16,7 @@
 # and smoke-tested, since it may have waited hours, then visitors move to it, the old version is
 # turned off, the scheduled jobs follow, and the switch is recorded in environments/prod.json.
 
-name: Switch prod
+name: Finish prod staging
 
 on:
   workflow_dispatch:
@@ -43,7 +44,7 @@ env:
 
 jobs:
   switch:
-    name: Switch prod
+    name: Finish prod staging
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
@@ -267,7 +268,7 @@ jobs:
           FROM: ${{ steps.target.outputs.run-url }}
         run: |
           {
-            echo "### Switch prod ($ACTION): $OUTCOME"
+            echo "### Finish prod staging ($ACTION): $OUTCOME"
             echo ""
             echo "| | |"
             echo "|---|---|"

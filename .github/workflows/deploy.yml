@@ -18,8 +18,8 @@
 #      environment's release history (DEP-09; scripts/release-history.sh)
 #
 # With switch false (Stage prod), it stops after step 5: the new revision stays on with no
-# visitors, for a person to try at its own address, and Switch prod (switch-prod.yml) does steps
-# 6 and 7 later, or turns it off.
+# visitors, for a person to try at its own address, and Finish prod staging
+# (finish-prod-staging.yml) does steps 6 and 7 later, or turns it off.
 #
 # If a check fails before the switch, the new revision is turned off and visitors never saw it.
 #
@@ -229,7 +229,7 @@ jobs:
       # Every deploy gets a new revision, named after the run (e.g. ca-contractdemo-qa--run-123-1).
       # Without a suffix, redeploying the image already on the app reuses its revision, and a
       # revision that failed to start stays failed, so a retry could never succeed (case
-      # study 0011). The name also says which run deployed it: Switch prod reads it.
+      # study 0011). The name also says which run deployed it: Finish prod staging reads it.
       - name: Start the new revision (no traffic yet)
         id: new
         env:
@@ -261,7 +261,7 @@ jobs:
           base-url: ${{ steps.verify.outputs.revision-url }}
           report-name: bruno-report-${{ inputs.environment }}-new-revision
 
-      - name: Switch visitors to the new revision
+      - name: Finish staging (switch visitors to the new revision)
         id: switch
         if: ${{ inputs.switch }}
         uses: ./.github/actions/switch-traffic
@@ -329,7 +329,7 @@ jobs:
             echo "| Reason | $REASON |"
             if [ "$SWITCH" != true ] && [ "$OUTCOME" = success ]; then
               echo ""
-              echo "Visitors are still on \`$LIVE\`. Try the new version at $REVISION_URL, then run **Switch prod** to move visitors to it, or to discard it. Anything you change there is real data, shared with the live version."
+              echo "Visitors are still on \`$LIVE\`. Try the new version at $REVISION_URL, then run **Finish prod staging** to move visitors to it, or to discard it. Anything you change there is real data, shared with the live version."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

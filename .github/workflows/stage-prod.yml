@@ -3,8 +3,8 @@
 # and the same deploy, but it stops before the switch: the new version runs beside the live one
 # with no visitors, checked and smoke-tested at its own address, which the run summary gives.
 #
-# Then run Switch prod: "switch to the staged version" moves visitors to it (after another
-# approval), "discard the staged version" turns it off. Until then it keeps running, at the cost
+# Then run Finish prod staging: "switch to the staged version" moves visitors to it (after
+# another approval), "discard the staged version" turns it off. Until then it keeps running, at the cost
 # of a second copy; the next prod deploy turns it off if it's still there.
 #
 # Anything done on the staged version is real data in prod's database, which visitors on the
@@ -27,7 +27,7 @@ on:
 permissions:
   contents: read
 
-# One prod release at a time, shared with Promote to prod and Switch prod.
+# One prod release at a time, shared with Promote to prod and Finish prod staging.
 concurrency:
   group: prod-release
   cancel-in-progress: false

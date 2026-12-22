@@ -1,0 +1,19 @@
+Prod's revisions (az containerapp revision list --all), as checked during the test, 2026-12-22 UTC.
+
+After Finish prod staging "switch back" (run 50950294843), about 02:06:
+  ca-contractdemo-prod--run-50911724255-1  active False  traffic 0    (0.2.26 before blue/green)
+  ca-contractdemo-prod--run-50939481368-1  active True   traffic 100  (switched back to)
+  ca-contractdemo-prod--run-50944092116-1  active False  traffic 0    (Promote to prod)
+
+After Stage prod (run 50951303954) and the discard (run 50952228481), about 02:38:
+  ca-contractdemo-prod--run-50939481368-1  active True   traffic 100
+  ca-contractdemo-prod--run-50944092116-1  active False  traffic 0    (the next switch-back target)
+  ca-contractdemo-prod--run-50951303954-1  active False  traffic 0    (discarded)
+  run-50911724255-1 is gone: deleted by Azure, not by any workflow.
+
+The app's setting at that point:
+  properties.configuration.maxInactiveRevisions = 0   (never set by Terraform)
+
+After terraform apply (max_inactive_revisions = 10) on dev, QA and prod:
+  properties.configuration.maxInactiveRevisions = 10, provisioningState Succeeded
+  prod still served run-50939481368-1; the three revisions above were unchanged.

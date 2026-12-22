@@ -1,7 +1,7 @@
 # Check a revision at its own address, before any visitor is sent to it (spec DEP-04 step 4,
 # DEP-12): /version is answered by that revision and reports the image's commit, Azure reports
 # it runs exactly the expected image, and /health/ready returns 200, all within 10 minutes.
-# Used by deploy.yml (a new revision) and switch-prod.yml (a staged or previous one). Expects an
+# Used by deploy.yml (a new revision) and finish-prod-staging.yml (a staged or previous one). Expects an
 # Azure CLI login with the environment's deploy identity.
 
 name: Verify a revision

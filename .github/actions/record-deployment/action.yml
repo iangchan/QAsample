@@ -4,8 +4,8 @@
 # fails the tests. One commit per switch, so the file's history is the environment's release
 # history (DEP-09). The revision is recorded too, as the target of a later switch back (DEP-06).
 #
-# Used by deploy.yml and switch-prod.yml, each in a job of its own that runs no deploy tooling,
-# so only that job can write to the repo. Expects main checked out with persist-credentials, so
+# Used by deploy.yml and finish-prod-staging.yml, each in a job of its own that runs no deploy
+# tooling, so only that job can write to the repo. Expects main checked out with persist-credentials, so
 # the push can use GITHUB_TOKEN. Pushes made with GITHUB_TOKEN don't start other workflows, so
 # this commit can't trigger CI or another deploy; "[skip ci]" in the message makes that explicit.
 

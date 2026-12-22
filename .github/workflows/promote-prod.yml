@@ -1,12 +1,12 @@
 # Promote to prod (spec DEP-01 to DEP-06, DEP-12, ADR 0016, ADR 0025): started by hand, for
 # releases that need no trying by hand. The gate (prod-gate.yml) picks the digest: what QA is
 # running, gated on QA's tests, or a rollback to a digest prod ran before. Once a reviewer
-# approves (DEP-11), the deploy starts it beside the live version with no visitors, checks it and
-# runs the Bruno smoke tests at its own address, then moves visitors to it and turns the old
-# version off.
+# approves (DEP-11), it stages and finishes in one run: the deploy starts it beside the live
+# version with no visitors, checks it and runs the Bruno smoke tests at its own address, then
+# finishes the staging itself, moving visitors to it and turning the old version off.
 #
-# To try a release by hand before visitors reach it, use Stage prod, then Switch prod. To go
-# back to the version prod ran before, use Switch prod ("switch back").
+# To try a release by hand before visitors reach it, use Stage prod, then Finish prod staging.
+# To go back to the version prod ran before, use Finish prod staging ("switch back").
 
 name: Promote to prod
 
@@ -29,7 +29,7 @@ on:
 permissions:
   contents: read
 
-# One prod release at a time, shared with Stage prod and Switch prod.
+# One prod release at a time, shared with Stage prod and Finish prod staging.
 concurrency:
   group: prod-release
   cancel-in-progress: false

@@ -208,9 +208,13 @@ resource "azurerm_container_app" "main" {
   resource_group_name          = azurerm_resource_group.main.name
   # Multiple: blue/green (DEP-12, ADR 0025). Each deploy starts the new revision next to the one
   # serving visitors, with no traffic, checks it at its own address, then moves the traffic.
-  revision_mode         = "Multiple"
-  workload_profile_name = "Consumption" # the environment's pay-per-use profile
-  tags                  = local.tags
+  revision_mode = "Multiple"
+  # Keep the last 10 turned-off revisions: switch back (DEP-06) turns the previous one on again.
+  # Unset, Azure reported 0 and deleted turned-off revisions by itself (case study 0013).
+  # Turned-off revisions cost nothing.
+  max_inactive_revisions = 10
+  workload_profile_name  = "Consumption" # the environment's pay-per-use profile
+  tags                   = local.tags
 
   identity {
     type         = "UserAssigned"
