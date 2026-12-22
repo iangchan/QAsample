@@ -17,7 +17,7 @@ namespace ContractDemo.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -239,11 +239,15 @@ namespace ContractDemo.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrganizationId", "CounterpartyName");
 
+                    b.HasIndex("OrganizationId", "EndDate");
+
                     b.HasIndex("OrganizationId", "ReferenceNumber")
                         .IsUnique();
 
                     b.HasIndex("OrganizationId", "UpdatedAt")
                         .IsDescending(false, true);
+
+                    b.HasIndex("OrganizationId", "Value");
 
                     b.HasIndex("OrganizationId", "Status", "EndDate");
 

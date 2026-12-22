@@ -35,7 +35,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     public DbSet<TestClockState> TestClock => Set<TestClockState>();
 
-    /// <summary>Organization of the signed-in user; null for the system (jobs, migrations), which sees every tenant.</summary>
+    /// <summary>
+    /// Organization of the signed-in user; null for the system (jobs, migrations, seeding) and
+    /// anonymous requests, which see no contracts unless they ignore <see cref="QueryFilters.Tenant"/>.
+    /// </summary>
     private Guid? TenantId => tenant.OrganizationId;
 
     async Task IUnitOfWork.SaveChangesAsync(CancellationToken ct)
@@ -194,9 +197,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         b.HasIndex(c => new { c.OrganizationId, c.Status, c.EndDate });
         b.HasIndex(c => new { c.OrganizationId, c.UpdatedAt }).IsDescending(false, true);
         b.HasIndex(c => new { c.OrganizationId, c.CounterpartyName });
+        // Sorting by end date or value, and value ranges (case study 0014: about 74 ms and
+        // 55 ms of database CPU per request without them, 13 ms and 4 ms with).
+        b.HasIndex(c => new { c.OrganizationId, c.EndDate });
+        b.HasIndex(c => new { c.OrganizationId, c.Value });
 
-        // DB-10: tenant and soft-delete filters apply to every contract query.
-        b.HasQueryFilter(c => !c.IsDeleted && (TenantId == null || c.OrganizationId == TenantId));
+        // DB-10: tenant and soft-delete filters apply to every contract query. Named, so system
+        // code can turn off the tenant filter alone (QueryFilters.Tenant) and still skip deleted
+        // contracts. The tenant filter has no "no tenant sees everything" branch: without a
+        // tenant it matches nothing (fails closed), and the SQL is a plain
+        // OrganizationId = @tenant that the OrganizationId indexes can serve. The old
+        // "@noTenant = 1 OR OrganizationId = @tenant" kept every list query from using them
+        // (case study 0014).
+        b.HasQueryFilter(QueryFilters.SoftDelete, c => !c.IsDeleted);
+        b.HasQueryFilter(QueryFilters.Tenant, c => c.OrganizationId == TenantId);
 
         // The database repeats the application's validation on purpose (spec §5.3).
         b.ToTable(t =>
@@ -249,8 +263,21 @@ public interface ITenantContext
     Guid? OrganizationId { get; }
 }
 
-/// <summary>No tenant: sees all organizations. Used by jobs, migrations and seeding.</summary>
+/// <summary>
+/// No tenant. Used by jobs, migrations and seeding. The tenant filter then matches nothing, so
+/// system code that must see every organization says so: IgnoreQueryFilters([QueryFilters.Tenant]).
+/// </summary>
 public sealed class SystemTenantContext : ITenantContext
 {
     public Guid? OrganizationId => null;
+}
+
+/// <summary>Names of the contract query filters (DB-10), for IgnoreQueryFilters.</summary>
+public static class QueryFilters
+{
+    /// <summary>Only the tenant's own organization.</summary>
+    public const string Tenant = "Tenant";
+
+    /// <summary>No soft-deleted contracts.</summary>
+    public const string SoftDelete = "SoftDelete";
 }

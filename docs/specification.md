@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.60 · **Last updated:** 2026-12-21
+> **Status:** Draft v0.61 · **Last updated:** 2026-12-21
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -182,7 +182,7 @@ Key decisions (the reasoning is in the [ADRs](adr/README.md)):
 - **DB-07** **Collation:** case-insensitive (`SQL_Latin1_General_CP1_CI_AS`), which gives SR-01's case-insensitive search for free.
 - **DB-08** **Naming:** plural PascalCase table names, primary key `Id`, foreign keys `<Entity>Id`. ASP.NET Core Identity tables keep their default names (`AspNetUsers`, `AspNetRoles`, …).
 - **DB-09** **Enums are stored as strings** (`varchar`) with a `CHECK` constraint listing the allowed values, so the database is readable in queries, audit diffs and test assertions.
-- **DB-10** **Tenant and soft-delete filtering:** EF Core global query filters apply `OrganizationId` (ARCH-03) and `IsDeleted = 0` to every contract query, so individual queries can't forget them.
+- **DB-10** **Tenant and soft-delete filtering:** EF Core global query filters apply `OrganizationId` (ARCH-03) and `IsDeleted = 0` to every contract query, so individual queries can't forget them. They are two **named** filters, `Tenant` and `SoftDelete`. The tenant filter is always `OrganizationId = <the signed-in user's organization>` and **fails closed**: with no tenant (a job, seeding, an anonymous request) it matches nothing. System code that must see every organization says so, ignoring the `Tenant` filter by name, so deleted contracts stay hidden (the daily job). The filter was `no tenant OR OrganizationId = tenant` until 0.2.27; that "or" kept SQL Server from using any `OrganizationId` index, so every list request read and sorted every contract (case study 0014).
 - **DB-11** **Backups and retention:** Azure SQL automated backups at the default retention. Data is kept indefinitely. Prod data is fictional and restored to its baseline every week (DM-03), so no extra backup work is needed.
 
 ### 5.2 Entity relationships
@@ -260,6 +260,7 @@ Indexes:
 - `(OrganizationId, Status, EndDate)` for the daily job and the expiring-soon filter
 - `(OrganizationId, UpdatedAt DESC)` for the default list sort
 - `(OrganizationId, CounterpartyName)` for the counterparty filter
+- `(OrganizationId, EndDate)` and `(OrganizationId, Value)` for sorting by end date or value, and value ranges (added 0.2.27, case study 0014)
 
 The database `CHECK` constraints duplicate the application's validation on purpose. If a bug lets bad data past the app, the database still rejects it. The app's validation is tested at every layer; the constraints themselves aren't tested, since only a test that bypasses the app could reach them ([ADR 0022](adr/0022-no-integration-test-layer.md)).
 
@@ -757,3 +758,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.58 | 2026-12-22 | DEP-12: `switch-prod.yml` renamed `finish-prod-staging.yml` ("Finish prod staging"), since it also discards; Promote to prod stages and finishes in one run. Every environment keeps 10 turned-off revisions, after Azure deleted one during the first prod test ([case study 0013](case-studies/0013-blue-green-deploys-on-prod.md)) |
 | 0.59 | 2026-12-22 | DEP-08: each deployment record has its kind (deploy, promotion, rollback, staged promotion, switch back), the reason the gate gave, and any test-gate override (who and why); DEP-03's override is now in the record, not only the job summary. DEP-09: `release-history.sh` shows the kind and flags overrides, and the record's commit message names the kind. Closes case study 0010's gap that a rollback looked like a promotion |
 | 0.60 | 2026-12-22 | New DEP-13: a GitHub Release per prod version, published after each prod deployment and marked Latest, with notes from the deployment records (`scripts/release-notes.sh`) |
+| 0.61 | 2026-12-22 | DB-10: named `Tenant` and `SoftDelete` filters; the tenant filter fails closed (no tenant, no contracts) and has no "or no tenant" branch, so list queries can use the `OrganizationId` indexes. §4 indexes: `(OrganizationId, EndDate)` and `(OrganizationId, Value)`. Found with Query Store on QA during LT-01; measured locally at 471 → 163 ms of database CPU across the ten LT-01 requests (case study 0014) |

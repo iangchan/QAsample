@@ -100,8 +100,8 @@ public sealed class ContractRepository(AppDbContext db) : IContractRepository
 
     public async Task<IReadOnlyList<Contract>> GetForDailyJobAsync(CancellationToken ct) =>
         await db.Contracts
-            .IgnoreQueryFilters()
-            .Where(c => !c.IsDeleted && (c.Status == ContractStatus.Approved || c.Status == ContractStatus.Active))
+            .IgnoreQueryFilters([QueryFilters.Tenant]) // every organization; deleted ones stay hidden
+            .Where(c => c.Status == ContractStatus.Approved || c.Status == ContractStatus.Active)
             .OrderBy(c => c.Id)
             .ToListAsync(ct);
 

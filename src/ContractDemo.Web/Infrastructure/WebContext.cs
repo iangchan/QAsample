@@ -30,7 +30,7 @@ public static class ActorFactory
     public static Actor CurrentActor(this HttpContext context) => FromPrincipal(context.User, context);
 }
 
-/// <summary>The tenant is the signed-in user's organization; anonymous requests see no tenant filter.</summary>
+/// <summary>The tenant is the signed-in user's organization; anonymous requests have none, so they see no contracts.</summary>
 public sealed class HttpTenantContext(IHttpContextAccessor accessor) : ITenantContext
 {
     public Guid? OrganizationId
