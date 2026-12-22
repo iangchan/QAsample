@@ -23,6 +23,6 @@ Use GitHub-hosted runners (`ubuntu-latest`) for every workflow.
 ## Consequences
 
 - No attack surface at home, and nothing to patch or keep switched on.
-- Free and unlimited for public repos. While the repo is private, runs use the free plan's monthly minutes.
+- Free and unlimited for public repos. While the repo is private, runs use the free plan's monthly minutes. (The repo has been public since 2026-12-20.)
 - Deploys reach Azure with OIDC, so no Azure credentials are stored in GitHub.
 - Revisit only if a job needs hardware or network access that hosted runners can't provide.

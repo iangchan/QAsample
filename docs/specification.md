@@ -1,6 +1,6 @@
 # ContractDemo — Specification
 
-> **Status:** Draft v0.62 · **Last updated:** 2026-12-22
+> **Status:** Draft v0.63 · **Last updated:** 2026-12-22
 > **Product name:** ContractDemo, also used for the code projects and namespaces (`ContractDemo.*`). The earlier working name was ContractHub.
 
 ContractDemo is a small contract lifecycle management application. It exists to be the **system under test** for a QA automation and DevOps portfolio, so its business rules are deliberately chosen to be *testable*: state transitions, role-based permissions, separation of duties, time-dependent behaviour, and an auditable history.
@@ -52,8 +52,8 @@ Test layers:
 
 | Layer | Tool | Runs against | When |
 |---|---|---|---|
-| Unit | xUnit / NUnit (`UnitTests`) | Domain and Application, in memory | Every PR |
-| API functional | **Bruno CLI** (collection in `tests/api/`) | A deployed environment over HTTP | After deploy to dev; full run before the QA → prod gate |
+| Unit | xUnit v3 (`UnitTests`) | Domain and Application, in memory | Every PR and push (CI-01) |
+| API functional | **Bruno CLI** (collection in `tests/api/`) | A deployed environment over HTTP | After every QA promotion, before Playwright, so part of the prod gate (DEP-10); against dev by hand. The `smoke` requests run against every new prod version (DEP-04) |
 | UI end-to-end | **Playwright TypeScript** (`@playwright/test`, in `tests/ContractDemo.E2E/`; [ADR 0018](adr/0018-playwright-typescript.md)). Expects the build recorded in its environment file (DEP-08) | A deployed environment through the browser | After deploy to QA |
 | Load | **Apache JMeter** (test plans in `tests/load/`) | QA | By hand (before a release, or after a change that could affect speed) and every Sunday. Reports only: not part of the prod gate |
 | Security scan | **OWASP ZAP** baseline scan (`tests/security/`) | The web UI of a deployed environment | After Playwright, in the same QA test run, so part of the prod gate (SEC-01) |
@@ -535,7 +535,7 @@ Documented by an OpenAPI 3 description served at `/swagger` (dev/QA) and committ
 | | Dev | QA | Prod |
 |---|---|---|---|
 | Deploy trigger | Automatic when CI passes on `main` | Manual promotion from dev (§10.6) | Manual promotion from QA, only if QA's tests passed (§10.6) |
-| Image | Built once per commit | The digest dev is running | The digest QA is running |
+| Image | Built once, only when the app changes (CI-07) | The digest dev is running | The digest QA is running |
 | Test hooks (§10.3) | Enabled | Enabled | **Absent** |
 | Data | Seed data, freely reset | Reset before each test run | Demo data (§10.4) |
 | Swagger UI | On | On | Off |
@@ -598,7 +598,7 @@ Defined in `.github/workflows/ci.yml`. It runs on every pull request to `main` a
 - **CI-02** **Image smoke check:** the built image is started as Production with no database. `/health/live` must be 200, `/health/ready` 503, `/version` must report the commit and version being built, and every test-hook route must be 404 (TH-02).
 - **CI-03** **Image scan:** Trivy fails the build on any high or critical vulnerability (NFR-03). The full report is kept as an artifact.
 - **CI-04** **Publish:** on `main` only (pushes and manual runs, never pull requests), the image is pushed to GHCR tagged with the full commit SHA, its content key (`content-<key>`, CI-07) and its version (`<version>`, DEP-09), and the commit is tagged `v<version>`, with an SBOM and provenance attestation. The job outputs the image digest for the dev deployment (§10.6).
-- **CI-05** **Static analysis:** CodeQL analyses the C# source on every PR and push. Code scanning is free only for public repositories, so the job is skipped while the repo is private.
+- **CI-05** **Static analysis:** CodeQL analyses the C# source on every PR and push. Code scanning is free only for public repositories, so the job is skipped whenever the repo is private (it was until 2026-12-20).
 - **CI-06** **Dependencies:** actions are pinned to commit SHAs and base images by digest. Dependabot proposes weekly updates for NuGet packages, base images and actions ([ADR 0015](adr/0015-pin-ci-dependencies.md)).
 - **CI-07** **Images only for image changes:** CI-01 runs on every change. The image (CI-02 to CI-04), and with it a dev deploy, is built only when the change touches an **image input**: `src/`, the `Dockerfile`, `.dockerignore`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig` or `dotnet-tools.json` (listed in `scripts/ci/image-inputs.sh`, kept in step with the Dockerfile's `COPY` lines). Changes to docs, tests, workflows or infrastructure alone build no image. The decision is **content-addressed** ([ADR 0020](adr/0020-content-addressed-images.md)): the **content key** is a SHA-256 of `git ls-tree` over the image inputs, and CI builds only when GHCR has no `content-<key>` image. Pushes, pull requests and manual runs follow the same rule, so an app change whose run failed, was rejected or was cancelled is built by the next run of any kind. When the lookup can't answer (registry or auth trouble), CI builds. A manual run with `force` rebuilds and republishes even when the image exists. Changes to `ci.yml` itself aren't image inputs, so rebuilding with new CI settings takes a forced run. `scripts/ci/test-image-changes.sh` tests this rule and the dev deploy's (DEP-01).
 - **CI-08** **Version:** `0.2.<N>`, where N is the number of commits in `main`'s first-parent history that changed an image input. It goes up exactly when the app changes, and is reproducible from git alone. (Before 2026-12-13 the version was `0.1.<CI run number>`, up to 0.1.21; the new minor keeps versions increasing.) Rebuilding the same commit gives the same version and a new digest; `/version`'s `ciRunNumber` tells the two builds apart (OPS-03).
@@ -612,7 +612,7 @@ There is no integration-test job: the layer isn't built ([ADR 0022](adr/0022-no-
 
 ### 10.6 Deployment, promotion and rollback
 
-Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-separate-promotion-workflows.md)). The image is never rebuilt after CI; environments receive the same digest ([ADR 0004](adr/0004-promote-one-image-digest.md)).
+Separate workflows for dev, QA and prod (DEP-01), all built on one reusable deploy workflow ([ADR 0016](adr/0016-separate-promotion-workflows.md)). The image is never rebuilt after CI; environments receive the same digest ([ADR 0004](adr/0004-promote-one-image-digest.md)).
 
 - **DEP-01** **Workflows:**
   - `deploy-dev.yml` runs automatically when CI succeeds on `main` (a push or a manual run), and deploys the digest CI published (CI-04). When CI published no image (CI-07) but the commit changed an image input, its content already had an image (a revert), so it deploys that image, found by its content tag. When the commit changed no image input, it deploys nothing and dev keeps its current build, including a rollback. A reused image reports the commit and version it was built with, not the revert's.
@@ -684,7 +684,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 
 - **SD-01** Baseline: one organization; for each role, and for Author + Approver (separation-of-duties tests), at least one active and one deactivated user, so every role and status combination exists. Viewer, Author and Approver have two active users and a deactivated "3" (`viewer3`, `author3`, `approver3`); Reviewer, Admin and Author + Approver have one active user and a deactivated "2" (`reviewer2`, `admin2`, `author.approver2`); and ~30 contracts covering every status and type, including values just below, at and above $50,000.
 - **SD-02** Named scenarios: `expiring-contracts` (contracts at each BR-08 boundary relative to the current clock), `large-dataset` (5,000 contracts for load and pagination tests).
-- **SD-03** Seed passwords for dev/QA live in the repo's example config, never real credentials. Prod demo credentials are set from Key Vault.
+- **SD-03** The local seed password lives in the repo's example config (`compose.yaml`) and is used nowhere else. Every deployed environment (dev, QA and prod) has its own seed password, generated by Terraform and kept only in that environment's Key Vault; prod's is shown on its sign-in page (DM-01), while dev's and QA's stay private.
 
 ---
 
@@ -692,7 +692,7 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 
 1. ~~Final product name, to replace "ContractHub".~~ Resolved in v0.8: **ContractDemo**.
 2. Should Reviewers also see Drafts (e.g. to help Authors prepare), or keep Drafts private to the owner? Currently private.
-3. Is a dashboard needed in MVP, or can it come after the contract list?
+3. ~~Is a dashboard needed in MVP, or can it come after the contract list?~~ Resolved: the MVP has one (§9.3, UI-05).
 4. Should the $50,000 threshold be configurable per environment (useful for tests) or fixed in code?
 5. ~~Should prod demo accounts be able to create and transition contracts (more fun for visitors, reset nightly) or be read-only?~~ Resolved in v0.40: they keep full permissions, and the reset is weekly (DM-01, DM-03). Admin1 can't deactivate itself, so an Admin account always stays usable.
 
@@ -764,3 +764,4 @@ Three workflows, all built on one reusable deploy workflow ([ADR 0016](adr/0016-
 | 0.60 | 2026-12-22 | New DEP-13: a GitHub Release per prod version, published after each prod deployment and marked Latest, with notes from the deployment records (`scripts/release-notes.sh`) |
 | 0.61 | 2026-12-22 | DB-10: named `Tenant` and `SoftDelete` filters; the tenant filter fails closed (no tenant, no contracts) and has no "or no tenant" branch, so list queries can use the `OrganizationId` indexes. §4 indexes: `(OrganizationId, EndDate)` and `(OrganizationId, Value)`. Found with Query Store on QA during LT-01; measured locally at 471 → 163 ms of database CPU across the ten LT-01 requests (case study 0014) |
 | 0.62 | 2026-12-22 | New DEP-14: QA test runs publish an Allure report (history, trends, flaky tests, failure screenshots) to GitHub Pages; every report is scrubbed of secrets before upload, and the run fails if any are left. DEP-10 and CI-01 updated to match. The Bruno suite gains `contracts/role-matrix/` (34 requests): every role the §3.2 matrix denies tries each contract action at each status (RB-03, RB-04) |
+| 0.63 | 2026-12-22 | Documentation review, no behaviour change. §2: unit tests are xUnit v3 only; Bruno runs after every QA promotion and by hand on dev, not after each dev deploy. §10.1: dev builds an image only when the app changes (CI-07). §10.6 no longer says "three workflows". CI-05: the repo is public, so CodeQL runs. SD-03: every deployed environment's seed password is generated into its Key Vault; only the local one is in the repo. Open question 3 (a dashboard in MVP) resolved |

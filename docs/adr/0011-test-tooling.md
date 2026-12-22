@@ -30,4 +30,4 @@ Testing is the focus of this portfolio. Each test layer needs a tool that suits 
 
 - More tools to learn and wire into CI. That's intended: the breadth is part of what the portfolio demonstrates.
 - Each tool's results are collected into one test report (my own reporting, built in Phase 5). Done with Allure Report for Bruno and Playwright: see [0026](0026-published-test-reports.md).
-- The load-test thresholds come from NFR-01, and the pipeline fails when they're missed.
+- The load-test thresholds come from NFR-01, and the load test run fails when they're missed. It only reports: it isn't part of the prod gate (spec DEP-03).

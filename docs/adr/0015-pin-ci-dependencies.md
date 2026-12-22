@@ -1,6 +1,6 @@
 # 0015. Pin CI actions to commit SHAs and run Trivy from its pinned image
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-27
 - **Related:** NFR-03, NFR-06, [0005](0005-use-github-hosted-runners.md), [0011](0011-test-tooling.md), [0013](0013-chiseled-runtime-image.md)
 

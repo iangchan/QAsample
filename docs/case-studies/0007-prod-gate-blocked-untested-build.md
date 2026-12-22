@@ -58,3 +58,5 @@ A block is only useful if the person blocked knows what to do next. The run ende
 - **The QA test workflow comes next.** `test-environment.yml` will run the Playwright (and later Bruno) suites against QA after each promotion, under the run name the gate looks for. Once it exists, a build that passes on QA goes to prod without an override.
 - **Until then, prod promotions use the override**, with a written reason. The first overridden promotion will be linked here to show the audit trail.
 - **QA and prod start with empty databases.** QA can be seeded through its test hooks. Prod has none, so its demo data (DM-01) is still to come.
+
+*Since done: QA's test workflow has run after every promotion since 2026-12-15, and the Bruno suite joined it; prod has had its demo data and a weekly reset since 2026-12-17 (DM-01, DM-03).*

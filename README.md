@@ -24,7 +24,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | ✅ Done: format, build and migration checks, unit tests with coverage floors, CodeQL, gitleaks, Trivy, SBOM and Terraform checks. A separate integration-test layer was planned and then dropped, since the API and UI tests already run against the real database ([ADR 0022](docs/adr/0022-no-integration-test-layer.md)) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
 | 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), `scripts/release-history.sh` lists what ran in each environment, and every prod deployment updates a [GitHub Release](https://github.com/iangchan/QAsample/releases) whose Latest is what prod runs. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Deploys are blue/green: each new version is checked at its own address before visitors are moved to it ([ADR 0025](docs/adr/0025-blue-green-deploys.md)) |
-| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | Done: the Playwright suite (over 640 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with every QA run published as an Allure report with history at iangchan.github.io/QAsample, and passes there, on dev and locally. The Bruno API tests (160 requests, including security and every role the permission matrix denies) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
+| 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | ✅ Done: the Playwright suite (647 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with every QA run published as an Allure report with history at [iangchan.github.io/QAsample](https://iangchan.github.io/QAsample/), and passes there, on dev and locally. The Bruno API tests (159 requests on QA, including security and every role the permission matrix denies) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | ✅ Done: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility and checks that saved text can't inject HTML, an OWASP ZAP baseline scan of the web UI is part of every QA test run, and JMeter load tests run against QA by hand and every Sunday. Every environment sends metrics to Grafana Cloud through OpenTelemetry, and prod has an uptime check and email alerts, all set up with Terraform |
 
 ## Screenshots
@@ -48,7 +48,8 @@ From QA's test run for release 0.2.25 (the same run that cleared it for prod), a
 | Auth | ASP.NET Core Identity (cookies for the UI, JWT bearer for the API), role-based access control |
 | Containers | Multi-stage Dockerfile, Azure Linux distroless non-root runtime image, Docker Compose |
 | Unit tests | xUnit v3 on Microsoft Testing Platform |
-| API tests | Bruno CLI *(Phase 5)* |
+| API tests | Bruno CLI |
+| Test report | Allure Report, published on GitHub Pages |
 | UI tests | Playwright TypeScript, axe-core |
 | Load tests | Apache JMeter |
 | Security scan | OWASP ZAP (baseline scan) |
@@ -171,7 +172,7 @@ Tests are tagged with the requirement they cover, e.g. `[Trait("Requirement", "B
 3. **Terraform:** `terraform fmt -check` and `terraform validate` on every root module under `infra/`, with no Azure credentials (CI-09). `plan` and `apply` are run by hand; [ADR 0003](docs/adr/0003-use-terraform.md) explains why CI doesn't plan.
 4. **Secret scan:** gitleaks scans every commit in the history, with values redacted in the log (CI-10). [`.gitleaks.toml`](.gitleaks.toml) allowlists only exact values that are public on purpose, such as the local test hooks key.
 
-[`codeql.yml`](.github/workflows/codeql.yml) adds CodeQL analysis once the repo is public, and [Dependabot](.github/dependabot.yml) proposes weekly dependency updates. Actions are pinned to commit SHAs ([ADR 0015](docs/adr/0015-pin-ci-dependencies.md)).
+[`codeql.yml`](.github/workflows/codeql.yml) adds CodeQL analysis of the C# code on every pull request and push (code scanning is free for public repos only, so it would be skipped if the repo went private), and [Dependabot](.github/dependabot.yml) proposes weekly dependency updates. Actions are pinned to commit SHAs ([ADR 0015](docs/adr/0015-pin-ci-dependencies.md)).
 
 > **In practice:** on 2026-12-10 the Trivy gate blocked an image that built and passed every test, because a HIGH glibc vulnerability in the .NET base image had been published since the same image last passed, three days earlier. See [case study 0001](docs/case-studies/0001-trivy-blocked-vulnerable-base-image.md).
 >
@@ -305,7 +306,7 @@ TEST_ENV=dev npm run test:isolated
 
 ## API tests
 
-The REST API has its own suite: a [Bruno](https://www.usebruno.com) collection in YAML in [`tests/api/`](tests/api), run with the Bruno CLI and independent of the Playwright project ([ADR 0011](docs/adr/0011-test-tooling.md)). Its 160 requests check the API's own contract: status codes and problem details on every error (API-01, API-02), `If-Match` concurrency, who may see and do what, every lifecycle transition and the ones that must be refused, approval thresholds and separation of duties, the audit trail, notifications, and that there is no admin API. A security folder sends SQL injection payloads through every text input that reaches the database and checks they're treated as plain text, and also covers mass assignment, unsigned tokens and the security headers. Each request is named for the requirement it checks. With Node.js 22:
+The REST API has its own suite: a [Bruno](https://www.usebruno.com) collection in YAML in [`tests/api/`](tests/api), run with the Bruno CLI and independent of the Playwright project ([ADR 0011](docs/adr/0011-test-tooling.md)). Its 166 requests (159 run against dev and QA; 7 only against prod) check the API's own contract: status codes and problem details on every error (API-01, API-02), `If-Match` concurrency, who may see and do what, every lifecycle transition and the ones that must be refused, approval thresholds and separation of duties, the audit trail, notifications, and that there is no admin API. A security folder sends SQL injection payloads through every text input that reaches the database and checks they're treated as plain text, and also covers mass assignment, unsigned tokens and the security headers. Each request is named for the requirement it checks. With Node.js 22:
 
 ```bash
 cd tests/api
@@ -419,6 +420,7 @@ tests/
   api/                         API tests (Bruno collection, YAML)
   load/                        load tests (JMeter test plans, runner, results check)
   security/                    ZAP baseline scan of the web UI (runner, results check, rules)
+  reporting/                   the published Allure report of the API and UI tests (ADR 0026)
 docs/
   specification.md             requirements with IDs
   openapi.json                 the API description, checked against every image CI builds
@@ -430,12 +432,14 @@ scripts/
   dotnet.sh                    run the .NET SDK in a container
   ci/smoke-check-image.sh      smoke check a built image (used by CI)
   ci/check-openapi.sh          compare a built image's API with docs/openapi.json, or update it
+  ci/scrub-test-reports.py     remove secrets from test reports before they're uploaded (DEP-14)
   grant-sql-identities.sh      database users after an environment is created
   github-environment.sh        a GitHub Environment's variables and secrets, from Terraform and Key Vault
   e2e-secrets.sh               E2E secrets for a deployed environment, from its Key Vault
   release-history.sh           what ran where, from the deployment records
+  release-notes.sh             the GitHub Release notes for what an environment runs
 .github/
-  workflows/                   CI, deploy, tests, load tests and CodeQL
+  workflows/                   CI, deploys and promotions, tests, releases, load tests and CodeQL
   dependabot.yml               weekly dependency updates
 ```
 

@@ -19,7 +19,7 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0012](0012-prometheus-and-grafana-cloud.md) | Expose Prometheus metrics and use Grafana Cloud for dashboards | Accepted (the `/metrics` page replaced by [0023](0023-push-metrics-to-grafana-cloud.md)) | 2026-11-24 |
 | [0013](0013-chiseled-runtime-image.md) | Use a chiseled, non-root runtime image pinned by digest | Accepted (distribution replaced by [0017](0017-azure-linux-distroless-runtime.md)) | 2026-11-27 |
 | [0014](0014-ai-at-development-time-only.md) | Use AI at development time only | Accepted | 2026-11-24 |
-| [0015](0015-pin-ci-dependencies.md) | Pin CI actions to commit SHAs and run Trivy from its pinned image | Proposed | 2026-11-27 |
+| [0015](0015-pin-ci-dependencies.md) | Pin CI actions to commit SHAs and run Trivy from its pinned image | Accepted | 2026-11-27 |
 | [0016](0016-separate-promotion-workflows.md) | Deploy with three separate workflows: dev on merge, QA and prod by manual promotion | Accepted | 2026-12-11 |
 | [0017](0017-azure-linux-distroless-runtime.md) | Use the Azure Linux 3.0 distroless runtime image | Accepted | 2026-12-11 |
 | [0018](0018-playwright-typescript.md) | Write the UI end-to-end tests in Playwright TypeScript | Accepted | 2026-12-11 |
@@ -32,4 +32,4 @@ Why ContractDemo is built the way it is. Each record captures one decision: its 
 | [0025](0025-blue-green-deploys.md) | Deploy blue/green with Container Apps revisions; in prod, promote and switch automatically, or stage and switch by hand | Accepted | 2026-12-21 |
 | [0026](0026-published-test-reports.md) | Publish one Allure report of QA's test runs, with history, on GitHub Pages | Accepted | 2026-12-22 |
 
-**Not decided yet:** the Azure region. It will be the cheapest North American region that offers both Container Apps and the Azure SQL free offer, and gets its own ADR in Phase 3.
+**The Azure region** got no ADR of its own: every environment runs in Central US (`centralus`, the default in [the shared Terraform module](../../infra/modules/environment/variables.tf)), a North American region that offers both Container Apps and the Azure SQL free offer.
