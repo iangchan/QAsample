@@ -23,7 +23,7 @@ Every rule has a requirement ID in the [specification](docs/specification.md), s
 | 1 | App, containers, unit tests | ✅ Done |
 | 2 | CI on GitHub Actions (build, scan, test, publish image) | ✅ Done: format, build and migration checks, unit tests with coverage floors, CodeQL, gitleaks, Trivy, SBOM and Terraform checks. A separate integration-test layer was planned and then dropped, since the API and UI tests already run against the real database ([ADR 0022](docs/adr/0022-no-integration-test-layer.md)) |
 | 3 | Azure infrastructure with Terraform, deploy to dev | ✅ Done: dev is live and deploys automatically after CI passes on `main` |
-| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Still to come: blue/green deploys |
+| 4 | QA and prod environments, promotion by hand ([ADR 0016](docs/adr/0016-separate-promotion-workflows.md)) | ✅ Live: QA and prod run from one shared Terraform module, and every release goes dev → QA → prod through the test gate. Each published image is tagged with its version (`v<version>`), and `scripts/release-history.sh` lists what ran in each environment. Prod is the public demo: it lists its demo accounts on the sign-in page, and scheduled jobs restore the demo data every Monday and run the daily job, always on the app's own image ([ADR 0021](docs/adr/0021-scheduled-jobs-run-the-app-image.md)). Deploys are blue/green: each new version is checked at its own address before visitors are moved to it ([ADR 0025](docs/adr/0025-blue-green-deploys.md)) |
 | 5 | API tests (Bruno CLI) and UI tests (Playwright TypeScript), test reporting | In progress: the Playwright suite (over 640 tests in Chromium, Firefox and WebKit, including Swagger UI) runs against QA after every promotion, with its HTML report kept as an artifact, and passes there, on dev and locally. The Bruno API tests (126 requests, including security) run first in the same run, so the prod gate needs both. Every prod promotion ends with the Bruno smoke tests (read-only), against prod itself |
 | 6 | Load tests (JMeter), security and accessibility scans, Prometheus/Grafana | ✅ Done: Trivy, CodeQL and gitleaks scans run in CI, the Playwright suite scans every page for accessibility and checks that saved text can't inject HTML, an OWASP ZAP baseline scan of the web UI is part of every QA test run, and JMeter load tests run against QA by hand and every Sunday. Every environment sends metrics to Grafana Cloud through OpenTelemetry, and prod has an uptime check and email alerts, all set up with Terraform |
 
@@ -201,11 +201,19 @@ The image CI built is the image every environment runs: it's promoted by digest,
 | 2 | [Deploy to dev](.github/workflows/deploy-dev.yml) | When CI publishes an image, or a revert brings back an earlier build | Migrates, deploys and verifies the image on dev |
 | 3 | [Promote to QA](.github/workflows/promote-qa.yml) | **By hand** | Deploys the build dev is running to QA, then starts step 4 |
 | 4 | [Test environment](.github/workflows/test-environment.yml) | After each QA promotion, or by hand | Runs the Bruno API tests, the Playwright suite, then the [ZAP security scan](#security-scan), against QA as `Tests on qa: <digest>` |
-| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it, then runs the Bruno smoke tests against prod |
+| 5 | [Promote to prod](.github/workflows/promote-prod.yml) | **By hand**, then approved by a reviewer | Checks that step 4 passed for the build QA is running (or takes a recorded override), waits for a required reviewer to approve, deploys it beside the live version, and runs the Bruno smoke tests against it. Visitors then move to it automatically, or after a second approval, as chosen when starting |
 
 The [load tests](#load-tests) aren't one of these steps: they run against QA by hand or every Sunday, and only report.
 
-Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml): sign in to Azure with OIDC, apply the image's migrations, switch the Container App to the digest, verify, move any scheduled jobs (prod only) to the same digest, and record the deployment in the E2E tests' environment file. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
+Every deploy uses the same [reusable workflow](.github/workflows/deploy.yml), and every deploy is **blue/green** ([ADR 0025](docs/adr/0025-blue-green-deploys.md), spec DEP-12):
+
+1. Sign in to Azure with OIDC and apply the image's migrations. They must not break the version still serving visitors (spec DB-03).
+2. Start the image as a new revision beside the live one, with no visitors.
+3. Check the new revision at its own address: the right version, commit and image, and `/health/ready`. In prod, the Bruno smoke tests run there too.
+4. Move all visitors to it, then turn the old revision off. The old revision is kept, not deleted, so prod's "switch back" option can turn it on again in about a minute, with no migrations. If a check fails, the new revision is turned off instead, and visitors never reach it.
+5. Move any scheduled jobs (prod only) to the same image, and record the deployment in the E2E tests' environment file.
+
+A prod promotion chooses when step 4 happens: automatically, for small changes, or after a second approval, which leaves time to try the new version by hand at its own address. Anything done there is real data, shared with the live version, so the smoke tests only read. Each published image is tagged with its version, in GHCR (`contractdemo:<version>`) and as a git tag on its commit (`v<version>`). What ran where is each environment's deployment record, committed once per deployment, so its history is the release history:
 
 ```bash
 scripts/release-history.sh prod     # every build deployed to prod, newest first
@@ -269,7 +277,7 @@ npm run test:dev
 npm run test:qa
 ```
 
-In the pipeline, [`test-environment.yml`](.github/workflows/test-environment.yml) runs the suite against QA after every promotion, in Chromium, Firefox and WebKit, and uploads the HTML report as an artifact. Prod has no test hooks, so the full suite can't run there; it will get its own smoke tests.
+In the pipeline, [`test-environment.yml`](.github/workflows/test-environment.yml) runs the suite against QA after every promotion, in Chromium, Firefox and WebKit, and uploads the HTML report as an artifact. Prod has no test hooks, so the full suite can't run there; every prod promotion runs the Bruno smoke tests instead.
 
 The setup step resets the test data and signs in once per role (plus a second Approver and the Author + Approver); tests reuse those sessions. Sign-in is rate limited per IP, and a full run from one machine can reach the limit, so the sign-in helpers wait out a 429 and retry.
 
@@ -303,7 +311,7 @@ npm ci
 npm test
 ```
 
-It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). In the pipeline, [Test environment](.github/workflows/test-environment.yml) runs it before Playwright and the ZAP scan after every QA promotion, so the prod gate needs all three to pass. The prod smoke run isn't in the pipeline yet.
+It reads the same secrets files as the Playwright suite, and `npm run test:dev` / `npm run test:qa` target the servers. Only requests tagged `smoke`, which change nothing and sign nobody in, run against prod. See [`tests/api/README.md`](tests/api/README.md). In the pipeline, [Test environment](.github/workflows/test-environment.yml) runs it before Playwright and the ZAP scan after every QA promotion, so the prod gate needs all three to pass. Every prod promotion runs the smoke requests against the new version before visitors are moved to it.
 
 > **In practice:** the first AI-written API suite had 101 requests and no security tests: nothing tried injection, mass assignment or the OPS-07 headers. The developer's review asked for them. The 23 requests added found no injection, but did find one more case of a known error-format bug. See [case study 0008](docs/case-studies/0008-ai-missed-api-security-tests.md).
 >
