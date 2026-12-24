@@ -103,7 +103,7 @@ Each role has an active account you can sign in as, and a deactivated one (it ca
 | Admin | `admin1` | `admin2` |
 | Author + Approver (for separation-of-duties tests) | `author.approver` | `author.approver2` |
 
-The live demo (prod) has the same accounts, and its sign-in page lists one per role with prod's own shared password. Visitors can do anything those roles allow; a scheduled job restores the demo data every Monday at 05:00 UTC ([spec §10.4](docs/specification.md)). To show the list locally, start the app with `Demo__Enabled=true`.
+The live demo (prod) has the same accounts, and its sign-in page lists one per role with prod's own shared password. Visitors can do anything those roles allow; a scheduled job restores the demo data every Monday at 05:00 UTC ([spec §10.4](docs/specification.md)), and for the hour before, every page shows a banner warning of it (DM-04). To show the list locally, start the app with `Demo__Enabled=true`; to see the banner, also set `Demo__ResetDay` and `Demo__ResetHourUtc` to a time less than an hour away.
 
 ### API quick start
 
@@ -399,6 +399,8 @@ Prod is watched from Grafana Cloud (spec OPS-09, [ADR 0024](docs/adr/0024-alerts
   | Prod server errors | Any 5xx response in the last 10 minutes |
   | Prod is slow | p95 response time over 2 s for 10 minutes, with at least 20 requests per 10 minutes |
   | Prod sign-in guessing | Over 10 failed sign-ins on unknown names in 15 minutes |
+
+- **Weekly report** (spec OPS-10): every Monday at 04:45 UTC, just before the demo reset, an email with prod's week: visitors (each day's unique visitors, added up, and the busiest day), how many signed in, sign-ins succeeded and failed, and contracts created and contract actions in all. It's a rule that "fires" only in that quarter hour, sent through its own contact point, which sends no "resolved" email.
 
 - **Budget** (spec OPS-08): Azure emails the subscription's Owners when prod's resource group reaches 50%, 80% and 100% of $30 a month, or is forecast to go over. Set in [prod's Terraform](infra/envs/prod/main.tf) (`budget`).
 

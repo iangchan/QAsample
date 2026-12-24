@@ -54,6 +54,14 @@ locals {
     client_id = one(azurerm_user_assigned_identity.maintenance[*].client_id)
   }
 
+  # DM-03: Mondays at 05:00 UTC (Sunday evening in North America), an hour before the daily job,
+  # which then runs against the fresh baseline. The app's warning banner before it (DM-04) uses
+  # the same time from its own defaults (DemoOptions); a unit test fails if the two disagree.
+  demo_reset = {
+    cron_day = 1 # Monday (cron's day of the week: 0 is Sunday)
+    hour_utc = 5
+  }
+
   scheduled_jobs = merge(
     var.daily_job_enabled ? {
       daily = {
@@ -66,10 +74,8 @@ locals {
     } : {},
     var.demo_enabled ? {
       demo-reset = {
-        name = "caj-${local.workload}-reset-${local.env}"
-        # DM-03: Mondays at 05:00 UTC (Sunday evening in North America), an hour before the
-        # daily job, which then runs against the fresh baseline.
-        cron     = "0 5 * * 1"
+        name     = "caj-${local.workload}-reset-${local.env}"
+        cron     = "0 ${local.demo_reset.hour_utc} * * ${local.demo_reset.cron_day}" # DM-03
         retry    = 1
         identity = local.maintenance_identity
       }

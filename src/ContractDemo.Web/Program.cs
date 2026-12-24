@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -30,6 +31,10 @@ var versionInfo = VersionInfo.FromConfiguration(config, env);
 var jwtOptions = config.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
 var dbStartup = config.GetSection(DatabaseStartupOptions.Section).Get<DatabaseStartupOptions>() ?? new DatabaseStartupOptions();
 var demo = config.GetSection(DemoOptions.Section).Get<DemoOptions>() ?? new DemoOptions();
+if (demo.ResetHourUtc is < 0 or > 23)
+{
+    throw new InvalidOperationException("Demo:ResetHourUtc must be an hour from 0 to 23.");
+}
 var metrics = config.GetSection(MetricsOptions.Section).Get<MetricsOptions>() ?? new MetricsOptions();
 
 builder.Services.AddHttpContextAccessor();
@@ -40,6 +45,7 @@ builder.Services.AddSingleton(versionInfo);
 builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton(dbStartup);
 builder.Services.AddSingleton(demo);
+builder.Services.TryAddSingleton(TimeProvider.System); // the reset warning (DM-04)
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<SignInAuditor>();
 builder.Services.AddHostedService<DatabaseInitializer>();

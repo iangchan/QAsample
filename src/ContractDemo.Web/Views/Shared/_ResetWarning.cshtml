@@ -1,0 +1,19 @@
+@inject DemoOptions Demo
+@inject TimeProvider Time
+@* DM-04: every page warns about the weekly demo reset (DM-03) in the hour before it. reset-warning.js
+   shows the time in the visitor's own time zone too, and keeps the minutes current. *@
+@{
+    var warning = DemoResetWarning.At(Demo, Time.GetUtcNow());
+}
+@if (warning is not null)
+{
+    <div class="alert alert-warning rounded-0 border-start-0 border-end-0 border-top-0 mb-0" role="status" data-testid="reset-warning">
+        <div class="container">
+            <strong>The demo data resets at
+                <time datetime="@warning.ResetAt.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)" data-reset-time>@warning.ResetAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC</time>,
+                in <span data-reset-minutes>@warning.MinutesLeft @(warning.MinutesLeft == 1 ? "minute" : "minutes")</span>.</strong>
+            Anything you add or change before then will be removed.
+        </div>
+    </div>
+    <script src="~/js/reset-warning.js" asp-append-version="true" defer></script>
+}

@@ -13,6 +13,55 @@ public sealed class DemoOptions
     /// which deletes all data. Off everywhere but prod: dev and QA reset through test hooks.
     /// </summary>
     public bool Enabled { get; set; }
+
+    /// <summary>
+    /// When the weekly demo reset runs (DM-03), in UTC, for the warning banner (DM-04). The
+    /// defaults match the reset job's schedule in Terraform (infra/modules/environment/jobs.tf,
+    /// <c>demo_reset</c>); a unit test fails if they don't.
+    /// </summary>
+    public DayOfWeek ResetDay { get; set; } = DayOfWeek.Monday;
+
+    public int ResetHourUtc { get; set; } = 5;
+
+    /// <summary>How long before the reset every page shows the warning banner (DM-04).</summary>
+    public int ResetWarningMinutes { get; set; } = 60;
+}
+
+/// <summary>
+/// The warning shown on every page shortly before the weekly demo reset (DM-04): when it is, and
+/// how many minutes are left. Only on the demo site, since nothing else is reset on a schedule.
+/// </summary>
+public sealed record DemoResetWarning(DateTimeOffset ResetAt, int MinutesLeft)
+{
+    /// <summary>The warning to show at <paramref name="now"/>, or null if there's none.</summary>
+    public static DemoResetWarning? At(DemoOptions demo, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(demo);
+        if (!demo.Enabled || demo.ResetWarningMinutes <= 0)
+        {
+            return null;
+        }
+
+        var resetAt = NextReset(demo, now);
+        var left = resetAt - now;
+        if (left > TimeSpan.FromMinutes(demo.ResetWarningMinutes))
+        {
+            return null;
+        }
+
+        // Rounded up, so the last minute says "1 minute", never "0 minutes".
+        return new DemoResetWarning(resetAt, Math.Max(1, (int)Math.Ceiling(left.TotalMinutes)));
+    }
+
+    /// <summary>The first reset after <paramref name="now"/> (a reset exactly at now has already started).</summary>
+    public static DateTimeOffset NextReset(DemoOptions demo, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(demo);
+        var utc = now.ToUniversalTime();
+        var daysAhead = ((int)demo.ResetDay - (int)utc.DayOfWeek + 7) % 7;
+        var candidate = new DateTimeOffset(utc.Date, TimeSpan.Zero).AddDays(daysAhead).AddHours(demo.ResetHourUtc);
+        return candidate > utc ? candidate : candidate.AddDays(7);
+    }
 }
 
 /// <summary>

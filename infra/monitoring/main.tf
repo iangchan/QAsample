@@ -96,6 +96,99 @@ resource "grafana_synthetic_monitoring_check" "prod_live" {
   }
 }
 
+# The weekly report (OPS-10) goes to the same address, through its own contact point: one with
+# no "resolved" email, since the report "resolves" every week when its quarter hour ends.
+resource "grafana_contact_point" "report" {
+  name = "contractdemo-report"
+
+  email {
+    addresses               = [data.azurerm_key_vault_secret.alert_email.value]
+    single_email            = true
+    disable_resolve_message = true
+  }
+}
+
+# OPS-10: a rule used as a weekly report. Its trigger (T) is true only in the quarter hour before
+# the Monday demo reset, so it "fires" once a week, and the email carries the week's numbers
+# (locals.tf, report_queries).
+resource "grafana_rule_group" "reports" {
+  name             = "reports"
+  folder_uid       = grafana_folder.contractdemo.uid
+  interval_seconds = 60
+
+  rule {
+    name           = "Prod weekly report"
+    condition      = "R"
+    for            = "0s"
+    no_data_state  = "OK" # the trigger returns nothing outside its quarter hour
+    exec_err_state = "Error"
+    labels         = { environment = "prod", severity = "info" }
+    annotations = {
+      summary     = "Prod's week: visitors and what they did, before Monday's demo reset."
+      description = local.report_description
+    }
+
+    notification_settings {
+      contact_point   = grafana_contact_point.report.name
+      repeat_interval = "1d" # once: it stops "firing" at 05:00
+    }
+
+    data {
+      ref_id         = "T"
+      datasource_uid = data.grafana_data_source.metrics.uid
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      model = jsonencode({
+        refId         = "T"
+        expr          = local.report_trigger
+        instant       = true
+        range         = false
+        intervalMs    = 60000
+        maxDataPoints = 43200
+      })
+    }
+
+    dynamic "data" {
+      for_each = local.report_queries
+      iterator = query
+      content {
+        ref_id         = query.key
+        datasource_uid = data.grafana_data_source.metrics.uid
+        relative_time_range {
+          from = 8 * 86400 # a week, plus the day before it for the first day's visitors
+          to   = 0
+        }
+        model = jsonencode({
+          refId         = query.key
+          expr          = query.value
+          instant       = true
+          range         = false
+          intervalMs    = 60000
+          maxDataPoints = 43200
+        })
+      }
+    }
+
+    data {
+      ref_id         = "R"
+      datasource_uid = "__expr__"
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+      model = jsonencode({
+        refId      = "R"
+        type       = "threshold"
+        expression = "T"
+        datasource = { type = "__expr__", uid = "__expr__" }
+        conditions = [{ evaluator = { type = "gt", params = [0] } }]
+      })
+    }
+  }
+}
+
 # The alert rules. Each runs a query on the metrics every minute, and fires when its result
 # passes the threshold for the "for" time. Alerts are emailed, and again when resolved.
 resource "grafana_rule_group" "prod" {
